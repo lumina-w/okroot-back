@@ -1,0 +1,84 @@
+from rest_framework import serializers
+from .models import User
+from .utils import calculate_tdee, calculate_calorie_target
+
+
+class RegisterSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, min_length=8)
+
+    class Meta:
+        model = User
+        fields = ['email', 'name', 'password']
+
+    def validate_email(self, value):
+        if User.objects.filter(email=value).exists():
+            raise serializers.ValidationError('A user with this email already exists.')
+        return value
+
+    def create(self, validated_data):
+        return User.objects.create_user(
+            email=validated_data['email'],
+            name=validated_data['name'],
+            password=validated_data['password'],
+        )
+
+
+class LoginSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField()
+
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = [
+            'id', 'email', 'name',
+            'is_celiaca', 'is_diabetica', 'is_lactosa',
+            'fit_goal', 'weight_kg', 'height_cm', 'age', 'activity_level',
+            'tdee_kcal', 'daily_calorie_target',
+            'is_pro', 'onboarding_complete', 'date_joined',
+        ]
+        read_only_fields = ['id', 'tdee_kcal', 'daily_calorie_target', 'date_joined', 'is_pro']
+
+
+class OnboardingSerializer(serializers.Serializer):
+    weight_kg = serializers.FloatField(min_value=1)
+    height_cm = serializers.FloatField(min_value=1)
+    age = serializers.IntegerField(min_value=1)
+    activity_level = serializers.ChoiceField(choices=[c[0] for c in User.ACTIVITY_CHOICES])
+    fit_goal = serializers.ChoiceField(choices=[c[0] for c in User.FIT_GOAL_CHOICES])
+    is_celiaca = serializers.BooleanField(default=False)
+    is_diabetica = serializers.BooleanField(default=False)
+    is_lactosa = serializers.BooleanField(default=False)
+
+
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    weight_kg = serializers.FloatField(required=False, min_value=1)
+    height_cm = serializers.FloatField(required=False, min_value=1)
+    age = serializers.IntegerField(required=False, min_value=1)
+
+    class Meta:
+        model = User
+        fields = [
+            'name', 'weight_kg', 'height_cm', 'age', 'activity_level',
+            'fit_goal', 'is_celiaca', 'is_diabetica', 'is_lactosa',
+        ]
+
+    def update(self, instance, validated_data):
+        tdee_fields = {'weight_kg', 'height_cm', 'age', 'activity_level', 'fit_goal'}
+        recalculate = any(field in validated_data for field in tdee_fields)
+
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+
+        if recalculate and all([instance.weight_kg, instance.height_cm, instance.age]):
+            instance.tdee_kcal = calculate_tdee(
+                instance.weight_kg, instance.height_cm,
+                instance.age, instance.activity_level,
+            )
+            instance.daily_calorie_target = calculate_calorie_target(
+                instance.tdee_kcal, instance.fit_goal,
+            )
+
+        instance.save()
+        return instance
