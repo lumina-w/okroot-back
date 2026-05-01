@@ -1,6 +1,7 @@
 from rest_framework import serializers
+
 from .models import User
-from .utils import calculate_tdee, calculate_calorie_target
+from .utils import calculate_calorie_target, calculate_tdee
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -8,18 +9,18 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['email', 'name', 'password']
+        fields = ["email", "name", "password"]
 
     def validate_email(self, value):
         if User.objects.filter(email=value).exists():
-            raise serializers.ValidationError('A user with this email already exists.')
+            raise serializers.ValidationError("A user with this email already exists.")
         return value
 
     def create(self, validated_data):
         return User.objects.create_user(
-            email=validated_data['email'],
-            name=validated_data['name'],
-            password=validated_data['password'],
+            email=validated_data["email"],
+            name=validated_data["name"],
+            password=validated_data["password"],
         )
 
 
@@ -32,20 +33,64 @@ class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            'id', 'email', 'name',
-            'is_celiaca', 'is_diabetica', 'is_lactosa',
-            'fit_goal', 'weight_kg', 'height_cm', 'age', 'activity_level',
-            'tdee_kcal', 'daily_calorie_target',
-            'is_pro', 'onboarding_complete', 'date_joined',
+            "id",
+            "email",
+            "name",
+            "is_celiaca",
+            "is_diabetica",
+            "is_lactosa",
+            "fit_goal",
+            "weight_kg",
+            "height_cm",
+            "age",
+            "activity_level",
+            "tdee_kcal",
+            "daily_calorie_target",
+            "is_pro",
+            "onboarding_complete",
+            "date_joined",
         ]
-        read_only_fields = ['id', 'tdee_kcal', 'daily_calorie_target', 'date_joined', 'is_pro']
+        read_only_fields = [
+            "id",
+            "tdee_kcal",
+            "daily_calorie_target",
+            "date_joined",
+            "is_pro",
+        ]
+
+
+class TokenResponseSerializer(serializers.Serializer):
+    access = serializers.CharField()
+    refresh = serializers.CharField()
+    user = UserProfileSerializer()
+
+
+class UserProfileResponseSerializer(serializers.Serializer):
+    data = UserProfileSerializer()
+    message = serializers.CharField()
+
+
+class EmptyDataResponseSerializer(serializers.Serializer):
+    data = serializers.JSONField(allow_null=True)
+    message = serializers.CharField()
+
+
+class ErrorResponseSerializer(serializers.Serializer):
+    error = serializers.CharField()
+    detail = serializers.JSONField()
+
+
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField()
 
 
 class OnboardingSerializer(serializers.Serializer):
     weight_kg = serializers.FloatField(min_value=1)
     height_cm = serializers.FloatField(min_value=1)
     age = serializers.IntegerField(min_value=1)
-    activity_level = serializers.ChoiceField(choices=[c[0] for c in User.ACTIVITY_CHOICES])
+    activity_level = serializers.ChoiceField(
+        choices=[c[0] for c in User.ACTIVITY_CHOICES]
+    )
     fit_goal = serializers.ChoiceField(choices=[c[0] for c in User.FIT_GOAL_CHOICES])
     is_celiaca = serializers.BooleanField(default=False)
     is_diabetica = serializers.BooleanField(default=False)
@@ -60,12 +105,19 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            'name', 'weight_kg', 'height_cm', 'age', 'activity_level',
-            'fit_goal', 'is_celiaca', 'is_diabetica', 'is_lactosa',
+            "name",
+            "weight_kg",
+            "height_cm",
+            "age",
+            "activity_level",
+            "fit_goal",
+            "is_celiaca",
+            "is_diabetica",
+            "is_lactosa",
         ]
 
     def update(self, instance, validated_data):
-        tdee_fields = {'weight_kg', 'height_cm', 'age', 'activity_level', 'fit_goal'}
+        tdee_fields = {"weight_kg", "height_cm", "age", "activity_level", "fit_goal"}
         recalculate = any(field in validated_data for field in tdee_fields)
 
         for field, value in validated_data.items():
@@ -73,11 +125,14 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
 
         if recalculate and all([instance.weight_kg, instance.height_cm, instance.age]):
             instance.tdee_kcal = calculate_tdee(
-                instance.weight_kg, instance.height_cm,
-                instance.age, instance.activity_level,
+                instance.weight_kg,
+                instance.height_cm,
+                instance.age,
+                instance.activity_level,
             )
             instance.daily_calorie_target = calculate_calorie_target(
-                instance.tdee_kcal, instance.fit_goal,
+                instance.tdee_kcal,
+                instance.fit_goal,
             )
 
         instance.save()

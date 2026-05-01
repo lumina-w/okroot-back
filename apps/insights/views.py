@@ -1,10 +1,21 @@
 # Phase 3
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 
-@api_view(['GET'])
+@extend_schema(
+    responses={
+        200: inline_serializer(
+            name="InsightsPlaceholderResponse",
+            fields={"message": serializers.CharField()},
+        )
+    },
+    summary="Insights module placeholder",
+)
+@api_view(["GET"])
 @permission_classes([AllowAny])
 def placeholder(request):
-    return Response({'message': 'insights module — coming in Phase 3'})
+    return Response({"message": "insights module — coming in Phase 3"})

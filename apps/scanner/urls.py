@@ -1,7 +1,8 @@
-# Phase 1
 from django.urls import path
+
 from . import views
 
 urlpatterns = [
-    path('', views.placeholder, name='scanner-placeholder'),
+    path("analyze/", views.ScanAnalyzeView.as_view(), name="scanner-analyze"),
+    path("history/", views.ScanHistoryView.as_view(), name="scanner-history"),
 ]

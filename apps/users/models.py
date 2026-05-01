@@ -1,11 +1,15 @@
-from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
+from django.contrib.auth.models import (
+    AbstractBaseUser,
+    BaseUserManager,
+    PermissionsMixin,
+)
 from django.db import models
 
 
 class UserManager(BaseUserManager):
     def create_user(self, email, name, password=None, **extra_fields):
         if not email:
-            raise ValueError('Email is required')
+            raise ValueError("Email is required")
         email = self.normalize_email(email)
         user = self.model(email=email, name=name, **extra_fields)
         user.set_password(password)
@@ -13,8 +17,8 @@ class UserManager(BaseUserManager):
         return user
 
     def create_superuser(self, email, name, password=None, **extra_fields):
-        extra_fields.setdefault('is_staff', True)
-        extra_fields.setdefault('is_superuser', True)
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
         return self.create_user(email, name, password, **extra_fields)
 
 
@@ -28,25 +32,27 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_lactosa = models.BooleanField(default=False)
 
     FIT_GOAL_CHOICES = [
-        ('none', 'No specific goal'),
-        ('reduce_fat', 'Reduce body fat'),
-        ('build_muscle', 'Build muscle'),
-        ('maintain', 'Maintain weight'),
+        ("none", "No specific goal"),
+        ("reduce_fat", "Reduce body fat"),
+        ("build_muscle", "Build muscle"),
+        ("maintain", "Maintain weight"),
     ]
-    fit_goal = models.CharField(max_length=20, choices=FIT_GOAL_CHOICES, default='none')
+    fit_goal = models.CharField(max_length=20, choices=FIT_GOAL_CHOICES, default="none")
 
     # TDEE inputs
     weight_kg = models.FloatField(null=True, blank=True)
     height_cm = models.FloatField(null=True, blank=True)
     age = models.IntegerField(null=True, blank=True)
     ACTIVITY_CHOICES = [
-        ('sedentary', 'Sedentary'),
-        ('light', 'Light (1–3x/week)'),
-        ('moderate', 'Moderate (3–5x/week)'),
-        ('active', 'Active (6–7x/week)'),
-        ('very_active', 'Very active (2x/day)'),
+        ("sedentary", "Sedentary"),
+        ("light", "Light (1–3x/week)"),
+        ("moderate", "Moderate (3–5x/week)"),
+        ("active", "Active (6–7x/week)"),
+        ("very_active", "Very active (2x/day)"),
     ]
-    activity_level = models.CharField(max_length=20, choices=ACTIVITY_CHOICES, default='sedentary')
+    activity_level = models.CharField(
+        max_length=20, choices=ACTIVITY_CHOICES, default="sedentary"
+    )
 
     # Calculated
     tdee_kcal = models.IntegerField(null=True, blank=True)
@@ -61,8 +67,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     date_joined = models.DateTimeField(auto_now_add=True)
     onboarding_complete = models.BooleanField(default=False)
 
-    USERNAME_FIELD = 'email'
-    REQUIRED_FIELDS = ['name']
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = ["name"]
     objects = UserManager()
 
     def __str__(self):

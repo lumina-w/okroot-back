@@ -1,7 +1,14 @@
-# Phase 1
 from django.urls import path
+
 from . import views
 
 urlpatterns = [
-    path('', views.placeholder, name='diary-placeholder'),
+    path("", views.DayLogView.as_view(), name="diary-day-log"),
+    path("entries/", views.MealEntryCreateView.as_view(), name="diary-entry-create"),
+    path(
+        "entries/<int:pk>/",
+        views.MealEntryDetailView.as_view(),
+        name="diary-entry-detail",
+    ),
+    path("week/", views.WeekSummaryView.as_view(), name="diary-week"),
 ]
