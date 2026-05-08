@@ -1,8 +1,63 @@
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.scanner.models import ScanEntry
 from apps.users.models import User
+
+MOCK_ENTRY_DATA = {
+    "product_name": "Galletitas de Arroz",
+    "verdict": ScanEntry.VERDICT_OK,
+    "analysis_text": "NOMBRE: Galletitas de Arroz\nVEREDICTO: ok\nANÁLISIS:\nProducto apto.",
+}
+
+ANALYZE_URL = "/api/scanner/analyze/"
+HISTORY_URL = "/api/scanner/history/"
+
+
+def detail_url(pk):
+    return reverse("scanner-history-detail", kwargs={"pk": pk})
+
+
+def make_user(email, **kwargs):
+    return User.objects.create_user(
+        email=email,
+        name=kwargs.pop("name", "Test User"),
+        password="testpass123",
+        **kwargs,
+    )
+
+
+def make_entry(user, **kwargs):
+    return ScanEntry.objects.create(
+        user=user,
+        product_name=kwargs.get("product_name", "Test Product"),
+        verdict=kwargs.get("verdict", ScanEntry.VERDICT_OK),
+        analysis_text=kwargs.get("analysis_text", "Some analysis."),
+    )
+
+
+def mock_analyze(**kwargs):
+    def _inner(*, user, image_base64, media_type="image/jpeg"):
+        return ScanEntry.objects.create(
+            user=user,
+            product_name=MOCK_ENTRY_DATA["product_name"],
+            verdict=MOCK_ENTRY_DATA["verdict"],
+            analysis_text=MOCK_ENTRY_DATA["analysis_text"],
+        )
+    return _inner
+
+
+VALID_PAYLOAD = {
+    "image_base64": "aGVsbG8=",
+    "media_type": "image/jpeg",
+}
+
+PATCH_TARGET = "apps.scanner.views.analyze_scan_image"
 
 
 class ScannerViewTest(APITestCase):
@@ -13,27 +68,20 @@ class ScannerViewTest(APITestCase):
             password="testpass123",
         )
 
-    def test_create_scan_entry_authenticated(self):
+    @patch(PATCH_TARGET, side_effect=mock_analyze())
+    def test_create_scan_entry_authenticated(self, mock_ai):
         self.client.force_authenticate(user=self.user)
 
-        response = self.client.post(
-            "/api/scanner/analyze/",
-            {"image_base64": "dGVzdC1pbWFnZQ=="},
-        )
+        response = self.client.post(ANALYZE_URL, {"image_base64": "dGVzdC1pbWFnZQ=="})
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["message"], "Scan analysis created.")
-        self.assertEqual(response.data["data"]["product_name"], "Test Product")
-        self.assertEqual(response.data["data"]["verdict"], ScanEntry.VERDICT_UNKNOWN)
-        self.assertEqual(response.data["data"]["analysis_text"], "Pending AI analysis")
+        self.assertEqual(response.data["data"]["product_name"], MOCK_ENTRY_DATA["product_name"])
         self.assertEqual(ScanEntry.objects.count(), 1)
         self.assertEqual(ScanEntry.objects.first().user, self.user)
 
     def test_create_scan_entry_unauthenticated(self):
-        response = self.client.post(
-            "/api/scanner/analyze/",
-            {"image_base64": "dGVzdC1pbWFnZQ=="},
-        )
+        response = self.client.post(ANALYZE_URL, {"image_base64": "dGVzdC1pbWFnZQ=="})
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(ScanEntry.objects.count(), 0)
@@ -44,30 +92,133 @@ class ScannerViewTest(APITestCase):
             name="Other Scan User",
             password="testpass123",
         )
-        older_scan = ScanEntry.objects.create(
-            user=self.user,
-            product_name="Older Product",
-            verdict=ScanEntry.VERDICT_OK,
-            analysis_text="Older analysis",
-        )
-        newer_scan = ScanEntry.objects.create(
-            user=self.user,
-            product_name="Newer Product",
-            verdict=ScanEntry.VERDICT_CAUTION,
-            analysis_text="Newer analysis",
-        )
-        ScanEntry.objects.create(
-            user=other_user,
-            product_name="Other Product",
-            verdict=ScanEntry.VERDICT_NO,
-            analysis_text="Other analysis",
-        )
+        older_scan = make_entry(self.user, product_name="Older Product", verdict=ScanEntry.VERDICT_OK)
+        newer_scan = make_entry(self.user, product_name="Newer Product", verdict=ScanEntry.VERDICT_CAUTION)
+        make_entry(other_user, product_name="Other Product")
         self.client.force_authenticate(user=self.user)
 
-        response = self.client.get("/api/scanner/history/")
+        response = self.client.get(HISTORY_URL)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["message"], "Scan history retrieved.")
-        self.assertEqual(len(response.data["data"]), 2)
-        self.assertEqual(response.data["data"][0]["id"], newer_scan.id)
-        self.assertEqual(response.data["data"][1]["id"], older_scan.id)
+        self.assertEqual(response.data["count"], 2)
+        results = response.data["results"]
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0]["id"], newer_scan.id)
+        self.assertEqual(results[1]["id"], older_scan.id)
+
+
+class RateLimitTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("ratelimit@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def _make_entries(self, count, hours_ago=0):
+        entries = [make_entry(self.user) for _ in range(count)]
+        if hours_ago:
+            ts = timezone.now() - timedelta(hours=hours_ago)
+            pks = [e.pk for e in entries]
+            ScanEntry.objects.filter(pk__in=pks).update(created_at=ts)
+        return entries
+
+    @patch(PATCH_TARGET, side_effect=mock_analyze())
+    def test_nine_scans_allows_new_scan(self, mock_ai):
+        self._make_entries(9)
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    @patch(PATCH_TARGET, side_effect=mock_analyze())
+    def test_ten_scans_blocks_new_scan(self, mock_ai):
+        self._make_entries(10)
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    @patch(PATCH_TARGET, side_effect=mock_analyze())
+    def test_pro_user_not_rate_limited(self, mock_ai):
+        self.user.is_pro = True
+        self.user.save()
+        self._make_entries(15)
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    @patch(PATCH_TARGET, side_effect=mock_analyze())
+    def test_old_scans_do_not_count_toward_limit(self, mock_ai):
+        self._make_entries(10, hours_ago=25)
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+
+class AnalyzeValidationTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("analyze@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def test_invalid_media_type_returns_400(self):
+        payload = {**VALID_PAYLOAD, "media_type": "image/gif"}
+        response = self.client.post(ANALYZE_URL, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_missing_image_base64_returns_400(self):
+        response = self.client.post(ANALYZE_URL, {"media_type": "image/jpeg"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @patch(PATCH_TARGET, side_effect=Exception("API down"))
+    def test_service_exception_returns_503(self, mock_ai):
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+class HistoryPaginationTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("pagination@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def test_pagination_returns_ten_of_fifteen(self):
+        for i in range(15):
+            make_entry(self.user, product_name=f"Product {i}")
+        response = self.client.get(HISTORY_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 15)
+        self.assertEqual(len(response.data["results"]), 10)
+
+    def test_unauthenticated_history_returns_401(self):
+        response = self.client.get(HISTORY_URL)
+        # client is authenticated in setUp — use a fresh client
+        from rest_framework.test import APIClient
+        anon = APIClient()
+        response = anon.get(HISTORY_URL)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class DetailTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("detail@test.com")
+        self.other = make_user("detail_other@test.com")
+        self.entry = make_entry(self.user)
+
+    def test_get_own_entry_returns_200(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(detail_url(self.entry.pk))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["id"], self.entry.pk)
+
+    def test_get_other_users_entry_returns_403(self):
+        self.client.force_authenticate(user=self.other)
+        response = self.client.get(detail_url(self.entry.pk))
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_delete_own_entry_returns_204(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.delete(detail_url(self.entry.pk))
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(ScanEntry.objects.filter(pk=self.entry.pk).exists())
+
+    def test_delete_other_users_entry_returns_403(self):
+        self.client.force_authenticate(user=self.other)
+        response = self.client.delete(detail_url(self.entry.pk))
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(ScanEntry.objects.filter(pk=self.entry.pk).exists())
+
+    def test_get_nonexistent_entry_returns_404(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(detail_url(99999))
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

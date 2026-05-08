@@ -2,6 +2,12 @@ from rest_framework import serializers
 
 from .models import ScanEntry
 
+MEDIA_TYPE_CHOICES = [
+    ("image/jpeg", "JPEG"),
+    ("image/png", "PNG"),
+    ("image/webp", "WebP"),
+]
+
 
 class ScanEntrySerializer(serializers.ModelSerializer):
     class Meta:
@@ -19,6 +25,10 @@ class ScanEntrySerializer(serializers.ModelSerializer):
 
 class ScanEntryCreateSerializer(serializers.Serializer):
     image_base64 = serializers.CharField(write_only=True, trim_whitespace=False)
+    media_type = serializers.ChoiceField(
+        choices=MEDIA_TYPE_CHOICES,
+        default="image/jpeg",
+    )
 
     def validate_image_base64(self, value):
         if not value.strip():

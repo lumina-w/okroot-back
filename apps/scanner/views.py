@@ -1,11 +1,22 @@
+from datetime import timedelta
+
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import ScanEntry
 from .serializers import ScanEntryCreateSerializer, ScanEntrySerializer
 from .services import analyze_scan_image
+
+FREE_TIER_DAILY_LIMIT = 10
+
+
+class ScanHistoryPagination(PageNumberPagination):
+    page_size = 10
 
 
 class ScanAnalyzeView(APIView):
@@ -15,6 +26,21 @@ class ScanAnalyzeView(APIView):
         summary="Analyze a food label image",
     )
     def post(self, request):
+        if not request.user.is_pro:
+            window_start = timezone.now() - timedelta(hours=24)
+            count = ScanEntry.objects.filter(
+                user=request.user,
+                created_at__gte=window_start,
+            ).count()
+            if count >= FREE_TIER_DAILY_LIMIT:
+                return Response(
+                    {
+                        "error": "Límite diario alcanzado.",
+                        "detail": "Podés analizar hasta 10 productos por día en el plan gratuito.",
+                    },
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+
         serializer = ScanEntryCreateSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(
@@ -22,10 +48,18 @@ class ScanAnalyzeView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        scan_entry = analyze_scan_image(
-            user=request.user,
-            image_base64=serializer.validated_data["image_base64"],
-        )
+        try:
+            scan_entry = analyze_scan_image(
+                user=request.user,
+                image_base64=serializer.validated_data["image_base64"],
+                media_type=serializer.validated_data["media_type"],
+            )
+        except Exception as exc:
+            return Response(
+                {"error": "Error al analizar la imagen.", "detail": str(exc)},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
         return Response(
             {
                 "data": ScanEntrySerializer(scan_entry).data,
@@ -41,12 +75,29 @@ class ScanHistoryView(APIView):
         summary="List current user's scan history",
     )
     def get(self, request):
-        scan_entries = ScanEntry.objects.filter(user=request.user).order_by(
-            "-created_at"
-        )
-        return Response(
-            {
-                "data": ScanEntrySerializer(scan_entries, many=True).data,
-                "message": "Scan history retrieved.",
-            }
-        )
+        queryset = ScanEntry.objects.filter(user=request.user)
+        paginator = ScanHistoryPagination()
+        page = paginator.paginate_queryset(queryset, request)
+        serializer = ScanEntrySerializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+
+class ScanEntryDetailView(APIView):
+    def get(self, request, pk):
+        entry = get_object_or_404(ScanEntry, pk=pk)
+        if entry.user != request.user:
+            return Response(
+                {"error": "No autorizado.", "detail": "Este registro no te pertenece."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return Response({"data": ScanEntrySerializer(entry).data, "message": "Scan entry retrieved."})
+
+    def delete(self, request, pk):
+        entry = get_object_or_404(ScanEntry, pk=pk)
+        if entry.user != request.user:
+            return Response(
+                {"error": "No autorizado.", "detail": "Este registro no te pertenece."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        entry.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
