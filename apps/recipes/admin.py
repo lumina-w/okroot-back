@@ -9,7 +9,11 @@ class RecipeAdmin(admin.ModelAdmin):
         "name",
         "meal_type",
         "difficulty",
-        "prep_time_min",
+        "protein_g",
+        "calories",
+        "is_sin_tacc",
+        "is_sin_lactosa",
+        "is_sin_azucar",
         "is_published",
     ]
     list_filter = [
@@ -21,11 +25,10 @@ class RecipeAdmin(admin.ModelAdmin):
         "is_bajo_ig",
         "is_published",
     ]
-    search_fields = ["name", "description"]
+    search_fields = ["name"]
 
 
 @admin.register(RecipeFavorite)
 class RecipeFavoriteAdmin(admin.ModelAdmin):
-    list_display = ["user", "recipe", "created_at"]
+    list_display = ["user", "recipe"]
     search_fields = ["user__email", "recipe__name"]
-    readonly_fields = ["created_at"]

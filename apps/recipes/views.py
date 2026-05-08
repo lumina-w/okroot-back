@@ -1,21 +1,26 @@
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import (
-    RecipeDetailSerializer,
-    RecipeFilterSerializer,
-    RecipeSerializer,
-)
+from .models import Recipe, RecipeFavorite
+from .serializers import RecipeFilterSerializer, RecipeSerializer
 from .services import (
-    add_favorite,
     filter_recipes,
     get_available_recipes_for_user,
     get_favorite_recipe_ids,
-    remove_favorite,
 )
+
+GLYCEMIC_NOTE = (
+    "Las recetas mostradas son aptas para control glucémico. "
+    "Consultá con tu médico para porciones exactas."
+)
+
+
+class RecipeListPagination(PageNumberPagination):
+    page_size = 12
 
 
 class RecipesAPIView(APIView):
@@ -25,10 +30,7 @@ class RecipesAPIView(APIView):
             isinstance(response.data, dict)
             and ("error" in response.data or "data" in response.data)
         ):
-            response.data = {
-                "error": "Request failed",
-                "detail": response.data,
-            }
+            response.data = {"error": "Request failed", "detail": response.data}
         return response
 
 
@@ -52,54 +54,61 @@ class RecipeListView(RecipesAPIView):
             user=request.user,
             filters=filter_serializer.validated_data,
         )
+
+        paginator = RecipeListPagination()
+        page = paginator.paginate_queryset(recipes, request)
         serializer = RecipeSerializer(
-            recipes,
+            page,
             many=True,
-            context={"favorite_recipe_ids": get_favorite_recipe_ids(user=request.user)},
+            context={
+                "request": request,
+                "favorite_recipe_ids": get_favorite_recipe_ids(user=request.user),
+            },
         )
-        return Response({"data": serializer.data, "message": "Recipes retrieved."})
+        response = paginator.get_paginated_response(serializer.data)
+
+        if request.user.is_diabetica and recipes.exists():
+            response["X-Glycemic-Note"] = GLYCEMIC_NOTE
+
+        return response
 
 
 class RecipeDetailView(RecipesAPIView):
     @extend_schema(
-        responses={200: RecipeDetailSerializer},
+        responses={200: RecipeSerializer},
         summary="Get recipe detail",
     )
     def get(self, request, pk):
-        recipe = get_object_or_404(
-            get_available_recipes_for_user(user=request.user), pk=pk
-        )
-        serializer = RecipeDetailSerializer(
+        recipe = get_object_or_404(get_available_recipes_for_user(user=request.user), pk=pk)
+        serializer = RecipeSerializer(
             recipe,
-            context={"favorite_recipe_ids": get_favorite_recipe_ids(user=request.user)},
+            context={
+                "request": request,
+                "favorite_recipe_ids": get_favorite_recipe_ids(user=request.user),
+            },
         )
         return Response({"data": serializer.data, "message": "Recipe retrieved."})
 
 
 class RecipeFavoriteView(RecipesAPIView):
-    def get_recipe(self, request, pk):
-        return get_object_or_404(
-            get_available_recipes_for_user(user=request.user), pk=pk
-        )
+    def _get_recipe(self, request, pk):
+        return get_object_or_404(get_available_recipes_for_user(user=request.user), pk=pk)
 
-    @extend_schema(
-        responses={200: RecipeDetailSerializer},
-        summary="Favorite recipe",
-    )
+    @extend_schema(summary="Add recipe to favorites")
     def post(self, request, pk):
-        recipe = self.get_recipe(request, pk)
-        add_favorite(user=request.user, recipe=recipe)
-        serializer = RecipeDetailSerializer(
-            recipe,
-            context={"favorite_recipe_ids": get_favorite_recipe_ids(user=request.user)},
-        )
-        return Response({"data": serializer.data, "message": "Recipe favorited."})
+        recipe = self._get_recipe(request, pk)
+        _, created = RecipeFavorite.objects.get_or_create(user=request.user, recipe=recipe)
+        if created:
+            return Response({"detail": "Agregado a favoritos."}, status=status.HTTP_201_CREATED)
+        return Response({"detail": "Ya está en favoritos."}, status=status.HTTP_200_OK)
 
-    @extend_schema(
-        responses={200: None},
-        summary="Remove recipe favorite",
-    )
+    @extend_schema(summary="Remove recipe from favorites")
     def delete(self, request, pk):
-        recipe = self.get_recipe(request, pk)
-        remove_favorite(user=request.user, recipe=recipe)
-        return Response({"data": None, "message": "Recipe favorite removed."})
+        recipe = self._get_recipe(request, pk)
+        deleted, _ = RecipeFavorite.objects.filter(user=request.user, recipe=recipe).delete()
+        if not deleted:
+            return Response(
+                {"error": "No encontrado.", "detail": "Esta receta no está en tus favoritos."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)

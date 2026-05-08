@@ -32,15 +32,6 @@ def filter_recipes(*, recipes, user, filters):
     if filters.get("bajo_ig") is True:
         recipes = recipes.filter(is_bajo_ig=True)
     if filters.get("favorites") is True:
-        recipes = recipes.filter(favorites__user=user)
+        recipes = recipes.filter(favorited_by__user=user)
 
     return recipes.distinct()
-
-
-def add_favorite(*, user, recipe):
-    favorite, _ = RecipeFavorite.objects.get_or_create(user=user, recipe=recipe)
-    return favorite
-
-
-def remove_favorite(*, user, recipe):
-    RecipeFavorite.objects.filter(user=user, recipe=recipe).delete()

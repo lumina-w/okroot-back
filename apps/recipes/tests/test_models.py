@@ -12,10 +12,10 @@ def recipe_data(**overrides):
         "prep_time_min": 25,
         "difficulty": Recipe.DIFFICULTY_EASY,
         "calories": 520,
-        "protein_g": "40.00",
-        "carbs_g": "45.00",
-        "fat_g": "16.00",
-        "fiber_g": "8.00",
+        "protein_g": "40.0",
+        "carbs_g": "45.0",
+        "fat_g": "16.0",
+        "fiber_g": "8.0",
         "is_sin_tacc": True,
         "is_sin_lactosa": True,
         "is_sin_azucar": True,
@@ -31,19 +31,17 @@ def recipe_data(**overrides):
 class RecipeModelTest(TestCase):
     def test_valid_recipe_creation(self):
         recipe = Recipe.objects.create(**recipe_data())
-
         self.assertEqual(recipe.name, "Chicken Quinoa")
         self.assertTrue(recipe.is_published)
-        self.assertEqual(str(recipe), "Chicken Quinoa")
+        self.assertIn("Chicken Quinoa", str(recipe))
+        self.assertIn(recipe.meal_type, str(recipe))
 
     def test_business_rules_are_enforced(self):
-        recipe = Recipe(**recipe_data(protein_g="20.00"))
-
+        recipe = Recipe(**recipe_data(protein_g="20.0"))
         with self.assertRaises(ValidationError):
             recipe.full_clean()
 
     def test_recipes_must_be_free_from_restricted_ingredients(self):
         recipe = Recipe(**recipe_data(is_sin_tacc=False))
-
         with self.assertRaises(ValidationError):
             recipe.full_clean()

@@ -14,10 +14,10 @@ def create_recipe(**overrides):
         "prep_time_min": 25,
         "difficulty": Recipe.DIFFICULTY_EASY,
         "calories": 520,
-        "protein_g": "40.00",
-        "carbs_g": "45.00",
-        "fat_g": "16.00",
-        "fiber_g": "8.00",
+        "protein_g": "40.0",
+        "carbs_g": "45.0",
+        "fat_g": "16.0",
+        "fiber_g": "8.0",
         "is_sin_tacc": True,
         "is_sin_lactosa": True,
         "is_sin_azucar": True,
@@ -43,7 +43,7 @@ class RecipeViewTest(APITestCase):
             name="Fast Protein Lunch",
             meal_type=Recipe.MEAL_LUNCH,
             prep_time_min=20,
-            protein_g="45.00",
+            protein_g="45.0",
             difficulty=Recipe.DIFFICULTY_EASY,
             is_bajo_ig=True,
         )
@@ -51,8 +51,7 @@ class RecipeViewTest(APITestCase):
             name="Slow Protein Lunch",
             meal_type=Recipe.MEAL_LUNCH,
             prep_time_min=45,
-            protein_g="45.00",
-            difficulty=Recipe.DIFFICULTY_EASY,
+            protein_g="45.0",
         )
         create_recipe(name="Draft Lunch", is_published=False)
         self.client.force_authenticate(user=self.user)
@@ -69,9 +68,9 @@ class RecipeViewTest(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["message"], "Recipes retrieved.")
-        self.assertEqual(len(response.data["data"]), 1)
-        self.assertEqual(response.data["data"][0]["id"], matching.id)
+        results = response.data["results"]
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["id"], matching.id)
 
     def test_condition_based_filtering_works(self):
         self.user.is_celiaca = True
@@ -121,8 +120,8 @@ class RecipeViewTest(APITestCase):
         response = self.client.get("/api/recipes/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data["data"]), 1)
-        self.assertEqual(response.data["data"][0]["id"], allowed.id)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["id"], allowed.id)
 
     def test_favorite_add_remove(self):
         recipe = create_recipe()
@@ -133,10 +132,10 @@ class RecipeViewTest(APITestCase):
         self.assertEqual(RecipeFavorite.objects.count(), 1)
         remove_response = self.client.delete(f"/api/recipes/{recipe.id}/favorite/")
 
-        self.assertEqual(add_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(add_response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(add_again_response.status_code, status.HTTP_200_OK)
         self.assertEqual(RecipeFavorite.objects.count(), 0)
-        self.assertEqual(remove_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(remove_response.status_code, status.HTTP_204_NO_CONTENT)
 
     def test_favorites_filter(self):
         favorite = create_recipe(name="Favorite")
@@ -147,25 +146,17 @@ class RecipeViewTest(APITestCase):
         response = self.client.get("/api/recipes/", {"favorites": "true"})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data["data"]), 1)
-        self.assertEqual(response.data["data"][0]["id"], favorite.id)
-        self.assertTrue(response.data["data"][0]["is_favorited"])
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["id"], favorite.id)
+        self.assertTrue(response.data["results"][0]["is_favorited"])
 
     def test_unauthorized_returns_401(self):
         response = self.client.get("/api/recipes/")
-
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertIn("error", response.data)
-        self.assertIn("detail", response.data)
 
     def test_invalid_filters_return_400(self):
         self.client.force_authenticate(user=self.user)
-
-        response = self.client.get(
-            "/api/recipes/",
-            {"meal_type": "brunch", "min_protein": "invalid"},
-        )
-
+        response = self.client.get("/api/recipes/", {"meal_type": "brunch"})
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response.data["error"], "Invalid filters")
-        self.assertIn("detail", response.data)

@@ -1,5 +1,3 @@
-from decimal import Decimal
-
 from rest_framework import serializers
 
 from .models import Recipe, RecipeFavorite
@@ -26,45 +24,37 @@ class RecipeSerializer(serializers.ModelSerializer):
             "is_sin_lactosa",
             "is_sin_azucar",
             "is_bajo_ig",
+            "ingredients",
+            "steps",
             "image_url",
             "is_favorited",
         ]
         read_only_fields = fields
 
     def get_is_favorited(self, obj):
-        favorite_ids = self.context.get("favorite_recipe_ids", set())
-        return obj.id in favorite_ids
-
-
-class RecipeDetailSerializer(RecipeSerializer):
-    class Meta(RecipeSerializer.Meta):
-        fields = RecipeSerializer.Meta.fields + [
-            "ingredients",
-            "steps",
-        ]
-
-
-class RecipeFavoriteSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = RecipeFavorite
-        fields = ["id", "recipe", "created_at"]
-        read_only_fields = fields
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            favorite_ids = self.context.get("favorite_recipe_ids")
+            if favorite_ids is not None:
+                return obj.id in favorite_ids
+            return RecipeFavorite.objects.filter(user=request.user, recipe=obj).exists()
+        return False
 
 
 class RecipeFilterSerializer(serializers.Serializer):
     meal_type = serializers.ChoiceField(
-        choices=[choice[0] for choice in Recipe.MEAL_TYPE_CHOICES],
+        choices=[choice[0] for choice in Recipe.MEAL_TYPES],
         required=False,
     )
     min_protein = serializers.DecimalField(
         max_digits=6,
-        decimal_places=2,
-        min_value=Decimal("0.00"),
+        decimal_places=1,
+        min_value=0,
         required=False,
     )
     max_prep = serializers.IntegerField(min_value=1, required=False)
     difficulty = serializers.ChoiceField(
-        choices=[choice[0] for choice in Recipe.DIFFICULTY_CHOICES],
+        choices=[choice[0] for choice in Recipe.DIFFICULTY],
         required=False,
     )
     bajo_ig = serializers.BooleanField(required=False)

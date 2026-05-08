@@ -9,39 +9,40 @@ class Recipe(models.Model):
     MEAL_DINNER = "dinner"
     MEAL_SNACK = "snack"
 
-    MEAL_TYPE_CHOICES = [
-        (MEAL_BREAKFAST, "Breakfast"),
-        (MEAL_LUNCH, "Lunch"),
-        (MEAL_DINNER, "Dinner"),
+    MEAL_TYPES = [
+        (MEAL_BREAKFAST, "Desayuno"),
+        (MEAL_LUNCH, "Almuerzo"),
+        (MEAL_DINNER, "Cena"),
         (MEAL_SNACK, "Snack"),
     ]
 
     DIFFICULTY_EASY = "easy"
     DIFFICULTY_MEDIUM = "medium"
 
-    DIFFICULTY_CHOICES = [
-        (DIFFICULTY_EASY, "Easy"),
-        (DIFFICULTY_MEDIUM, "Medium"),
+    DIFFICULTY = [
+        (DIFFICULTY_EASY, "Fácil"),
+        (DIFFICULTY_MEDIUM, "Media"),
     ]
 
     name = models.CharField(max_length=255)
-    description = models.TextField()
-    meal_type = models.CharField(max_length=20, choices=MEAL_TYPE_CHOICES)
+    description = models.TextField(blank=True)
+    meal_type = models.CharField(max_length=10, choices=MEAL_TYPES)
     prep_time_min = models.PositiveIntegerField()
-    difficulty = models.CharField(max_length=20, choices=DIFFICULTY_CHOICES)
+    difficulty = models.CharField(max_length=6, choices=DIFFICULTY)
     calories = models.PositiveIntegerField()
-    protein_g = models.DecimalField(max_digits=6, decimal_places=2)
-    carbs_g = models.DecimalField(max_digits=6, decimal_places=2)
-    fat_g = models.DecimalField(max_digits=6, decimal_places=2)
-    fiber_g = models.DecimalField(max_digits=6, decimal_places=2)
+    protein_g = models.DecimalField(max_digits=6, decimal_places=1)
+    carbs_g = models.DecimalField(max_digits=6, decimal_places=1)
+    fat_g = models.DecimalField(max_digits=6, decimal_places=1)
+    fiber_g = models.DecimalField(max_digits=6, decimal_places=1)
     is_sin_tacc = models.BooleanField(default=True)
     is_sin_lactosa = models.BooleanField(default=True)
     is_sin_azucar = models.BooleanField(default=True)
-    is_bajo_ig = models.BooleanField(default=False)
+    is_bajo_ig = models.BooleanField(default=True)
     ingredients = models.JSONField(default=list)
     steps = models.JSONField(default=list)
-    image_url = models.URLField(blank=True)
-    is_published = models.BooleanField(default=False)
+    image_url = models.URLField(blank=True, null=True)
+    is_published = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["name"]
@@ -49,16 +50,14 @@ class Recipe(models.Model):
         verbose_name_plural = "Recipes"
 
     def __str__(self):
-        return self.name
+        return f"{self.name} ({self.meal_type})"
 
     def clean(self):
         errors = {}
 
         if self.meal_type in {self.MEAL_LUNCH, self.MEAL_DINNER}:
             if self.protein_g < 35:
-                errors["protein_g"] = (
-                    "Lunch and dinner recipes need at least 35g protein."
-                )
+                errors["protein_g"] = "Lunch and dinner recipes need at least 35g protein."
             if self.fiber_g < 5:
                 errors["fiber_g"] = "Lunch and dinner recipes need at least 5g fiber."
         elif self.meal_type == self.MEAL_BREAKFAST and self.protein_g < 20:
@@ -76,16 +75,6 @@ class Recipe(models.Model):
         if not self.is_sin_azucar:
             errors["is_sin_azucar"] = "Recipes must not include added sugar."
 
-        dominant_macros = sum(
-            [
-                self.protein_g >= 30,
-                self.carbs_g >= 50,
-                self.fat_g >= 25,
-            ]
-        )
-        if dominant_macros > 2:
-            errors["macros"] = "Recipes can have at most 2 dominant macros."
-
         for field_name in ["ingredients", "steps"]:
             value = getattr(self, field_name)
             if not isinstance(value, list) or not value:
@@ -94,29 +83,23 @@ class Recipe(models.Model):
         if errors:
             raise ValidationError(errors)
 
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        return super().save(*args, **kwargs)
-
 
 class RecipeFavorite(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="recipe_favorites",
+        related_name="favorites",
     )
     recipe = models.ForeignKey(
         Recipe,
         on_delete=models.CASCADE,
-        related_name="favorites",
+        related_name="favorited_by",
     )
-    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ("user", "recipe")
-        ordering = ["-created_at"]
+        unique_together = ["user", "recipe"]
         verbose_name = "Recipe favorite"
         verbose_name_plural = "Recipe favorites"
 
     def __str__(self):
-        return f"{self.user} - {self.recipe}"
+        return f"{self.user.email} → {self.recipe.name}"
