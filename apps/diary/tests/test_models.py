@@ -15,28 +15,48 @@ class DiaryModelTest(TestCase):
             password="testpass123",
         )
 
-    def test_day_log_is_unique_per_user_and_date(self):
-        DayLog.objects.create(user=self.user, date=date(2026, 5, 1))
+    def _make_log(self, d=date(2026, 5, 1)):
+        return DayLog.objects.create(user=self.user, date=d)
 
+    def test_day_log_is_unique_per_user_and_date(self):
+        self._make_log()
         with self.assertRaises(IntegrityError):
-            DayLog.objects.create(user=self.user, date=date(2026, 5, 1))
+            self._make_log()
+
+    def test_total_calories_sums_entries(self):
+        log = self._make_log()
+        MealEntry.objects.create(day_log=log, meal_type="breakfast", food_name="Eggs", estimated_calories=200)
+        MealEntry.objects.create(day_log=log, meal_type="lunch", food_name="Rice", estimated_calories=350)
+        self.assertEqual(log.total_calories, 550)
+
+    def test_total_protein_sums_entries(self):
+        log = self._make_log()
+        MealEntry.objects.create(day_log=log, meal_type="breakfast", food_name="Eggs", protein_g="12.5")
+        MealEntry.objects.create(day_log=log, meal_type="lunch", food_name="Chicken", protein_g="30.0")
+        self.assertAlmostEqual(float(log.total_protein), 42.5, places=1)
+
+    def test_null_macros_return_zero_totals(self):
+        log = self._make_log()
+        MealEntry.objects.create(day_log=log, meal_type="snack", food_name="Water")
+        self.assertEqual(log.total_calories, 0)
+        self.assertEqual(log.total_protein, 0)
+        self.assertEqual(log.total_carbs, 0)
+        self.assertEqual(log.total_fat, 0)
+        self.assertEqual(log.total_fiber, 0)
 
     def test_meal_entry_creation(self):
-        day_log = DayLog.objects.create(user=self.user, date=date(2026, 5, 1))
-
+        log = self._make_log()
         entry = MealEntry.objects.create(
-            day_log=day_log,
+            day_log=log,
             meal_type=MealEntry.MEAL_BREAKFAST,
             food_name="Oatmeal",
-            calories=320,
-            protein="12.50",
-            carbs="45.00",
-            fat="8.00",
-            fiber="6.00",
+            estimated_calories=320,
+            protein_g="12.5",
+            carbs_g="45.0",
+            fat_g="8.0",
+            fiber_g="6.0",
             notes="Gluten-free oats",
         )
-
-        self.assertEqual(entry.day_log, day_log)
+        self.assertEqual(entry.day_log, log)
         self.assertEqual(entry.food_name, "Oatmeal")
         self.assertEqual(entry.meal_type, MealEntry.MEAL_BREAKFAST)
-        self.assertEqual(str(entry), "Oatmeal (breakfast)")

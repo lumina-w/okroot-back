@@ -10,7 +10,7 @@ class MealEntryInline(admin.TabularInline):
 
 @admin.register(DayLog)
 class DayLogAdmin(admin.ModelAdmin):
-    list_display = ["user", "date"]
+    list_display = ["user", "date", "total_calories"]
     list_filter = ["date"]
     search_fields = ["user__email", "user__name"]
     inlines = [MealEntryInline]
@@ -18,7 +18,6 @@ class DayLogAdmin(admin.ModelAdmin):
 
 @admin.register(MealEntry)
 class MealEntryAdmin(admin.ModelAdmin):
-    list_display = ["food_name", "meal_type", "day_log", "calories", "created_at"]
-    list_filter = ["meal_type", "created_at"]
+    list_display = ["food_name", "meal_type", "day_log", "estimated_calories"]
+    list_filter = ["meal_type"]
     search_fields = ["food_name", "notes", "day_log__user__email"]
-    readonly_fields = ["created_at"]

@@ -1,12 +1,13 @@
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .models import DayLog, MealEntry
 from .serializers import (
     DayLogSerializer,
-    EmptyDayLogSerializer,
     MealEntrySerializer,
     MealEntryWriteSerializer,
     WeekSummarySerializer,
@@ -14,9 +15,6 @@ from .serializers import (
 )
 from .services import (
     create_meal_entry_for_user,
-    get_day_log_for_user,
-    get_empty_day_log_data,
-    get_meal_entries_for_user,
     get_week_summary_for_user,
 )
 
@@ -38,17 +36,12 @@ class DiaryAPIView(APIView):
 class DayLogView(DiaryAPIView):
     @extend_schema(
         responses={200: DayLogSerializer},
-        summary="Get day log for a date",
+        summary="Get or create day log for a date",
     )
     def get(self, request):
         date = get_requested_date(request)
-        day_log = get_day_log_for_user(user=request.user, date=date)
-        if day_log is None:
-            data = EmptyDayLogSerializer(get_empty_day_log_data(date=date)).data
-        else:
-            data = DayLogSerializer(day_log).data
-
-        return Response({"data": data, "message": "Day log retrieved."})
+        day_log, _ = DayLog.objects.get_or_create(user=request.user, date=date)
+        return Response({"data": DayLogSerializer(day_log).data, "message": "Day log retrieved."})
 
 
 class MealEntryCreateView(DiaryAPIView):
@@ -79,21 +72,24 @@ class MealEntryCreateView(DiaryAPIView):
 
 
 class MealEntryDetailView(DiaryAPIView):
-    def get_object(self, request, pk):
-        return get_object_or_404(get_meal_entries_for_user(user=request.user), pk=pk)
+    def _get_entry(self, request, pk):
+        entry = get_object_or_404(MealEntry, pk=pk)
+        if entry.day_log.user != request.user:
+            return None, Response(
+                {"error": "No autorizado.", "detail": "Este registro no te pertenece."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return entry, None
 
     @extend_schema(
         responses={200: MealEntrySerializer},
         summary="Get diary meal entry",
     )
     def get(self, request, pk):
-        meal_entry = self.get_object(request, pk)
-        return Response(
-            {
-                "data": MealEntrySerializer(meal_entry).data,
-                "message": "Meal entry retrieved.",
-            }
-        )
+        entry, error = self._get_entry(request, pk)
+        if error:
+            return error
+        return Response({"data": MealEntrySerializer(entry).data, "message": "Meal entry retrieved."})
 
     @extend_schema(
         request=MealEntryWriteSerializer,
@@ -101,37 +97,29 @@ class MealEntryDetailView(DiaryAPIView):
         summary="Update diary meal entry",
     )
     def patch(self, request, pk):
-        meal_entry = self.get_object(request, pk)
-        serializer = MealEntryWriteSerializer(
-            meal_entry,
-            data=request.data,
-            partial=True,
-        )
+        entry, error = self._get_entry(request, pk)
+        if error:
+            return error
+        serializer = MealEntryWriteSerializer(entry, data=request.data, partial=True)
         if not serializer.is_valid():
             return Response(
                 {"error": "Invalid data", "detail": serializer.errors},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
         serializer.save()
-        return Response(
-            {
-                "data": MealEntrySerializer(meal_entry).data,
-                "message": "Meal entry updated.",
-            }
-        )
+        entry.refresh_from_db()
+        return Response({"data": MealEntrySerializer(entry).data, "message": "Meal entry updated."})
 
     @extend_schema(
-        responses={200: None},
+        responses={204: None},
         summary="Delete diary meal entry",
     )
     def delete(self, request, pk):
-        meal_entry = self.get_object(request, pk)
-        meal_entry.delete()
-        return Response(
-            {"data": None, "message": "Meal entry deleted."},
-            status=status.HTTP_200_OK,
-        )
+        entry, error = self._get_entry(request, pk)
+        if error:
+            return error
+        entry.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class WeekSummaryView(DiaryAPIView):

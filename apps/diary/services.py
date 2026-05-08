@@ -6,20 +6,7 @@ from django.utils import timezone
 
 from .models import DayLog, MealEntry
 
-ZERO_DECIMAL = Decimal("0.00")
-
-
-def get_day_log_for_user(*, user, date):
-    return (
-        DayLog.objects.prefetch_related("entries").filter(user=user, date=date).first()
-    )
-
-
-def get_empty_day_log_data(*, date):
-    return {
-        "date": date,
-        "entries": [],
-    }
+ZERO_DECIMAL = Decimal("0.0")
 
 
 def create_meal_entry_for_user(*, user, validated_data):
@@ -39,11 +26,11 @@ def get_week_summary_for_user(*, user, end_date=None):
     rows = (
         DayLog.objects.filter(user=user, date__range=(start_date, end_date))
         .annotate(
-            calories_total=Sum("entries__calories"),
-            protein_total=Sum("entries__protein"),
-            carbs_total=Sum("entries__carbs"),
-            fat_total=Sum("entries__fat"),
-            fiber_total=Sum("entries__fiber"),
+            calories_total=Sum("entries__estimated_calories"),
+            protein_total=Sum("entries__protein_g"),
+            carbs_total=Sum("entries__carbs_g"),
+            fat_total=Sum("entries__fat_g"),
+            fiber_total=Sum("entries__fiber_g"),
             entries_count=Count("entries"),
         )
         .values(
@@ -65,11 +52,11 @@ def get_week_summary_for_user(*, user, end_date=None):
         days.append(
             {
                 "date": current_date,
-                "calories": row.get("calories_total") or 0,
-                "protein": row.get("protein_total") or ZERO_DECIMAL,
-                "carbs": row.get("carbs_total") or ZERO_DECIMAL,
-                "fat": row.get("fat_total") or ZERO_DECIMAL,
-                "fiber": row.get("fiber_total") or ZERO_DECIMAL,
+                "total_calories": row.get("calories_total") or 0,
+                "total_protein": row.get("protein_total") or ZERO_DECIMAL,
+                "total_carbs": row.get("carbs_total") or ZERO_DECIMAL,
+                "total_fat": row.get("fat_total") or ZERO_DECIMAL,
+                "total_fiber": row.get("fiber_total") or ZERO_DECIMAL,
                 "entries_count": row.get("entries_count") or 0,
             }
         )
