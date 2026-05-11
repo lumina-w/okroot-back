@@ -48,6 +48,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "tdee_kcal",
             "daily_calorie_target",
             "is_pro",
+            "prefer_local_ingredients",
             "onboarding_complete",
             "date_joined",
         ]
@@ -131,6 +132,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             "is_celiaca",
             "is_diabetica",
             "is_lactosa",
+            "prefer_local_ingredients",
         ]
 
     def update(self, instance, validated_data):

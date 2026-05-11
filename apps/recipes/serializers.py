@@ -27,6 +27,7 @@ class RecipeSerializer(serializers.ModelSerializer):
             "ingredients",
             "steps",
             "image_url",
+            "requires_specialty_ingredients",
             "is_favorited",
         ]
         read_only_fields = fields
@@ -59,3 +60,4 @@ class RecipeFilterSerializer(serializers.Serializer):
     )
     bajo_ig = serializers.BooleanField(required=False)
     favorites = serializers.BooleanField(required=False)
+    local_only = serializers.BooleanField(required=False)

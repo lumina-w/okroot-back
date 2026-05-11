@@ -1,6 +1,12 @@
 from django.core.management.base import BaseCommand
 
+from apps.recipes.ingredient_availability import SPECIALTY_INGREDIENTS
 from apps.recipes.models import Recipe
+
+
+def _has_specialty(ingredients: list) -> bool:
+    joined = " ".join(i.lower() for i in ingredients)
+    return any(kw in joined for kw in SPECIALTY_INGREDIENTS)
 
 RECIPES = [
     {
@@ -264,6 +270,7 @@ class Command(BaseCommand):
                 is_bajo_ig=True,
                 is_published=True,
                 image_url=None,
+                requires_specialty_ingredients=_has_specialty(data["ingredients"]),
                 **data,
             )
 

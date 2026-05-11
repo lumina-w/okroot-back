@@ -62,6 +62,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     # Plan
     is_pro = models.BooleanField(default=False)
 
+    # Preferences
+    prefer_local_ingredients = models.BooleanField(default=False)
+
     # Metadata
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)

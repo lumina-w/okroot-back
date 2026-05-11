@@ -14,6 +14,7 @@ class UserAdmin(BaseUserAdmin):
         "is_diabetica",
         "is_lactosa",
         "is_pro",
+        "prefer_local_ingredients",
     ]
     search_fields = ["email", "name"]
     ordering = ["email"]
@@ -39,7 +40,7 @@ class UserAdmin(BaseUserAdmin):
                 )
             },
         ),
-        ("Plan", {"fields": ("is_pro",)}),
+        ("Plan", {"fields": ("is_pro", "prefer_local_ingredients")}),
         (
             "Permissions",
             {

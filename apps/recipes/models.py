@@ -42,6 +42,7 @@ class Recipe(models.Model):
     steps = models.JSONField(default=list)
     image_url = models.URLField(blank=True, null=True)
     is_published = models.BooleanField(default=True)
+    requires_specialty_ingredients = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

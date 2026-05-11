@@ -100,6 +100,8 @@ def get_available_recipes_for_user(*, user):
         recipes = recipes.filter(is_sin_lactosa=True)
     if user.is_diabetica:
         recipes = recipes.filter(is_sin_azucar=True)
+    if user.prefer_local_ingredients:
+        recipes = recipes.filter(requires_specialty_ingredients=False)
 
     return recipes
 
@@ -117,5 +119,7 @@ def filter_recipes(*, recipes, user, filters):
         recipes = recipes.filter(is_bajo_ig=True)
     if filters.get("favorites") is True:
         recipes = recipes.filter(favorited_by__user=user)
+    if filters.get("local_only") is True:
+        recipes = recipes.filter(requires_specialty_ingredients=False)
 
     return recipes.distinct()

@@ -14,6 +14,7 @@ class RecipeAdmin(admin.ModelAdmin):
         "is_sin_tacc",
         "is_sin_lactosa",
         "is_sin_azucar",
+        "requires_specialty_ingredients",
         "is_published",
     ]
     list_filter = [
@@ -23,6 +24,7 @@ class RecipeAdmin(admin.ModelAdmin):
         "is_sin_lactosa",
         "is_sin_azucar",
         "is_bajo_ig",
+        "requires_specialty_ingredients",
         "is_published",
     ]
     search_fields = ["name"]

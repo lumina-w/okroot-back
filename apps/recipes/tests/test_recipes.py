@@ -63,6 +63,24 @@ def make_recipe(**overrides):
 # Model tests
 # ---------------------------------------------------------------------------
 
+class IngredientAvailabilityTests(TestCase):
+    def test_specialty_list_is_nonempty(self):
+        from apps.recipes.ingredient_availability import SPECIALTY_INGREDIENTS
+        self.assertTrue(len(SPECIALTY_INGREDIENTS) > 0)
+
+    def test_salmon_is_specialty(self):
+        from apps.recipes.ingredient_availability import SPECIALTY_INGREDIENTS
+        self.assertIn("salmón", SPECIALTY_INGREDIENTS)
+
+    def test_seed_command_marks_salmon_recipe_as_specialty(self):
+        from apps.recipes.management.commands.seed_recipes import _has_specialty
+        self.assertTrue(_has_specialty(["200g salmón fresco", "150g camote"]))
+
+    def test_seed_command_marks_common_recipe_as_local(self):
+        from apps.recipes.management.commands.seed_recipes import _has_specialty
+        self.assertFalse(_has_specialty(["300g pechuga de pollo", "arroz", "espinacas"]))
+
+
 class RecipeModelTests(TestCase):
     def test_recipe_creation_with_all_fields(self):
         recipe = make_recipe(name="Pollo con Quinua")
@@ -370,3 +388,106 @@ class ShoppingListTests(APITestCase):
         cats = response.data["data"]["categories"]
         for key in ["proteínas", "verduras", "carbohidratos", "grasas", "otros"]:
             self.assertIn(key, cats)
+
+
+# ---------------------------------------------------------------------------
+# local_only filter and prefer_local_ingredients tests
+# ---------------------------------------------------------------------------
+
+class LocalOnlyFilterTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("localonly@test.com")
+        self.local_recipe = make_recipe(
+            name="Receta Local",
+            ingredients=["pollo", "arroz", "tomate"],
+        )
+        self.specialty_recipe = make_recipe(
+            name="Receta Especialidad",
+            ingredients=["salmón fresco", "quinoa negra"],
+        )
+        self.specialty_recipe.requires_specialty_ingredients = True
+        self.specialty_recipe.save()
+        self.client.force_authenticate(user=self.user)
+
+    def test_local_only_true_excludes_specialty_recipes(self):
+        response = self.client.get(LIST_URL, {"local_only": "true"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        names = [r["name"] for r in response.data["results"]]
+        self.assertIn("Receta Local", names)
+        self.assertNotIn("Receta Especialidad", names)
+
+    def test_local_only_false_includes_specialty_recipes(self):
+        response = self.client.get(LIST_URL, {"local_only": "false"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        names = [r["name"] for r in response.data["results"]]
+        self.assertIn("Receta Local", names)
+        self.assertIn("Receta Especialidad", names)
+
+    def test_no_filter_includes_all_recipes(self):
+        response = self.client.get(LIST_URL)
+        names = [r["name"] for r in response.data["results"]]
+        self.assertIn("Receta Local", names)
+        self.assertIn("Receta Especialidad", names)
+
+    def test_requires_specialty_ingredients_field_in_response(self):
+        response = self.client.get(LIST_URL)
+        results = {r["name"]: r for r in response.data["results"]}
+        self.assertFalse(results["Receta Local"]["requires_specialty_ingredients"])
+        self.assertTrue(results["Receta Especialidad"]["requires_specialty_ingredients"])
+
+    def test_prefer_local_ingredients_silently_excludes_specialty(self):
+        self.user.prefer_local_ingredients = True
+        self.user.save()
+        response = self.client.get(LIST_URL)
+        names = [r["name"] for r in response.data["results"]]
+        self.assertIn("Receta Local", names)
+        self.assertNotIn("Receta Especialidad", names)
+
+    def test_prefer_local_false_shows_all_recipes(self):
+        response = self.client.get(LIST_URL)
+        names = [r["name"] for r in response.data["results"]]
+        self.assertIn("Receta Local", names)
+        self.assertIn("Receta Especialidad", names)
+
+    def test_prefer_local_and_local_only_together_still_excludes(self):
+        self.user.prefer_local_ingredients = True
+        self.user.save()
+        response = self.client.get(LIST_URL, {"local_only": "true"})
+        names = [r["name"] for r in response.data["results"]]
+        self.assertNotIn("Receta Especialidad", names)
+
+
+class PreferLocalIngredientsProfileTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("preflocal@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def test_prefer_local_ingredients_in_me_response(self):
+        response = self.client.get("/api/auth/me/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("prefer_local_ingredients", response.data["data"])
+        self.assertFalse(response.data["data"]["prefer_local_ingredients"])
+
+    def test_patch_prefer_local_ingredients_true(self):
+        response = self.client.patch(
+            "/api/auth/profile/",
+            {"prefer_local_ingredients": True},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["data"]["prefer_local_ingredients"])
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.prefer_local_ingredients)
+
+    def test_patch_prefer_local_ingredients_false(self):
+        self.user.prefer_local_ingredients = True
+        self.user.save()
+        response = self.client.patch(
+            "/api/auth/profile/",
+            {"prefer_local_ingredients": False},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(response.data["data"]["prefer_local_ingredients"])
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.prefer_local_ingredients)
