@@ -1,6 +1,7 @@
 from rest_framework import serializers
+from rest_framework.validators import UniqueTogetherValidator
 
-from .models import User
+from .models import User, UserTrigger
 from .utils import calculate_calorie_target, calculate_tdee
 
 
@@ -95,6 +96,22 @@ class OnboardingSerializer(serializers.Serializer):
     is_celiaca = serializers.BooleanField(default=False)
     is_diabetica = serializers.BooleanField(default=False)
     is_lactosa = serializers.BooleanField(default=False)
+
+
+class UserTriggerSerializer(serializers.ModelSerializer):
+    user = serializers.HiddenField(default=serializers.CurrentUserDefault())
+
+    class Meta:
+        model = UserTrigger
+        fields = ["id", "user", "ingredient_name", "condition", "confirmed", "notes", "created_at"]
+        read_only_fields = ["id", "created_at"]
+        validators = [
+            UniqueTogetherValidator(
+                queryset=UserTrigger.objects.all(),
+                fields=["user", "ingredient_name", "condition"],
+                message="Ya tenés un trigger para este ingrediente y condición.",
+            )
+        ]
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):

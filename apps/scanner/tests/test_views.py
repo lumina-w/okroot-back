@@ -320,3 +320,74 @@ class RiskLevelTests(APITestCase):
         self.assertIn("suero de leche", entry.hidden_ingredients)
         self.assertIn("almidón modificado", entry.hidden_ingredients)
         self.assertIn("Contiene suero de leche", entry.analysis_text)
+
+
+class TriggerIntegrationTests(APITestCase):
+    """
+    Verify that confirmed UserTriggers force risk_level=contains regardless
+    of what Claude returns, as long as the trigger ingredient appears in the
+    raw response text.
+    """
+
+    def setUp(self):
+        from apps.users.models import UserTrigger
+        self.user = make_user("triggerint@test.com")
+        UserTrigger.objects.create(
+            user=self.user, ingredient_name="maltodextrina", condition="celiac"
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def _mock_anthropic(self, raw_text):
+        from unittest.mock import MagicMock
+        msg = MagicMock()
+        msg.content = [MagicMock(text=raw_text)]
+        client = MagicMock()
+        client.messages.create.return_value = msg
+        return client
+
+    def test_trigger_overrides_safe_to_contains(self):
+        raw = (
+            "NOMBRE: Galletitas\n"
+            "VEREDICTO: safe\n"
+            "RIESGO_TRAZAS: no\n"
+            "CONDICIONES_AFECTADAS: ninguna\n"
+            "INGREDIENTES_PROBLEMA: ninguno\n"
+            "RAZON: Producto con maltodextrina pero parece apto."
+        )
+        with patch("apps.scanner.services.anthropic.Anthropic", return_value=self._mock_anthropic(raw)):
+            from apps.scanner.services import analyze_scan_image
+            entry = analyze_scan_image(user=self.user, image_base64="dGVzdA==")
+
+        self.assertEqual(entry.risk_level, ScanEntry.RISK_CONTAINS)
+        self.assertEqual(entry.verdict, ScanEntry.VERDICT_NO)
+
+    def test_trigger_added_to_hidden_ingredients_when_missing(self):
+        raw = (
+            "NOMBRE: Galletitas\n"
+            "VEREDICTO: safe\n"
+            "RIESGO_TRAZAS: no\n"
+            "CONDICIONES_AFECTADAS: ninguna\n"
+            "INGREDIENTES_PROBLEMA: ninguno\n"
+            "RAZON: Contiene maltodextrina de maíz."
+        )
+        with patch("apps.scanner.services.anthropic.Anthropic", return_value=self._mock_anthropic(raw)):
+            from apps.scanner.services import analyze_scan_image
+            entry = analyze_scan_image(user=self.user, image_base64="dGVzdA==")
+
+        self.assertIn("maltodextrina", entry.hidden_ingredients)
+
+    def test_no_trigger_match_leaves_risk_unchanged(self):
+        raw = (
+            "NOMBRE: Agua Mineral\n"
+            "VEREDICTO: safe\n"
+            "RIESGO_TRAZAS: no\n"
+            "CONDICIONES_AFECTADAS: ninguna\n"
+            "INGREDIENTES_PROBLEMA: ninguno\n"
+            "RAZON: Solo contiene agua."
+        )
+        with patch("apps.scanner.services.anthropic.Anthropic", return_value=self._mock_anthropic(raw)):
+            from apps.scanner.services import analyze_scan_image
+            entry = analyze_scan_image(user=self.user, image_base64="dGVzdA==")
+
+        self.assertEqual(entry.risk_level, ScanEntry.RISK_SAFE)
+        self.assertEqual(entry.verdict, ScanEntry.VERDICT_OK)

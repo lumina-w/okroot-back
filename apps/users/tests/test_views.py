@@ -1,7 +1,7 @@
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.users.models import User
+from apps.users.models import User, UserTrigger
 from apps.users.utils import calculate_calorie_target, calculate_tdee
 
 
@@ -201,3 +201,91 @@ class ProfileUpdateViewTest(APITestCase):
         self.client.force_authenticate(user=None)
         response = self.client.patch("/api/auth/profile/", {"name": "Hacker"})
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+TRIGGERS_URL = "/api/auth/triggers/"
+
+
+def trigger_url(pk):
+    return f"/api/auth/triggers/{pk}/"
+
+
+def make_user(email, **kwargs):
+    return User.objects.create_user(
+        email=email,
+        name=kwargs.pop("name", "Test User"),
+        password="testpass123",
+        **kwargs,
+    )
+
+
+class UserTriggerTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("triggers@test.com")
+        self.other = make_user("other_triggers@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def test_unauthenticated_returns_401(self):
+        self.client.force_authenticate(user=None)
+        response = self.client.get(TRIGGERS_URL)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_list_returns_only_own_triggers(self):
+        UserTrigger.objects.create(
+            user=self.user, ingredient_name="gluten", condition="celiac"
+        )
+        UserTrigger.objects.create(
+            user=self.other, ingredient_name="lactosa", condition="lactose"
+        )
+        response = self.client.get(TRIGGERS_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["data"]), 1)
+        self.assertEqual(response.data["data"][0]["ingredient_name"], "gluten")
+
+    def test_create_trigger_returns_201(self):
+        payload = {
+            "ingredient_name": "maltodextrina",
+            "condition": "celiac",
+            "notes": "Me genera síntomas digestivos.",
+        }
+        response = self.client.post(TRIGGERS_URL, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["data"]["ingredient_name"], "maltodextrina")
+        self.assertEqual(response.data["data"]["condition"], "celiac")
+        self.assertTrue(response.data["data"]["confirmed"])
+        self.assertEqual(UserTrigger.objects.filter(user=self.user).count(), 1)
+
+    def test_create_duplicate_returns_400(self):
+        UserTrigger.objects.create(
+            user=self.user, ingredient_name="gluten", condition="celiac"
+        )
+        response = self.client.post(
+            TRIGGERS_URL,
+            {"ingredient_name": "gluten", "condition": "celiac"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_create_invalid_condition_returns_400(self):
+        response = self.client.post(
+            TRIGGERS_URL,
+            {"ingredient_name": "gluten", "condition": "pollen"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_delete_own_trigger_returns_204(self):
+        trigger = UserTrigger.objects.create(
+            user=self.user, ingredient_name="caseína", condition="lactose"
+        )
+        response = self.client.delete(trigger_url(trigger.pk))
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(UserTrigger.objects.filter(pk=trigger.pk).exists())
+
+    def test_delete_other_users_trigger_returns_404(self):
+        trigger = UserTrigger.objects.create(
+            user=self.other, ingredient_name="caseína", condition="lactose"
+        )
+        response = self.client.delete(trigger_url(trigger.pk))
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(UserTrigger.objects.filter(pk=trigger.pk).exists())

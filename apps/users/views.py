@@ -1,4 +1,5 @@
 from django.contrib.auth import authenticate
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -10,6 +11,7 @@ from rest_framework_simplejwt.views import (  # noqa: F401 — re-exported for u
     TokenRefreshView,
 )
 
+from .models import UserTrigger
 from .serializers import (
     EmptyDataResponseSerializer,
     ErrorResponseSerializer,
@@ -21,6 +23,7 @@ from .serializers import (
     TokenResponseSerializer,
     UserProfileResponseSerializer,
     UserProfileSerializer,
+    UserTriggerSerializer,
 )
 from .utils import calculate_calorie_target, calculate_tdee
 
@@ -152,6 +155,35 @@ class ProfileUpdateView(APIView):
                 "message": "Profile updated successfully.",
             }
         )
+
+
+class UserTriggerListCreateView(APIView):
+    def get(self, request):
+        triggers = UserTrigger.objects.filter(user=request.user)
+        return Response({
+            "data": UserTriggerSerializer(triggers, many=True, context={"request": request}).data,
+            "message": "Triggers retrieved.",
+        })
+
+    def post(self, request):
+        serializer = UserTriggerSerializer(data=request.data, context={"request": request})
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid data", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer.save()
+        return Response(
+            {"data": serializer.data, "message": "Trigger created."},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class UserTriggerDeleteView(APIView):
+    def delete(self, request, pk):
+        trigger = get_object_or_404(UserTrigger, pk=pk, user=request.user)
+        trigger.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class OnboardingView(APIView):

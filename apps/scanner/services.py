@@ -8,7 +8,7 @@ from .models import ScanEntry
 _VALID_CONDITIONS = {"celiac", "lactose", "diabetes"}
 
 
-def build_system_prompt(user) -> str:
+def build_system_prompt(user, personal_triggers=None) -> str:
     lines = [
         "Sos Root, un asistente de nutrición personalizado.",
         "Analizás etiquetas de productos alimenticios para personas con restricciones alimentarias.",
@@ -47,6 +47,16 @@ def build_system_prompt(user) -> str:
             lines.append(f"- {c}")
         lines.append("")
 
+    if personal_triggers:
+        lines.append("INGREDIENTES CON REACCIÓN PERSONAL CONFIRMADA POR EL USUARIO:")
+        for name in personal_triggers:
+            lines.append(f"- {name}")
+        lines.append(
+            "Si alguno de estos ingredientes aparece en la etiqueta: "
+            "VEREDICTO debe ser 'contains' obligatoriamente."
+        )
+        lines.append("")
+
     lines += [
         "Respondé SIEMPRE con este formato exacto (una línea por campo):",
         "NOMBRE: [nombre del producto tal como aparece en la etiqueta]",
@@ -73,7 +83,15 @@ def build_system_prompt(user) -> str:
 
 
 def analyze_scan_image(*, user, image_base64: str, media_type: str = "image/jpeg") -> ScanEntry:
-    system_prompt = build_system_prompt(user)
+    from apps.users.models import UserTrigger
+
+    personal_triggers = list(
+        UserTrigger.objects.filter(user=user, confirmed=True).values_list(
+            "ingredient_name", flat=True
+        )
+    )
+
+    system_prompt = build_system_prompt(user, personal_triggers=personal_triggers)
 
     try:
         client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
@@ -163,6 +181,14 @@ def analyze_scan_image(*, user, image_base64: str, media_type: str = "image/jpeg
 
     if razon_lines:
         analysis_text = " ".join(razon_lines)
+
+    # Enforce contains if any confirmed personal trigger appears in the raw text
+    raw_lower = raw_text.lower()
+    for trigger in personal_triggers:
+        if trigger.lower() in raw_lower:
+            risk_level = ScanEntry.RISK_CONTAINS
+            if not any(trigger.lower() == h.lower() for h in hidden_ingredients):
+                hidden_ingredients.append(trigger)
 
     verdict = ScanEntry.RISK_TO_VERDICT.get(risk_level, ScanEntry.VERDICT_UNKNOWN)
 

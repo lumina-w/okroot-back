@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import User
+from .models import User, UserTrigger
 
 
 @admin.register(User)
@@ -66,3 +66,10 @@ class UserAdmin(BaseUserAdmin):
     )
 
     readonly_fields = ["date_joined"]
+
+
+@admin.register(UserTrigger)
+class UserTriggerAdmin(admin.ModelAdmin):
+    list_display = ["user", "ingredient_name", "condition", "confirmed", "created_at"]
+    list_filter = ["condition", "confirmed"]
+    search_fields = ["ingredient_name", "user__email"]
