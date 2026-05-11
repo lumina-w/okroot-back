@@ -9,3 +9,4 @@ Pillow==10.*
 cloudinary==1.40.*
 django-cloudinary-storage==0.3.*
 anthropic==0.30.*
+django-axes==7.*

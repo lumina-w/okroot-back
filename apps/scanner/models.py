@@ -53,6 +53,7 @@ class ScanEntry(models.Model):
     cross_contamination_warning = models.BooleanField(default=False)
     triggered_conditions = models.JSONField(default=list)
     hidden_ingredients = models.JSONField(default=list)
+    tokens_used = models.IntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

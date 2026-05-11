@@ -1,3 +1,5 @@
+import base64
+import logging
 import re
 
 import anthropic
@@ -5,7 +7,39 @@ from django.conf import settings
 
 from .models import ScanEntry
 
+logger = logging.getLogger(__name__)
+
 _VALID_CONDITIONS = {"celiac", "lactose", "diabetes"}
+
+_MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+
+_IMAGE_SIGNATURES = {
+    "image/jpeg": b"\xff\xd8\xff",
+    "image/png": b"\x89PNG\r\n\x1a\n",
+}
+
+_FALLBACK_ANALYSIS_TEXT = "Servicio de análisis no disponible. Intentá de nuevo."
+
+
+def _validate_image(image_base64: str, media_type: str) -> None:
+    """Decode and validate image bytes. Raises ValueError on any failure."""
+    try:
+        data = base64.b64decode(image_base64, validate=True)
+    except Exception:
+        raise ValueError("El contenido no es base64 válido.")
+
+    if len(data) > _MAX_IMAGE_BYTES:
+        raise ValueError("La imagen supera el límite de 5MB.")
+
+    if media_type in _IMAGE_SIGNATURES:
+        sig = _IMAGE_SIGNATURES[media_type]
+        if data[: len(sig)] != sig:
+            raise ValueError(
+                "El archivo no es una imagen válida o no coincide con el tipo declarado."
+            )
+    elif media_type == "image/webp":
+        if not (len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
+            raise ValueError("El archivo no es una imagen WebP válida.")
 
 
 def build_system_prompt(user, personal_triggers=None) -> str:
@@ -85,6 +119,9 @@ def build_system_prompt(user, personal_triggers=None) -> str:
 def analyze_scan_image(*, user, image_base64: str, media_type: str = "image/jpeg") -> ScanEntry:
     from apps.users.models import UserTrigger
 
+    # Raises ValueError for bad input — view catches this as 400
+    _validate_image(image_base64, media_type)
+
     personal_triggers = list(
         UserTrigger.objects.filter(user=user, confirmed=True).values_list(
             "ingredient_name", flat=True
@@ -94,7 +131,7 @@ def analyze_scan_image(*, user, image_base64: str, media_type: str = "image/jpeg
     system_prompt = build_system_prompt(user, personal_triggers=personal_triggers)
 
     try:
-        client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
+        client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=30.0)
         response = client.messages.create(
             model="claude-sonnet-4-20250514",
             max_tokens=1024,
@@ -120,8 +157,20 @@ def analyze_scan_image(*, user, image_base64: str, media_type: str = "image/jpeg
             ],
         )
     except Exception as exc:
-        raise Exception(f"Error al comunicarse con el servicio de análisis: {exc}") from exc
+        logger.error("Anthropic scan error (user=%s): %s", user.pk, exc)
+        return ScanEntry.objects.create(
+            user=user,
+            product_name="Desconocido",
+            verdict=ScanEntry.VERDICT_UNKNOWN,
+            risk_level=ScanEntry.RISK_UNKNOWN,
+            cross_contamination_warning=False,
+            triggered_conditions=[],
+            hidden_ingredients=[],
+            analysis_text=_FALLBACK_ANALYSIS_TEXT,
+            tokens_used=None,
+        )
 
+    tokens_used = response.usage.input_tokens + response.usage.output_tokens
     raw_text = response.content[0].text
 
     product_name = "Desconocido"
@@ -201,4 +250,5 @@ def analyze_scan_image(*, user, image_base64: str, media_type: str = "image/jpeg
         triggered_conditions=triggered_conditions,
         hidden_ingredients=hidden_ingredients,
         analysis_text=analysis_text,
+        tokens_used=tokens_used,
     )

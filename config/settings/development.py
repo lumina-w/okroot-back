@@ -16,6 +16,9 @@ DATABASES = {
 
 CORS_ALLOW_ALL_ORIGINS = True
 
+# Disable axes in development/tests to avoid interference
+AXES_ENABLED = False
+
 try:
     import debug_toolbar  # noqa: F401
 

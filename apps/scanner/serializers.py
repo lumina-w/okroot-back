@@ -22,6 +22,7 @@ class ScanEntrySerializer(serializers.ModelSerializer):
             "hidden_ingredients",
             "analysis_text",
             "thumbnail_url",
+            "tokens_used",
             "created_at",
         ]
         read_only_fields = fields

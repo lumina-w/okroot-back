@@ -54,6 +54,11 @@ class ScanAnalyzeView(APIView):
                 image_base64=serializer.validated_data["image_base64"],
                 media_type=serializer.validated_data["media_type"],
             )
+        except ValueError as exc:
+            return Response(
+                {"error": "Imagen inválida.", "detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         except Exception as exc:
             return Response(
                 {"error": "Error al analizar la imagen.", "detail": str(exc)},

@@ -1,5 +1,6 @@
+import base64
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.urls import reverse
 from django.utils import timezone
@@ -8,6 +9,13 @@ from rest_framework.test import APITestCase
 
 from apps.scanner.models import ScanEntry
 from apps.users.models import User
+
+# Minimal valid JPEG bytes (magic header + padding) for tests that reach the service
+_JPEG_MAGIC = bytes([0xFF, 0xD8, 0xFF, 0xE0]) + b"\x00" * 20
+VALID_JPEG_B64 = base64.b64encode(_JPEG_MAGIC).decode()
+
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+VALID_PNG_B64 = base64.b64encode(_PNG_MAGIC).decode()
 
 MOCK_ENTRY_DATA = {
     "product_name": "Galletitas de Arroz",
@@ -300,6 +308,8 @@ class RiskLevelTests(APITestCase):
         )
         mock_message = MagicMock()
         mock_message.content = [MagicMock(text=raw)]
+        mock_message.usage.input_tokens = 100
+        mock_message.usage.output_tokens = 50
         mock_client = MagicMock()
         mock_client.messages.create.return_value = mock_message
 
@@ -307,7 +317,7 @@ class RiskLevelTests(APITestCase):
             from apps.scanner.services import analyze_scan_image
             entry = analyze_scan_image(
                 user=self.user,
-                image_base64="dGVzdA==",
+                image_base64=VALID_JPEG_B64,
                 media_type="image/jpeg",
             )
 
@@ -341,6 +351,8 @@ class TriggerIntegrationTests(APITestCase):
         from unittest.mock import MagicMock
         msg = MagicMock()
         msg.content = [MagicMock(text=raw_text)]
+        msg.usage.input_tokens = 100
+        msg.usage.output_tokens = 50
         client = MagicMock()
         client.messages.create.return_value = msg
         return client
@@ -356,7 +368,7 @@ class TriggerIntegrationTests(APITestCase):
         )
         with patch("apps.scanner.services.anthropic.Anthropic", return_value=self._mock_anthropic(raw)):
             from apps.scanner.services import analyze_scan_image
-            entry = analyze_scan_image(user=self.user, image_base64="dGVzdA==")
+            entry = analyze_scan_image(user=self.user, image_base64=VALID_JPEG_B64)
 
         self.assertEqual(entry.risk_level, ScanEntry.RISK_CONTAINS)
         self.assertEqual(entry.verdict, ScanEntry.VERDICT_NO)
@@ -372,7 +384,7 @@ class TriggerIntegrationTests(APITestCase):
         )
         with patch("apps.scanner.services.anthropic.Anthropic", return_value=self._mock_anthropic(raw)):
             from apps.scanner.services import analyze_scan_image
-            entry = analyze_scan_image(user=self.user, image_base64="dGVzdA==")
+            entry = analyze_scan_image(user=self.user, image_base64=VALID_JPEG_B64)
 
         self.assertIn("maltodextrina", entry.hidden_ingredients)
 
@@ -387,7 +399,153 @@ class TriggerIntegrationTests(APITestCase):
         )
         with patch("apps.scanner.services.anthropic.Anthropic", return_value=self._mock_anthropic(raw)):
             from apps.scanner.services import analyze_scan_image
-            entry = analyze_scan_image(user=self.user, image_base64="dGVzdA==")
+            entry = analyze_scan_image(user=self.user, image_base64=VALID_JPEG_B64)
 
         self.assertEqual(entry.risk_level, ScanEntry.RISK_SAFE)
         self.assertEqual(entry.verdict, ScanEntry.VERDICT_OK)
+
+
+# ---------------------------------------------------------------------------
+# Image validation tests
+# ---------------------------------------------------------------------------
+
+class ImageValidationTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("imgval@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def test_oversized_image_returns_400(self):
+        # 5MB + 1 byte, with valid JPEG magic so it passes magic check but fails size check
+        big_bytes = bytes([0xFF, 0xD8, 0xFF, 0xE0]) + b"\x00" * (5 * 1024 * 1024)
+        big_b64 = base64.b64encode(big_bytes).decode()
+        response = self.client.post(
+            ANALYZE_URL,
+            {"image_base64": big_b64, "media_type": "image/jpeg"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("5MB", response.data["detail"])
+
+    def test_invalid_magic_bytes_jpeg_returns_400(self):
+        # Valid base64 but content is not a JPEG
+        bad_b64 = base64.b64encode(b"not-an-image-at-all").decode()
+        response = self.client.post(
+            ANALYZE_URL,
+            {"image_base64": bad_b64, "media_type": "image/jpeg"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_invalid_magic_bytes_png_returns_400(self):
+        bad_b64 = base64.b64encode(b"\xff\xd8\xff" + b"\x00" * 20).decode()
+        response = self.client.post(
+            ANALYZE_URL,
+            {"image_base64": bad_b64, "media_type": "image/png"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_invalid_base64_encoding_returns_400(self):
+        response = self.client.post(
+            ANALYZE_URL,
+            {"image_base64": "not-valid-base64!!!", "media_type": "image/jpeg"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_valid_jpeg_passes_validation_and_reaches_service(self):
+        # Service is mocked — we just verify validation lets it through
+        with patch(PATCH_TARGET, side_effect=mock_analyze()):
+            response = self.client.post(
+                ANALYZE_URL,
+                {"image_base64": VALID_JPEG_B64, "media_type": "image/jpeg"},
+                format="json",
+            )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_valid_png_passes_validation(self):
+        with patch(PATCH_TARGET, side_effect=mock_analyze()):
+            response = self.client.post(
+                ANALYZE_URL,
+                {"image_base64": VALID_PNG_B64, "media_type": "image/png"},
+                format="json",
+            )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+
+# ---------------------------------------------------------------------------
+# Anthropic fallback tests
+# ---------------------------------------------------------------------------
+
+class AnthropicFallbackTests(APITestCase):
+    """When Anthropic raises any exception, service returns verdict=unknown — never 500."""
+
+    def setUp(self):
+        self.user = make_user("fallback@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def _post_valid_image(self):
+        return self.client.post(
+            ANALYZE_URL,
+            {"image_base64": VALID_JPEG_B64, "media_type": "image/jpeg"},
+            format="json",
+        )
+
+    def test_anthropic_timeout_returns_201_with_unknown_verdict(self):
+        with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
+            mock_cls.return_value.messages.create.side_effect = Exception("Read timeout")
+            response = self._post_valid_image()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["data"]["verdict"], ScanEntry.VERDICT_UNKNOWN)
+
+    def test_anthropic_error_analysis_text_is_fallback_message(self):
+        with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
+            mock_cls.return_value.messages.create.side_effect = Exception("API unavailable")
+            response = self._post_valid_image()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertIn("no disponible", response.data["data"]["analysis_text"])
+
+    def test_anthropic_error_creates_scan_entry_in_db(self):
+        with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
+            mock_cls.return_value.messages.create.side_effect = Exception("Network error")
+            self._post_valid_image()
+
+        entry = ScanEntry.objects.filter(user=self.user).first()
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.verdict, ScanEntry.VERDICT_UNKNOWN)
+        self.assertIsNone(entry.tokens_used)
+
+    def test_anthropic_error_risk_level_is_unknown(self):
+        with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
+            mock_cls.return_value.messages.create.side_effect = Exception("503")
+            response = self._post_valid_image()
+
+        self.assertEqual(response.data["data"]["risk_level"], ScanEntry.RISK_UNKNOWN)
+
+    def test_tokens_used_stored_on_success(self):
+        raw = (
+            "NOMBRE: Yogurt\n"
+            "VEREDICTO: safe\n"
+            "RIESGO_TRAZAS: no\n"
+            "CONDICIONES_AFECTADAS: ninguna\n"
+            "INGREDIENTES_PROBLEMA: ninguno\n"
+            "RAZON: Producto apto."
+        )
+        mock_msg = MagicMock()
+        mock_msg.content = [MagicMock(text=raw)]
+        mock_msg.usage.input_tokens = 150
+        mock_msg.usage.output_tokens = 80
+
+        with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
+            mock_cls.return_value.messages.create.return_value = mock_msg
+            response = self.client.post(
+                ANALYZE_URL,
+                {"image_base64": VALID_JPEG_B64, "media_type": "image/jpeg"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        entry = ScanEntry.objects.filter(user=self.user).first()
+        self.assertEqual(entry.tokens_used, 230)
