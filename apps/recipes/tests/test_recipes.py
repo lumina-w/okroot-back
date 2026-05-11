@@ -1,7 +1,9 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import IntegrityError
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -11,6 +13,7 @@ from apps.users.models import User
 LIST_URL = "/api/recipes/"
 DETAIL_URL = "/api/recipes/{}/"
 FAVORITE_URL = "/api/recipes/{}/favorite/"
+SHOPPING_LIST_URL = "/api/recipes/shopping-list/"
 
 
 # ---------------------------------------------------------------------------
@@ -248,3 +251,122 @@ class RecipeFavoriteTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         ids = [r["id"] for r in response.data["results"]]
         self.assertIn(self.recipe.pk, ids)
+
+
+# ---------------------------------------------------------------------------
+# Shopping list endpoint tests
+# ---------------------------------------------------------------------------
+
+def make_day_log(user, date=None):
+    from apps.diary.models import DayLog
+    return DayLog.objects.create(user=user, date=date or timezone.localdate())
+
+
+def make_meal_entry(day_log, recipe):
+    from apps.diary.models import MealEntry
+    return MealEntry.objects.create(
+        day_log=day_log,
+        meal_type="lunch",
+        recipe=recipe,
+        food_name=recipe.name,
+    )
+
+
+class ShoppingListTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("shopping@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def test_unauthenticated_returns_401(self):
+        from rest_framework.test import APIClient
+        anon = APIClient()
+        response = anon.get(SHOPPING_LIST_URL)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_empty_list_returns_zero_items(self):
+        response = self.client.get(SHOPPING_LIST_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.data["data"]
+        self.assertEqual(data["total_items"], 0)
+        self.assertIn("generated_at", data)
+        self.assertIn("categories", data)
+
+    def test_favorite_ingredients_included(self):
+        recipe = make_recipe(ingredients=["pollo", "arroz", "espinaca"])
+        RecipeFavorite.objects.create(user=self.user, recipe=recipe)
+        response = self.client.get(SHOPPING_LIST_URL)
+        data = response.data["data"]
+        self.assertEqual(data["total_items"], 3)
+        all_items = [i for cat in data["categories"].values() for i in cat]
+        self.assertIn("pollo", all_items)
+        self.assertIn("arroz", all_items)
+        self.assertIn("espinaca", all_items)
+
+    def test_diary_ingredients_included(self):
+        recipe = make_recipe(name="Receta Diary", ingredients=["salmón", "quinua"])
+        day_log = make_day_log(self.user)
+        make_meal_entry(day_log, recipe)
+        response = self.client.get(SHOPPING_LIST_URL)
+        data = response.data["data"]
+        self.assertEqual(data["total_items"], 2)
+        all_items = [i for cat in data["categories"].values() for i in cat]
+        self.assertIn("salmón", all_items)
+        self.assertIn("quinua", all_items)
+
+    def test_deduplication_across_sources(self):
+        recipe1 = make_recipe(name="R1", ingredients=["pollo", "arroz"])
+        recipe2 = make_recipe(name="R2", ingredients=["pollo", "brócolí"])
+        RecipeFavorite.objects.create(user=self.user, recipe=recipe1)
+        RecipeFavorite.objects.create(user=self.user, recipe=recipe2)
+        response = self.client.get(SHOPPING_LIST_URL)
+        data = response.data["data"]
+        all_items = [i for cat in data["categories"].values() for i in cat]
+        self.assertEqual(all_items.count("pollo"), 1)
+        self.assertEqual(data["total_items"], 3)
+
+    def test_diary_recipe_also_in_favorites_not_duplicated(self):
+        recipe = make_recipe(name="Doble Fuente", ingredients=["tomate", "cebolla"])
+        RecipeFavorite.objects.create(user=self.user, recipe=recipe)
+        day_log = make_day_log(self.user)
+        make_meal_entry(day_log, recipe)
+        response = self.client.get(SHOPPING_LIST_URL)
+        data = response.data["data"]
+        self.assertEqual(data["total_items"], 2)
+
+    def test_categorization_places_items_correctly(self):
+        recipe = make_recipe(
+            name="Multi-Cat",
+            ingredients=["pechuga de pollo", "brócoli", "arroz integral", "aceite de oliva"],
+        )
+        RecipeFavorite.objects.create(user=self.user, recipe=recipe)
+        response = self.client.get(SHOPPING_LIST_URL)
+        cats = response.data["data"]["categories"]
+        prot_names = [i.lower() for i in cats["proteínas"]]
+        self.assertTrue(any("pechuga" in n for n in prot_names))
+        veg_names = [i.lower() for i in cats["verduras"]]
+        self.assertTrue(any("brócoli" in n for n in veg_names))
+        carb_names = [i.lower() for i in cats["carbohidratos"]]
+        self.assertTrue(any("arroz" in n for n in carb_names))
+        fat_names = [i.lower() for i in cats["grasas"]]
+        self.assertTrue(any("aceite" in n for n in fat_names))
+
+    def test_diary_older_than_7_days_excluded(self):
+        recipe = make_recipe(name="Receta Vieja", ingredients=["fideos", "tomate"])
+        old_date = timezone.localdate() - timedelta(days=8)
+        day_log = make_day_log(self.user, date=old_date)
+        make_meal_entry(day_log, recipe)
+        response = self.client.get(SHOPPING_LIST_URL)
+        self.assertEqual(response.data["data"]["total_items"], 0)
+
+    def test_other_users_favorites_not_included(self):
+        other = make_user("other_shopping@test.com")
+        recipe = make_recipe(name="Receta Ajena", ingredients=["lechuga", "pepino"])
+        RecipeFavorite.objects.create(user=other, recipe=recipe)
+        response = self.client.get(SHOPPING_LIST_URL)
+        self.assertEqual(response.data["data"]["total_items"], 0)
+
+    def test_response_has_all_category_keys(self):
+        response = self.client.get(SHOPPING_LIST_URL)
+        cats = response.data["data"]["categories"]
+        for key in ["proteínas", "verduras", "carbohidratos", "grasas", "otros"]:
+            self.assertIn(key, cats)

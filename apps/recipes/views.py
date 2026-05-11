@@ -11,6 +11,7 @@ from .services import (
     filter_recipes,
     get_available_recipes_for_user,
     get_favorite_recipe_ids,
+    get_shopping_list_for_user,
 )
 
 GLYCEMIC_NOTE = (
@@ -112,3 +113,10 @@ class RecipeFavoriteView(RecipesAPIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RecipeShoppingListView(RecipesAPIView):
+    @extend_schema(summary="Get shopping list from favorites and recent diary entries")
+    def get(self, request):
+        data = get_shopping_list_for_user(user=request.user)
+        return Response({"data": data, "message": "Shopping list generated."})
