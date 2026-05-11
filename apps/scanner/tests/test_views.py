@@ -222,3 +222,101 @@ class DetailTests(APITestCase):
         self.client.force_authenticate(user=self.user)
         response = self.client.get(detail_url(99999))
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+def mock_analyze_with_risk(**kwargs):
+    def _inner(*, user, image_base64, media_type="image/jpeg"):
+        return ScanEntry.objects.create(
+            user=user,
+            product_name="Galletitas Sin TACC",
+            verdict=ScanEntry.VERDICT_CAUTION,
+            risk_level=ScanEntry.RISK_TRACE,
+            cross_contamination_warning=True,
+            triggered_conditions=["celiac"],
+            hidden_ingredients=["maltodextrina"],
+            analysis_text="Puede contener trazas de gluten por contaminación cruzada.",
+        )
+    return _inner
+
+
+class RiskLevelTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("risk@test.com", is_celiaca=True)
+        self.client.force_authenticate(user=self.user)
+
+    @patch(PATCH_TARGET, side_effect=mock_analyze_with_risk())
+    def test_risk_fields_present_in_response(self, mock_ai):
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        data = response.data["data"]
+        self.assertIn("risk_level", data)
+        self.assertIn("cross_contamination_warning", data)
+        self.assertIn("triggered_conditions", data)
+        self.assertIn("hidden_ingredients", data)
+
+    @patch(PATCH_TARGET, side_effect=mock_analyze_with_risk())
+    def test_risk_fields_have_correct_values(self, mock_ai):
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        data = response.data["data"]
+        self.assertEqual(data["risk_level"], ScanEntry.RISK_TRACE)
+        self.assertTrue(data["cross_contamination_warning"])
+        self.assertEqual(data["triggered_conditions"], ["celiac"])
+        self.assertEqual(data["hidden_ingredients"], ["maltodextrina"])
+
+    def test_verdict_synced_trace_risk_maps_to_caution(self):
+        entry = ScanEntry.objects.create(
+            user=self.user,
+            product_name="Test",
+            verdict=ScanEntry.VERDICT_CAUTION,
+            risk_level=ScanEntry.RISK_TRACE,
+            analysis_text="test",
+        )
+        self.assertEqual(entry.verdict, ScanEntry.VERDICT_CAUTION)
+        self.assertEqual(
+            ScanEntry.RISK_TO_VERDICT[entry.risk_level], ScanEntry.VERDICT_CAUTION
+        )
+
+    def test_verdict_synced_contains_maps_to_no(self):
+        entry = ScanEntry.objects.create(
+            user=self.user,
+            product_name="Test",
+            verdict=ScanEntry.VERDICT_NO,
+            risk_level=ScanEntry.RISK_CONTAINS,
+            analysis_text="test",
+        )
+        self.assertEqual(
+            ScanEntry.RISK_TO_VERDICT[entry.risk_level], ScanEntry.VERDICT_NO
+        )
+
+    def test_parser_extracts_all_fields_from_raw_text(self):
+        from unittest.mock import MagicMock
+        raw = (
+            "NOMBRE: Yogurt Natural\n"
+            "VEREDICTO: trace_risk\n"
+            "RIESGO_TRAZAS: sí\n"
+            "CONDICIONES_AFECTADAS: celiac, lactose\n"
+            "INGREDIENTES_PROBLEMA: suero de leche, almidón modificado\n"
+            "RAZON: Contiene suero de leche. Riesgo de trazas de gluten."
+        )
+        mock_message = MagicMock()
+        mock_message.content = [MagicMock(text=raw)]
+        mock_client = MagicMock()
+        mock_client.messages.create.return_value = mock_message
+
+        with patch("apps.scanner.services.anthropic.Anthropic", return_value=mock_client):
+            from apps.scanner.services import analyze_scan_image
+            entry = analyze_scan_image(
+                user=self.user,
+                image_base64="dGVzdA==",
+                media_type="image/jpeg",
+            )
+
+        self.assertEqual(entry.product_name, "Yogurt Natural")
+        self.assertEqual(entry.risk_level, ScanEntry.RISK_TRACE)
+        self.assertEqual(entry.verdict, ScanEntry.VERDICT_CAUTION)
+        self.assertTrue(entry.cross_contamination_warning)
+        self.assertIn("celiac", entry.triggered_conditions)
+        self.assertIn("lactose", entry.triggered_conditions)
+        self.assertIn("suero de leche", entry.hidden_ingredients)
+        self.assertIn("almidón modificado", entry.hidden_ingredients)
+        self.assertIn("Contiene suero de leche", entry.analysis_text)

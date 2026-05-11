@@ -15,6 +15,25 @@ class ScanEntry(models.Model):
         (VERDICT_UNKNOWN, "Unknown"),
     ]
 
+    RISK_SAFE = "safe"
+    RISK_TRACE = "trace_risk"
+    RISK_CONTAINS = "contains"
+    RISK_UNKNOWN = "unknown"
+
+    RISK_CHOICES = [
+        (RISK_SAFE, "Seguro"),
+        (RISK_TRACE, "Riesgo de trazas"),
+        (RISK_CONTAINS, "Contiene"),
+        (RISK_UNKNOWN, "No determinado"),
+    ]
+
+    RISK_TO_VERDICT = {
+        RISK_SAFE: VERDICT_OK,
+        RISK_TRACE: VERDICT_CAUTION,
+        RISK_CONTAINS: VERDICT_NO,
+        RISK_UNKNOWN: VERDICT_UNKNOWN,
+    }
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -28,6 +47,12 @@ class ScanEntry(models.Model):
     )
     analysis_text = models.TextField()
     thumbnail_url = models.URLField(blank=True)
+    risk_level = models.CharField(
+        max_length=15, choices=RISK_CHOICES, default=RISK_UNKNOWN
+    )
+    cross_contamination_warning = models.BooleanField(default=False)
+    triggered_conditions = models.JSONField(default=list)
+    hidden_ingredients = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
