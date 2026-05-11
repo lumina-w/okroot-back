@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Sum
 
@@ -82,3 +83,47 @@ class MealEntry(models.Model):
 
     def __str__(self):
         return f"{self.day_log.date} — {self.meal_type}: {self.food_name}"
+
+
+class DailyHealthLog(models.Model):
+    SKIN_CLEAR = "clear"
+    SKIN_MILD = "mild"
+    SKIN_MODERATE = "moderate"
+    SKIN_SEVERE = "severe"
+
+    SKIN_CHOICES = [
+        (SKIN_CLEAR, "Limpia"),
+        (SKIN_MILD, "Leve"),
+        (SKIN_MODERATE, "Moderada"),
+        (SKIN_SEVERE, "Severa"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="health_logs",
+    )
+    date = models.DateField()
+    skin_status = models.CharField(
+        max_length=10, choices=SKIN_CHOICES, null=True, blank=True
+    )
+    glucose_mg_dl = models.DecimalField(
+        max_digits=5, decimal_places=1, null=True, blank=True
+    )
+    energy_level = models.IntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+    )
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ["user", "date"]
+        ordering = ["-date"]
+        verbose_name = "Daily health log"
+        verbose_name_plural = "Daily health logs"
+
+    def __str__(self):
+        return f"{self.user.email} — {self.date} (salud)"

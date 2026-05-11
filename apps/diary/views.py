@@ -5,8 +5,9 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import DayLog, MealEntry
+from .models import DailyHealthLog, DayLog, MealEntry
 from .serializers import (
+    DailyHealthLogSerializer,
     DayLogSerializer,
     MealEntrySerializer,
     MealEntryWriteSerializer,
@@ -130,3 +131,85 @@ class WeekSummaryView(DiaryAPIView):
     def get(self, request):
         data = WeekSummarySerializer(get_week_summary_for_user(user=request.user)).data
         return Response({"data": data, "message": "Week summary retrieved."})
+
+
+class DailyHealthLogView(DiaryAPIView):
+    def get(self, request):
+        date = get_requested_date(request)
+        log, _ = DailyHealthLog.objects.get_or_create(user=request.user, date=date)
+        serializer = DailyHealthLogSerializer(log, context={"request": request})
+        return Response({"data": serializer.data, "message": "Health log retrieved."})
+
+    def post(self, request):
+        serializer = DailyHealthLogSerializer(data=request.data, context={"request": request})
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid data", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        date = serializer.validated_data.pop("date", timezone.localdate())
+        log, created = DailyHealthLog.objects.update_or_create(
+            user=request.user,
+            date=date,
+            defaults=serializer.validated_data,
+        )
+        out = DailyHealthLogSerializer(log, context={"request": request})
+        return Response(
+            {"data": out.data, "message": "Health log saved."},
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class DailyHealthLogWeekView(DiaryAPIView):
+    def get(self, request):
+        from datetime import timedelta
+
+        today = timezone.localdate()
+        start_date = today - timedelta(days=6)
+
+        logs_by_date = {
+            log.date: log
+            for log in DailyHealthLog.objects.filter(
+                user=request.user, date__range=(start_date, today)
+            )
+        }
+
+        days = []
+        glucose_values = []
+        for offset in range(7):
+            current_date = start_date + timedelta(days=offset)
+            log = logs_by_date.get(current_date)
+            if log:
+                entry = DailyHealthLogSerializer(log, context={"request": request}).data
+                if log.glucose_mg_dl is not None:
+                    glucose_values.append(float(log.glucose_mg_dl))
+            else:
+                entry = {
+                    "id": None,
+                    "date": str(current_date),
+                    "skin_status": None,
+                    "glucose_mg_dl": None,
+                    "energy_level": None,
+                    "notes": "",
+                    "created_at": None,
+                    "updated_at": None,
+                }
+                if request.user.is_diabetica:
+                    from collections import OrderedDict
+                    reordered = OrderedDict()
+                    reordered["glucose_mg_dl"] = None
+                    for k, v in entry.items():
+                        if k != "glucose_mg_dl":
+                            reordered[k] = v
+                    entry = reordered
+            days.append(entry)
+
+        response_data = {"days": days}
+        if request.user.is_diabetica:
+            response_data["avg_glucose"] = (
+                round(sum(glucose_values) / len(glucose_values), 1)
+                if glucose_values
+                else None
+            )
+
+        return Response({"data": response_data, "message": "Health week retrieved."})

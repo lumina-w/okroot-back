@@ -4,7 +4,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.diary.models import DayLog, MealEntry
+from apps.diary.models import DailyHealthLog, DayLog, MealEntry
 from apps.recipes.models import Recipe
 from apps.users.models import User
 
@@ -245,3 +245,135 @@ class WeekSummaryTests(APITestCase):
         days = response.data["data"]["days"]
         dates = [d["date"] for d in days]
         self.assertEqual(dates, sorted(dates))
+
+
+HEALTH_URL = "/api/diary/health/"
+HEALTH_WEEK_URL = "/api/diary/health/week/"
+
+
+class DailyHealthLogViewTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("health@test.com")
+        self.diabetic = make_user("healthdiab@test.com", is_diabetica=True)
+
+    def test_unauthenticated_returns_401(self):
+        response = self.client.get(HEALTH_URL)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_get_today_creates_empty_log(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(HEALTH_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.data["data"]
+        self.assertEqual(data["date"], str(timezone.localdate()))
+        self.assertIsNone(data["skin_status"])
+        self.assertIsNone(data["glucose_mg_dl"])
+        self.assertIsNone(data["energy_level"])
+        self.assertEqual(DailyHealthLog.objects.filter(user=self.user).count(), 1)
+
+    def test_get_specific_date_via_query_param(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(HEALTH_URL, {"date": "2024-03-15"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["date"], "2024-03-15")
+
+    def test_post_creates_new_log_returns_201(self):
+        self.client.force_authenticate(user=self.user)
+        payload = {
+            "date": "2024-06-01",
+            "skin_status": "mild",
+            "energy_level": 4,
+            "notes": "Buen día",
+        }
+        response = self.client.post(HEALTH_URL, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["data"]["skin_status"], "mild")
+        self.assertEqual(response.data["data"]["energy_level"], 4)
+        self.assertEqual(DailyHealthLog.objects.filter(user=self.user).count(), 1)
+
+    def test_post_updates_existing_log_returns_200(self):
+        DailyHealthLog.objects.create(
+            user=self.user, date="2024-06-01", energy_level=2
+        )
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            HEALTH_URL,
+            {"date": "2024-06-01", "energy_level": 5},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["energy_level"], 5)
+        self.assertEqual(DailyHealthLog.objects.filter(user=self.user).count(), 1)
+
+    def test_post_invalid_energy_level_returns_400(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            HEALTH_URL, {"energy_level": 7}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_post_invalid_negative_glucose_returns_400(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            HEALTH_URL, {"glucose_mg_dl": "-10.0"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_glucose_first_in_response_for_diabetic_user(self):
+        self.client.force_authenticate(user=self.diabetic)
+        self.client.post(
+            HEALTH_URL,
+            {"glucose_mg_dl": "95.0", "energy_level": 3},
+            format="json",
+        )
+        response = self.client.get(HEALTH_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        keys = list(response.data["data"].keys())
+        self.assertEqual(keys[0], "glucose_mg_dl")
+
+
+class DailyHealthLogWeekViewTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("healthweek@test.com")
+        self.diabetic = make_user("healthweekdiab@test.com", is_diabetica=True)
+
+    def test_unauthenticated_returns_401(self):
+        response = self.client.get(HEALTH_WEEK_URL)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_returns_seven_days(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(HEALTH_WEEK_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["data"]["days"]), 7)
+
+    def test_missing_days_have_null_fields(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(HEALTH_WEEK_URL)
+        days = response.data["data"]["days"]
+        for day in days:
+            self.assertIsNone(day["skin_status"])
+            self.assertIsNone(day["glucose_mg_dl"])
+            self.assertIsNone(day["energy_level"])
+
+    def test_avg_glucose_present_for_diabetic(self):
+        today = timezone.localdate()
+        DailyHealthLog.objects.create(
+            user=self.diabetic, date=today, glucose_mg_dl="100.0"
+        )
+        DailyHealthLog.objects.create(
+            user=self.diabetic,
+            date=today - timedelta(days=1),
+            glucose_mg_dl="80.0",
+        )
+        self.client.force_authenticate(user=self.diabetic)
+        response = self.client.get(HEALTH_WEEK_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("avg_glucose", response.data["data"])
+        self.assertAlmostEqual(response.data["data"]["avg_glucose"], 90.0, places=1)
+
+    def test_avg_glucose_absent_for_non_diabetic(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(HEALTH_WEEK_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertNotIn("avg_glucose", response.data["data"])

@@ -5,7 +5,7 @@ from rest_framework import serializers
 
 from apps.recipes.models import Recipe
 
-from .models import DayLog, MealEntry
+from .models import DailyHealthLog, DayLog, MealEntry
 
 
 class MealEntrySerializer(serializers.ModelSerializer):
@@ -148,6 +148,47 @@ class WeekDaySerializer(serializers.Serializer):
 
 class WeekSummarySerializer(serializers.Serializer):
     days = WeekDaySerializer(many=True)
+
+
+class DailyHealthLogSerializer(serializers.ModelSerializer):
+    date = serializers.DateField(required=False)
+
+    class Meta:
+        model = DailyHealthLog
+        fields = [
+            "id",
+            "date",
+            "skin_status",
+            "glucose_mg_dl",
+            "energy_level",
+            "notes",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate_energy_level(self, value):
+        if value is not None and not (1 <= value <= 5):
+            raise serializers.ValidationError("energy_level debe ser entre 1 y 5.")
+        return value
+
+    def validate_glucose_mg_dl(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError("La glucosa no puede ser negativa.")
+        return value
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if request and getattr(request.user, "is_diabetica", False):
+            from collections import OrderedDict
+            reordered = OrderedDict()
+            reordered["glucose_mg_dl"] = data.get("glucose_mg_dl")
+            for key, value in data.items():
+                if key != "glucose_mg_dl":
+                    reordered[key] = value
+            return reordered
+        return data
 
 
 class DateQuerySerializer(serializers.Serializer):

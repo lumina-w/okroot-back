@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import DayLog, MealEntry
+from .models import DailyHealthLog, DayLog, MealEntry
 
 
 class MealEntryInline(admin.TabularInline):
@@ -21,3 +21,10 @@ class MealEntryAdmin(admin.ModelAdmin):
     list_display = ["food_name", "meal_type", "day_log", "estimated_calories"]
     list_filter = ["meal_type"]
     search_fields = ["food_name", "notes", "day_log__user__email"]
+
+
+@admin.register(DailyHealthLog)
+class DailyHealthLogAdmin(admin.ModelAdmin):
+    list_display = ["user", "date", "skin_status", "glucose_mg_dl", "energy_level"]
+    list_filter = ["skin_status", "date"]
+    search_fields = ["user__email", "notes"]
