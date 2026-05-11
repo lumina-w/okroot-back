@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.db.models import Count
 from django.utils import timezone
 
-from apps.diary.models import DayLog, MealEntry
+from apps.diary.models import DailyHealthLog, DayLog, MealEntry
 from apps.recipes.models import RecipeFavorite
 
 from .models import WaterLog
@@ -22,55 +22,79 @@ def get_weekly_summary(user):
             user=user, date__range=(start_date, today)
         )
     }
+    health_logs = {
+        hl.date: hl
+        for hl in DailyHealthLog.objects.filter(
+            user=user, date__range=(start_date, today)
+        )
+    }
 
-    days_data = []
+    days = []
+    _internal = []
+
     for offset in range(7):
         current_date = start_date + timedelta(days=offset)
         dl = day_logs.get(current_date)
-        if dl:
-            days_data.append(
-                {
-                    "total_calories": dl.total_calories,
-                    "total_protein": dl.total_protein,
-                    "total_carbs": dl.total_carbs,
-                    "total_fat": dl.total_fat,
-                    "total_fiber": dl.total_fiber,
-                    "entries_count": dl.entries.count(),
-                }
-            )
-        else:
-            days_data.append(
-                {
-                    "total_calories": 0,
-                    "total_protein": ZERO,
-                    "total_carbs": ZERO,
-                    "total_fat": ZERO,
-                    "total_fiber": ZERO,
-                    "entries_count": 0,
-                }
-            )
+        hl = health_logs.get(current_date)
 
-    avg_calories = sum(d["total_calories"] for d in days_data) / 7
-    avg_protein = float(sum(d["total_protein"] for d in days_data)) / 7
-    avg_carbs = float(sum(d["total_carbs"] for d in days_data)) / 7
-    avg_fat = float(sum(d["total_fat"] for d in days_data)) / 7
-    avg_fiber = float(sum(d["total_fiber"] for d in days_data)) / 7
+        if dl:
+            calories = dl.total_calories
+            protein = float(dl.total_protein)
+            carbs = float(dl.total_carbs)
+            fat = float(dl.total_fat)
+            fiber = float(dl.total_fiber)
+            n_entries = dl.entries.count()
+        else:
+            calories = 0
+            protein = carbs = fat = fiber = 0.0
+            n_entries = 0
+
+        glucose = (
+            float(hl.glucose_mg_dl)
+            if hl and hl.glucose_mg_dl is not None
+            else None
+        )
+        skin = hl.skin_status if hl else None
+
+        days.append({
+            "date": current_date,
+            "total_calories": calories,
+            "total_protein": protein,
+            "skin_status": skin,
+            "glucose_mg_dl": glucose,
+        })
+        _internal.append({
+            "calories": calories,
+            "protein": protein,
+            "carbs": carbs,
+            "fat": fat,
+            "fiber": fiber,
+            "n_entries": n_entries,
+        })
+
+    avg_calories = sum(d["calories"] for d in _internal) / 7
+    avg_protein = sum(d["protein"] for d in _internal) / 7
+    avg_carbs = sum(d["carbs"] for d in _internal) / 7
+    avg_fat = sum(d["fat"] for d in _internal) / 7
+    avg_fiber = sum(d["fiber"] for d in _internal) / 7
 
     calorie_target = user.daily_calorie_target or 2000
     days_on_target_calories = sum(
-        1
-        for d in days_data
-        if d["total_calories"] >= calorie_target * 0.85
+        1 for d in _internal if d["calories"] >= calorie_target * 0.85
     )
-    days_on_target_protein = sum(
-        1 for d in days_data if float(d["total_protein"]) >= 80
+    days_on_target_protein = sum(1 for d in _internal if d["protein"] >= 80)
+    days_logged = sum(1 for d in _internal if d["n_entries"] > 0)
+
+    glucose_values = [d["glucose_mg_dl"] for d in days if d["glucose_mg_dl"] is not None]
+    avg_glucose = (
+        round(sum(glucose_values) / len(glucose_values), 1) if glucose_values else None
     )
-    days_logged = sum(1 for d in days_data if d["entries_count"] > 0)
 
     streak_data = get_streak(user)
-    current_streak = streak_data["current_streak"]
 
+    # --- Alerts ---
     alerts = []
+
     if avg_protein < 80:
         alerts.append(
             f"Esta semana tu proteína promedio fue {round(avg_protein)}g/día. La meta es 100g."
@@ -81,13 +105,9 @@ def get_weekly_summary(user):
             "te da mejor visión de tu progreso."
         )
     if avg_calories < calorie_target * 0.70:
-        alerts.append(
-            "Tu ingesta calórica estuvo muy por debajo de tu meta esta semana."
-        )
+        alerts.append("Tu ingesta calórica estuvo muy por debajo de tu meta esta semana.")
     elif avg_calories > calorie_target * 1.20:
-        alerts.append(
-            "Tu ingesta calórica superó tu meta en más del 20% esta semana."
-        )
+        alerts.append("Tu ingesta calórica superó tu meta en más del 20% esta semana.")
     if user.is_diabetica:
         high_carb = MealEntry.objects.filter(
             day_log__user=user,
@@ -100,9 +120,36 @@ def get_weekly_summary(user):
                 "Revisá el módulo glucémico."
             )
 
-    return {
+    # --- Skin alert ---
+    bad_skin_days = [d for d in days if d["skin_status"] in ("moderate", "severe")]
+    skin_alert = None
+    if len(bad_skin_days) >= 3:
+        bad_dates = [d["date"] for d in bad_skin_days]
+        top_entries = (
+            MealEntry.objects.filter(
+                day_log__user=user,
+                day_log__date__in=bad_dates,
+            )
+            .values("food_name")
+            .annotate(count=Count("food_name"))
+            .order_by("-count")[:3]
+        )
+        top_foods = [e["food_name"] for e in top_entries]
+        foods_str = ", ".join(top_foods) if top_foods else "sin datos suficientes"
+        skin_alert = {
+            "days_count": len(bad_skin_days),
+            "top_foods": top_foods,
+            "message": (
+                f"Tuviste {len(bad_skin_days)} días con piel moderada o severa esta semana. "
+                f"Los alimentos más frecuentes en esos días: {foods_str}."
+            ),
+        }
+        alerts.append(skin_alert["message"])
+
+    result = {
         "date_from": start_date,
         "date_to": today,
+        "days": days,
         "avg_calories": round(avg_calories, 1),
         "avg_protein": round(avg_protein, 1),
         "avg_carbs": round(avg_carbs, 1),
@@ -111,9 +158,15 @@ def get_weekly_summary(user):
         "days_on_target_calories": days_on_target_calories,
         "days_on_target_protein": days_on_target_protein,
         "days_logged": days_logged,
-        "current_streak": current_streak,
+        "current_streak": streak_data["current_streak"],
         "alerts": alerts,
+        "skin_alert": skin_alert,
     }
+
+    if user.is_diabetica:
+        result["avg_glucose"] = avg_glucose
+
+    return result
 
 
 def get_streak(user):
