@@ -1,4 +1,8 @@
 -r base.txt
-django-debug-toolbar==4.4.*
-django-extensions==3.2.*
-ipython
+
+django-debug-toolbar==4.4.6
+django-extensions==3.2.3
+ipython==9.13.0
+
+black==26.3.1
+isort==8.0.1
