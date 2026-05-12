@@ -9,8 +9,8 @@ class WaterLogSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = WaterLog
-        fields = ['date', 'glasses', 'goal_reached', 'percentage']
-        read_only_fields = ['date', 'goal_reached', 'percentage']
+        fields = ["date", "glasses", "goal_reached", "percentage"]
+        read_only_fields = ["date", "goal_reached", "percentage"]
 
     def get_goal_reached(self, obj):
         return obj.goal_reached
@@ -21,6 +21,6 @@ class WaterLogSerializer(serializers.ModelSerializer):
     def validate_glasses(self, value):
         if value < 0 or value > WATER_GOAL:
             raise serializers.ValidationError(
-                f'glasses must be between 0 and {WATER_GOAL}.'
+                f"glasses must be between 0 and {WATER_GOAL}."
             )
         return value

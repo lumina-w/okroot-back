@@ -7,32 +7,38 @@ from apps.users.models import User
 
 class RecipeModelTest(TestCase):
     def test_create_and_str(self):
-        recipe = Recipe.objects.create(name='Quinoa Bowl', slug='quinoa-bowl')
+        recipe = Recipe.objects.create(name="Quinoa Bowl", slug="quinoa-bowl")
         self.assertFalse(recipe.requires_specialty_ingredients)
-        self.assertEqual(str(recipe), 'Quinoa Bowl')
+        self.assertEqual(str(recipe), "Quinoa Bowl")
 
     def test_slug_unique(self):
-        Recipe.objects.create(name='A', slug='same-slug')
+        Recipe.objects.create(name="A", slug="same-slug")
         with self.assertRaises(IntegrityError):
-            Recipe.objects.create(name='B', slug='same-slug')
+            Recipe.objects.create(name="B", slug="same-slug")
 
 
 class RecipeIngredientTest(TestCase):
     def test_create(self):
-        recipe = Recipe.objects.create(name='Salad', slug='salad')
+        recipe = Recipe.objects.create(name="Salad", slug="salad")
         ing = RecipeIngredient.objects.create(
-            recipe=recipe, name='Tomato', quantity=2, unit='units', category='produce',
+            recipe=recipe,
+            name="Tomato",
+            quantity=2,
+            unit="units",
+            category="produce",
         )
         self.assertEqual(ing.recipe, recipe)
-        self.assertIn('Tomato', str(ing))
+        self.assertIn("Tomato", str(ing))
 
 
 class RecipeFavoriteTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
-            email='fav@example.com', name='Fav', password='testpass123',
+            email="fav@example.com",
+            name="Fav",
+            password="testpass123",
         )
-        self.recipe = Recipe.objects.create(name='Pasta', slug='pasta')
+        self.recipe = Recipe.objects.create(name="Pasta", slug="pasta")
 
     def test_create(self):
         fav = RecipeFavorite.objects.create(user=self.user, recipe=self.recipe)

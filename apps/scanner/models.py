@@ -4,18 +4,18 @@ from django.db import models
 
 class ScanEntry(models.Model):
     RISK_LEVEL_CHOICES = [
-        ('safe', 'safe'),
-        ('trace_risk', 'trace_risk'),
-        ('contains', 'contains'),
-        ('unknown', 'unknown'),
+        ("safe", "safe"),
+        ("trace_risk", "trace_risk"),
+        ("contains", "contains"),
+        ("unknown", "unknown"),
     ]
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='scan_entries',
+        related_name="scan_entries",
     )
-    image = models.ImageField(upload_to='scans/')
+    image = models.ImageField(upload_to="scans/")
 
     # Parsed from label
     product_name = models.CharField(max_length=200, blank=True)
@@ -36,7 +36,10 @@ class ScanEntry(models.Model):
 
     # Risk assessment
     risk_level = models.CharField(
-        max_length=20, choices=RISK_LEVEL_CHOICES, null=True, blank=True,
+        max_length=20,
+        choices=RISK_LEVEL_CHOICES,
+        null=True,
+        blank=True,
     )
     cross_contamination_warning = models.BooleanField(default=False)
     triggered_conditions = models.JSONField(default=list, blank=True)
@@ -46,8 +49,8 @@ class ScanEntry(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ["-created_at"]
 
     def __str__(self):
-        label = self.product_name or f'Scan #{self.pk}'
-        return f'{label} ({self.user.email})'
+        label = self.product_name or f"Scan #{self.pk}"
+        return f"{label} ({self.user.email})"

@@ -4,22 +4,23 @@ from django.db import models
 
 class MealEntry(models.Model):
     MEAL_TYPE_CHOICES = [
-        ('breakfast', 'Breakfast'),
-        ('lunch', 'Lunch'),
-        ('dinner', 'Dinner'),
-        ('snack', 'Snack'),
+        ("breakfast", "Breakfast"),
+        ("lunch", "Lunch"),
+        ("dinner", "Dinner"),
+        ("snack", "Snack"),
     ]
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='meal_entries',
+        related_name="meal_entries",
     )
     scan_entry = models.ForeignKey(
-        'scanner.ScanEntry',
+        "scanner.ScanEntry",
         on_delete=models.SET_NULL,
-        null=True, blank=True,
-        related_name='meal_entries',
+        null=True,
+        blank=True,
+        related_name="meal_entries",
     )
 
     name = models.CharField(max_length=200)
@@ -36,32 +37,38 @@ class MealEntry(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['-date', 'meal_type', '-created_at']
-        indexes = [models.Index(fields=['user', 'date'])]
+        ordering = ["-date", "meal_type", "-created_at"]
+        indexes = [models.Index(fields=["user", "date"])]
 
     def __str__(self):
-        return f'{self.name} ({self.meal_type}, {self.date})'
+        return f"{self.name} ({self.meal_type}, {self.date})"
 
 
 class DailyHealthLog(models.Model):
     SKIN_STATUS_CHOICES = [
-        ('clear', 'clear'),
-        ('mild', 'mild'),
-        ('moderate', 'moderate'),
-        ('severe', 'severe'),
+        ("clear", "clear"),
+        ("mild", "mild"),
+        ("moderate", "moderate"),
+        ("severe", "severe"),
     ]
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='health_logs',
+        related_name="health_logs",
     )
     date = models.DateField()
     skin_status = models.CharField(
-        max_length=20, choices=SKIN_STATUS_CHOICES, null=True, blank=True,
+        max_length=20,
+        choices=SKIN_STATUS_CHOICES,
+        null=True,
+        blank=True,
     )
     glucose_mg_dl = models.DecimalField(
-        max_digits=5, decimal_places=1, null=True, blank=True,
+        max_digits=5,
+        decimal_places=1,
+        null=True,
+        blank=True,
     )
     energy_level = models.PositiveSmallIntegerField(null=True, blank=True)
     notes = models.TextField(blank=True)
@@ -69,8 +76,8 @@ class DailyHealthLog(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        unique_together = ['user', 'date']
-        ordering = ['-date']
+        unique_together = ["user", "date"]
+        ordering = ["-date"]
 
     def __str__(self):
-        return f'{self.user.email} — {self.date}'
+        return f"{self.user.email} — {self.date}"

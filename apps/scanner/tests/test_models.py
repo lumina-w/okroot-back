@@ -10,32 +10,34 @@ from apps.users.models import User
 
 def _png_bytes():
     buf = BytesIO()
-    Image.new('RGB', (10, 10), color='white').save(buf, format='PNG')
+    Image.new("RGB", (10, 10), color="white").save(buf, format="PNG")
     return buf.getvalue()
 
 
 class ScanEntryModelTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
-            email='scan@example.com', name='Scan User', password='testpass123',
+            email="scan@example.com",
+            name="Scan User",
+            password="testpass123",
         )
 
-    def _make_image(self, name='label.png'):
-        return SimpleUploadedFile(name, _png_bytes(), content_type='image/png')
+    def _make_image(self, name="label.png"):
+        return SimpleUploadedFile(name, _png_bytes(), content_type="image/png")
 
     def test_create_minimal(self):
         scan = ScanEntry.objects.create(user=self.user, image=self._make_image())
         self.assertIsNotNone(scan.pk)
         self.assertEqual(scan.user, self.user)
-        self.assertEqual(scan.product_name, '')
+        self.assertEqual(scan.product_name, "")
         self.assertIsNone(scan.kcal)
 
     def test_create_with_parsed_fields(self):
         scan = ScanEntry.objects.create(
             user=self.user,
             image=self._make_image(),
-            product_name='Yogur natural',
-            brand='AlpinaSinLactosa',
+            product_name="Yogur natural",
+            brand="AlpinaSinLactosa",
             kcal=120,
             protein_g=5.5,
             contains_gluten=False,
@@ -47,9 +49,11 @@ class ScanEntryModelTest(TestCase):
 
     def test_str(self):
         scan = ScanEntry.objects.create(
-            user=self.user, image=self._make_image(), product_name='Galletas',
+            user=self.user,
+            image=self._make_image(),
+            product_name="Galletas",
         )
-        self.assertIn('Galletas', str(scan))
+        self.assertIn("Galletas", str(scan))
         self.assertIn(self.user.email, str(scan))
 
     def test_ordering_by_created_at_desc(self):

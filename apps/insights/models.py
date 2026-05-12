@@ -8,17 +8,17 @@ class WaterLog(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='water_logs',
+        related_name="water_logs",
     )
     date = models.DateField()
     glasses = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
-        unique_together = ['user', 'date']
-        ordering = ['-date']
+        unique_together = ["user", "date"]
+        ordering = ["-date"]
 
     def __str__(self):
-        return f'{self.user.email} — {self.date} — {self.glasses}/{WATER_GOAL}'
+        return f"{self.user.email} — {self.date} — {self.glasses}/{WATER_GOAL}"
 
     @property
     def goal_reached(self) -> bool:

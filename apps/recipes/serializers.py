@@ -7,7 +7,11 @@ class RecipeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Recipe
         fields = [
-            'id', 'name', 'slug', 'instructions',
-            'requires_specialty_ingredients', 'created_at',
+            "id",
+            "name",
+            "slug",
+            "instructions",
+            "requires_specialty_ingredients",
+            "created_at",
         ]
         read_only_fields = fields
