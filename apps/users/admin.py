@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
-from .models import User
+from .models import User, UserTrigger
 
 
 @admin.register(User)
@@ -15,6 +15,7 @@ class UserAdmin(BaseUserAdmin):
         ('Personal info', {'fields': ('name',)}),
         ('Dietary conditions', {'fields': ('is_celiaca', 'is_diabetica', 'is_lactosa')}),
         ('TDEE', {'fields': ('weight_kg', 'height_cm', 'age', 'activity_level', 'fit_goal', 'tdee_kcal', 'daily_calorie_target')}),
+        ('Preferences', {'fields': ('prefer_local_ingredients',)}),
         ('Plan', {'fields': ('is_pro',)}),
         ('Permissions', {'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions')}),
         ('Metadata', {'fields': ('date_joined', 'onboarding_complete')}),
@@ -28,3 +29,11 @@ class UserAdmin(BaseUserAdmin):
     )
 
     readonly_fields = ['date_joined']
+
+
+@admin.register(UserTrigger)
+class UserTriggerAdmin(admin.ModelAdmin):
+    list_display = ['id', 'user', 'ingredient_name', 'condition', 'confirmed', 'created_at']
+    list_filter = ['condition', 'confirmed']
+    search_fields = ['user__email', 'ingredient_name']
+    readonly_fields = ['created_at']

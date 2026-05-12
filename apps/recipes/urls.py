@@ -1,7 +1,8 @@
-# Phase 1
 from django.urls import path
+
 from . import views
 
 urlpatterns = [
-    path('', views.placeholder, name='recipes-placeholder'),
+    path('', views.RecipeListView.as_view(), name='recipes-list'),
+    path('shopping-list/', views.ShoppingListView.as_view(), name='recipes-shopping-list'),
 ]

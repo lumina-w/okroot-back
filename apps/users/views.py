@@ -1,4 +1,6 @@
 from django.contrib.auth import authenticate
+from django.db import IntegrityError
+from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -7,13 +9,14 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.views import TokenRefreshView  # noqa: F401 — re-exported for urls
 
-from .models import User
+from .models import User, UserTrigger
 from .serializers import (
     LoginSerializer,
     OnboardingSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
     UserProfileSerializer,
+    UserTriggerSerializer,
 )
 from .utils import calculate_calorie_target, calculate_tdee
 
@@ -132,3 +135,41 @@ class OnboardingView(APIView):
             'data': UserProfileSerializer(user).data,
             'message': 'Onboarding complete.',
         })
+
+
+class UserTriggerListView(APIView):
+    def get(self, request):
+        qs = UserTrigger.objects.filter(user=request.user)
+        return Response({
+            'data': UserTriggerSerializer(qs, many=True).data,
+            'message': 'Triggers retrieved.',
+        })
+
+    def post(self, request):
+        serializer = UserTriggerSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {'error': 'Invalid data', 'detail': serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            trigger = serializer.save(user=request.user)
+        except IntegrityError:
+            return Response(
+                {
+                    'error': 'Duplicate trigger',
+                    'detail': 'You already have a trigger for this ingredient and condition.',
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(
+            {'data': UserTriggerSerializer(trigger).data, 'message': 'Trigger created.'},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class UserTriggerDetailView(APIView):
+    def delete(self, request, pk):
+        trigger = get_object_or_404(UserTrigger, pk=pk, user=request.user)
+        trigger.delete()
+        return Response({'data': None, 'message': 'Trigger deleted.'})

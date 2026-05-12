@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User
+from .models import User, UserTrigger
 from .utils import calculate_tdee, calculate_calorie_target
 
 
@@ -36,6 +36,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'is_celiaca', 'is_diabetica', 'is_lactosa',
             'fit_goal', 'weight_kg', 'height_cm', 'age', 'activity_level',
             'tdee_kcal', 'daily_calorie_target',
+            'prefer_local_ingredients',
             'is_pro', 'onboarding_complete', 'date_joined',
         ]
         read_only_fields = ['id', 'tdee_kcal', 'daily_calorie_target', 'date_joined', 'is_pro']
@@ -62,6 +63,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         fields = [
             'name', 'weight_kg', 'height_cm', 'age', 'activity_level',
             'fit_goal', 'is_celiaca', 'is_diabetica', 'is_lactosa',
+            'prefer_local_ingredients',
         ]
 
     def update(self, instance, validated_data):
@@ -82,3 +84,10 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
 
         instance.save()
         return instance
+
+
+class UserTriggerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UserTrigger
+        fields = ['id', 'ingredient_name', 'condition', 'confirmed', 'notes', 'created_at']
+        read_only_fields = ['id', 'created_at']

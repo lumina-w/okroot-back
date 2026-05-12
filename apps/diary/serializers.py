@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from apps.scanner.models import ScanEntry
 
-from .models import MealEntry
+from .models import DailyHealthLog, MealEntry
 
 COPYABLE_FROM_SCAN = ('kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sugar_g')
 
@@ -80,3 +80,19 @@ class WeeklySummarySerializer(serializers.Serializer):
     totals = serializers.DictField()
     daily_calorie_target = serializers.IntegerField(allow_null=True)
     days = serializers.ListField(child=serializers.DictField())
+
+
+class DailyHealthLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DailyHealthLog
+        fields = [
+            'id', 'user', 'date',
+            'skin_status', 'glucose_mg_dl', 'energy_level', 'notes',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'user', 'created_at', 'updated_at']
+
+    def validate_energy_level(self, value):
+        if value is not None and not (1 <= value <= 5):
+            raise serializers.ValidationError('Must be between 1 and 5.')
+        return value

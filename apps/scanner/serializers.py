@@ -14,6 +14,8 @@ class ScanEntrySerializer(serializers.ModelSerializer):
             'product_name', 'brand', 'serving_size',
             'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sugar_g',
             'ingredients', 'contains_gluten', 'contains_lactose',
+            'risk_level', 'cross_contamination_warning',
+            'triggered_conditions', 'hidden_ingredients',
             'created_at',
         ]
         read_only_fields = fields

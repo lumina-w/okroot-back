@@ -21,7 +21,7 @@ class ScanView(APIView):
             )
         image = serializer.validated_data['image']
         try:
-            parsed = scan_label(image)
+            parsed = scan_label(image, request.user)
         except ScannerServiceError as exc:
             return Response(
                 {'error': 'Scanner failed', 'detail': str(exc)},
@@ -29,11 +29,20 @@ class ScanView(APIView):
             )
 
         raw_response = parsed.pop('raw_response', {})
+        list_defaults = {'triggered_conditions', 'hidden_ingredients'}
+        cleaned = {}
+        for k, v in parsed.items():
+            if k in list_defaults:
+                cleaned[k] = v if v is not None else []
+            elif k == 'cross_contamination_warning':
+                cleaned[k] = bool(v) if v is not None else False
+            elif v is not None:
+                cleaned[k] = v
         scan = ScanEntry.objects.create(
             user=request.user,
             image=image,
             raw_response=raw_response,
-            **{k: v for k, v in parsed.items() if v is not None},
+            **cleaned,
         )
         return Response(
             {'data': ScanEntrySerializer(scan).data, 'message': 'Scan parsed successfully.'},

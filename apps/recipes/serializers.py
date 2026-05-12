@@ -1,1 +1,13 @@
-# Phase 1
+from rest_framework import serializers
+
+from .models import Recipe
+
+
+class RecipeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Recipe
+        fields = [
+            'id', 'name', 'slug', 'instructions',
+            'requires_specialty_ingredients', 'created_at',
+        ]
+        read_only_fields = fields

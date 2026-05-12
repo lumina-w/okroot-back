@@ -25,6 +25,8 @@ PARSED_PAYLOAD = {
     'kcal': 100, 'protein_g': 5.0, 'carbs_g': 12.0, 'fat_g': 3.0,
     'fiber_g': 0.0, 'sugar_g': 9.0, 'ingredients': 'leche, cultivos',
     'contains_gluten': False, 'contains_lactose': True,
+    'risk_level': 'contains', 'cross_contamination_warning': False,
+    'triggered_conditions': ['lactose'], 'hidden_ingredients': [],
     'raw_response': {'text': 'mocked'},
 }
 
@@ -36,7 +38,7 @@ class ScanViewTest(APITestCase):
         )
 
     @patch('apps.scanner.views.scan_label', return_value=dict(PARSED_PAYLOAD))
-    def test_scan_happy_path(self, _mock):
+    def test_scan_happy_path(self, mock_scan):
         self.client.force_authenticate(user=self.user)
         response = self.client.post(
             '/api/scanner/scan/', {'image': _png_upload()}, format='multipart',
@@ -45,9 +47,16 @@ class ScanViewTest(APITestCase):
         data = response.data['data']
         self.assertEqual(data['product_name'], 'Yogur')
         self.assertEqual(data['kcal'], 100)
+        self.assertEqual(data['risk_level'], 'contains')
+        self.assertEqual(data['triggered_conditions'], ['lactose'])
+        self.assertEqual(data['hidden_ingredients'], [])
+        self.assertFalse(data['cross_contamination_warning'])
         self.assertEqual(ScanEntry.objects.count(), 1)
         scan = ScanEntry.objects.first()
         self.assertEqual(scan.user, self.user)
+        # View must pass the authenticated user to scan_label.
+        called_user = mock_scan.call_args.args[1]
+        self.assertEqual(called_user, self.user)
 
     def test_scan_unauthenticated(self):
         response = self.client.post(
