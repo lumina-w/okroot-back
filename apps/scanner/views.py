@@ -11,6 +11,7 @@ from .services import ScannerServiceError, scan_label
 
 class ScanView(APIView):
     parser_classes = [MultiPartParser, FormParser]
+    serializer_class = ScanEntrySerializer
 
     def post(self, request):
         serializer = ScanCreateSerializer(data=request.data)
@@ -54,6 +55,8 @@ class ScanView(APIView):
 
 
 class ScanHistoryView(APIView):
+    serializer_class = ScanEntrySerializer
+
     def get(self, request):
         qs = ScanEntry.objects.filter(user=request.user)
         limit = request.query_params.get("limit")
@@ -68,6 +71,8 @@ class ScanHistoryView(APIView):
 
 
 class ScanDetailView(APIView):
+    serializer_class = ScanEntrySerializer
+
     def get(self, request, pk):
         scan = get_object_or_404(ScanEntry, pk=pk, user=request.user)
         return Response(

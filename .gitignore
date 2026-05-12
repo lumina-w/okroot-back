@@ -1,11 +1,13 @@
 .env
 .venv/
+venv/
 __pycache__/
 *.pyc
 *.pyo
 db.sqlite3
 media/
 .DS_Store
+static/
 staticfiles/
 *.egg-info/
 dist/

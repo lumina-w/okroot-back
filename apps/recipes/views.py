@@ -1,9 +1,10 @@
+from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Recipe
-from .serializers import RecipeSerializer
-from .services import get_shopping_list
+from .serializers import FromFridgeRequestSerializer, RecipeSerializer
+from .services import find_recipes_from_fridge, get_shopping_list
 
 
 def _truthy(value):
@@ -11,6 +12,8 @@ def _truthy(value):
 
 
 class RecipeListView(APIView):
+    serializer_class = RecipeSerializer
+
     def get(self, request):
         qs = Recipe.objects.all()
         local_param = request.query_params.get("local_only")
@@ -36,5 +39,33 @@ class ShoppingListView(APIView):
             {
                 "data": get_shopping_list(request.user),
                 "message": "Shopping list retrieved.",
+            }
+        )
+
+
+class RecipesFromFridgeView(APIView):
+    serializer_class = FromFridgeRequestSerializer
+
+    def post(self, request):
+        serializer = FromFridgeRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid data", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        local_param = request.query_params.get("local_only")
+        if local_param is not None:
+            local_only = _truthy(local_param)
+        else:
+            local_only = bool(
+                getattr(request.user, "prefer_local_ingredients", False)
+            )
+        matches = find_recipes_from_fridge(
+            serializer.validated_data["ingredients"], local_only=local_only
+        )
+        return Response(
+            {
+                "data": {"recipes": matches, "match_count": len(matches)},
+                "message": "Recipes matched from fridge ingredients.",
             }
         )

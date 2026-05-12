@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from .models import RecipeFavorite, RecipeIngredient
+from .models import Recipe, RecipeFavorite, RecipeIngredient
 
 
 def get_shopping_list(user) -> dict:
@@ -58,3 +58,50 @@ def get_shopping_list(user) -> dict:
         "recipes_included": recipes_payload,
         "ingredients": dict(by_category),
     }
+
+
+def find_recipes_from_fridge(fridge_ingredients, *, local_only=False) -> list[dict]:
+    """Return recipes whose every ingredient appears in the fridge list.
+
+    Match is case-insensitive substring: a recipe ingredient "tomato" matches
+    a fridge item "cherry tomatoes". Recipes with zero ingredients are
+    excluded (cannot verify). When local_only is True, recipes flagged as
+    requires_specialty_ingredients are also excluded.
+    """
+    normalized_fridge = [
+        item.strip().lower() for item in fridge_ingredients if item and item.strip()
+    ]
+    if not normalized_fridge:
+        return []
+
+    recipes = Recipe.objects.prefetch_related("ingredients")
+    if local_only:
+        recipes = recipes.filter(requires_specialty_ingredients=False)
+
+    matches = []
+    for recipe in recipes:
+        ingredients = list(recipe.ingredients.all())
+        if not ingredients:
+            continue
+        all_match = True
+        matched_names = []
+        for ing in ingredients:
+            needle = ing.name.strip().lower()
+            if not needle:
+                all_match = False
+                break
+            if not any(needle in fridge_item for fridge_item in normalized_fridge):
+                all_match = False
+                break
+            matched_names.append(ing.name)
+        if all_match:
+            matches.append({
+                "id": recipe.id,
+                "name": recipe.name,
+                "slug": recipe.slug,
+                "requires_specialty_ingredients": recipe.requires_specialty_ingredients,
+                "matched_ingredients": matched_names,
+            })
+
+    matches.sort(key=lambda r: r["name"].lower())
+    return matches

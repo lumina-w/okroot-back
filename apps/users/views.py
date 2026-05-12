@@ -34,6 +34,7 @@ def _token_response(user):
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
+    serializer_class = RegisterSerializer
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -48,6 +49,7 @@ class RegisterView(APIView):
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
+    serializer_class = LoginSerializer
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -93,12 +95,16 @@ class LogoutView(APIView):
 
 
 class MeView(APIView):
+    serializer_class = UserProfileSerializer
+
     def get(self, request):
         serializer = UserProfileSerializer(request.user)
         return Response({"data": serializer.data, "message": "User profile retrieved."})
 
 
 class ProfileUpdateView(APIView):
+    serializer_class = ProfileUpdateSerializer
+
     def patch(self, request):
         serializer = ProfileUpdateSerializer(
             request.user,
@@ -121,6 +127,8 @@ class ProfileUpdateView(APIView):
 
 
 class OnboardingView(APIView):
+    serializer_class = OnboardingSerializer
+
     def post(self, request):
         serializer = OnboardingSerializer(data=request.data)
         if not serializer.is_valid():
@@ -155,6 +163,8 @@ class OnboardingView(APIView):
 
 
 class UserTriggerListView(APIView):
+    serializer_class = UserTriggerSerializer
+
     def get(self, request):
         qs = UserTrigger.objects.filter(user=request.user)
         return Response(
@@ -191,6 +201,8 @@ class UserTriggerListView(APIView):
 
 
 class UserTriggerDetailView(APIView):
+    serializer_class = UserTriggerSerializer
+
     def delete(self, request, pk):
         trigger = get_object_or_404(UserTrigger, pk=pk, user=request.user)
         trigger.delete()

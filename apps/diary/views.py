@@ -27,6 +27,8 @@ def _parse_date(value):
 
 
 class MealEntryListView(APIView):
+    serializer_class = MealEntrySerializer
+
     def get(self, request):
         qs = MealEntry.objects.filter(user=request.user)
         date_str = request.query_params.get("date")
@@ -65,6 +67,8 @@ class MealEntryListView(APIView):
 
 
 class MealEntryDetailView(APIView):
+    serializer_class = MealEntrySerializer
+
     def _get(self, request, pk):
         return get_object_or_404(MealEntry, pk=pk, user=request.user)
 
@@ -100,6 +104,8 @@ class MealEntryDetailView(APIView):
 
 
 class DailySummaryView(APIView):
+    serializer_class = DailySummarySerializer
+
     def get(self, request):
         date_str = request.query_params.get("date")
         if date_str:
@@ -121,6 +127,8 @@ class DailySummaryView(APIView):
 
 
 class WeeklySummaryView(APIView):
+    serializer_class = WeeklySummarySerializer
+
     def get(self, request):
         end_str = request.query_params.get("end_date")
         end_date = _parse_date(end_str) if end_str else None
@@ -139,6 +147,8 @@ class WeeklySummaryView(APIView):
 
 
 class DailyHealthView(APIView):
+    serializer_class = DailyHealthLogSerializer
+
     def get(self, request):
         date_str = request.query_params.get("date")
         if date_str:
@@ -195,6 +205,8 @@ class DailyHealthView(APIView):
 
 
 class WeeklyHealthView(APIView):
+    serializer_class = DailyHealthLogSerializer
+
     def get(self, request):
         end_str = request.query_params.get("end_date")
         if end_str:

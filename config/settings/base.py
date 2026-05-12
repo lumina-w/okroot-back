@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "cloudinary_storage",
     "cloudinary",
+    "drf_spectacular",
     "apps.users",
     "apps.scanner",
     "apps.diary",
@@ -101,6 +102,18 @@ REST_FRAMEWORK = {
         "anon": "20/hour",
         "user": "200/hour",
     },
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Root API",
+    "DESCRIPTION": (
+        "Nutrition PWA backend for celiac, diabetic, and lactose-intolerant "
+        "users. Auth via JWT (Authorization: Bearer <access>). Endpoints "
+        "return {data, message} on success and {error, detail} on failure."
+    ),
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
 }
 
 SIMPLE_JWT = {

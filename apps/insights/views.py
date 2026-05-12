@@ -47,6 +47,8 @@ class GlycemicView(APIView):
 
 
 class WaterLogView(APIView):
+    serializer_class = WaterLogSerializer
+
     def get(self, request):
         today = timezone.now().date()
         log, _ = WaterLog.objects.get_or_create(user=request.user, date=today)
