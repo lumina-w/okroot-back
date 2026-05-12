@@ -96,19 +96,57 @@ class MealEntryUpdateSerializer(serializers.ModelSerializer):
         ]
 
 
+class MacroTotalsSerializer(serializers.Serializer):
+    kcal = serializers.IntegerField()
+    protein_g = serializers.FloatField()
+    carbs_g = serializers.FloatField()
+    fat_g = serializers.FloatField()
+    fiber_g = serializers.FloatField()
+    sugar_g = serializers.FloatField()
+
+
+class MealEntrySummarySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    kcal = serializers.IntegerField(allow_null=True)
+    protein_g = serializers.FloatField(allow_null=True)
+    carbs_g = serializers.FloatField(allow_null=True)
+    fat_g = serializers.FloatField(allow_null=True)
+    fiber_g = serializers.FloatField(allow_null=True)
+    sugar_g = serializers.FloatField(allow_null=True)
+
+
+class WeeklyDayTotalsSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    totals = MacroTotalsSerializer()
+
+
 class DailySummarySerializer(serializers.Serializer):
     date = serializers.DateField()
-    totals = serializers.DictField()
+    totals = MacroTotalsSerializer()
     daily_calorie_target = serializers.IntegerField(allow_null=True)
-    by_meal_type = serializers.DictField()
+    by_meal_type = serializers.DictField(
+        child=MealEntrySummarySerializer(many=True),
+        help_text="Keys: breakfast | lunch | dinner | snack.",
+    )
 
 
 class WeeklySummarySerializer(serializers.Serializer):
     start_date = serializers.DateField()
     end_date = serializers.DateField()
-    totals = serializers.DictField()
+    totals = MacroTotalsSerializer()
     daily_calorie_target = serializers.IntegerField(allow_null=True)
-    days = serializers.ListField(child=serializers.DictField())
+    days = WeeklyDayTotalsSerializer(many=True)
+
+
+class DailySummaryResponseSerializer(serializers.Serializer):
+    data = DailySummarySerializer()
+    message = serializers.CharField()
+
+
+class WeeklySummaryResponseSerializer(serializers.Serializer):
+    data = WeeklySummarySerializer()
+    message = serializers.CharField()
 
 
 class DailyHealthLogSerializer(serializers.ModelSerializer):
@@ -131,3 +169,31 @@ class DailyHealthLogSerializer(serializers.ModelSerializer):
         if value is not None and not (1 <= value <= 5):
             raise serializers.ValidationError("Must be between 1 and 5.")
         return value
+
+
+class WeeklyHealthDaySerializer(serializers.Serializer):
+    date = serializers.DateField()
+    log = DailyHealthLogSerializer(allow_null=True)
+
+
+class WeeklyHealthDataSerializer(serializers.Serializer):
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+    days = WeeklyHealthDaySerializer(many=True)
+    glucose_avg = serializers.DecimalField(
+        max_digits=5,
+        decimal_places=1,
+        allow_null=True,
+        required=False,
+        help_text="Only present when user.is_diabetica is True.",
+    )
+
+
+class WeeklyHealthResponseSerializer(serializers.Serializer):
+    data = WeeklyHealthDataSerializer()
+    message = serializers.CharField()
+
+
+class DailyHealthResponseSerializer(serializers.Serializer):
+    data = DailyHealthLogSerializer(allow_null=True)
+    message = serializers.CharField()

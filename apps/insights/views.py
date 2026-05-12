@@ -1,14 +1,23 @@
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import WaterLog
-from .serializers import WaterLogSerializer
+from .serializers import (
+    GlycemicResponseSerializer,
+    StreakResponseSerializer,
+    WaterLogSerializer,
+    WeeklyInsightsResponseSerializer,
+)
 from .services import get_glycemic_data, get_streak, get_weekly_summary
 
 
 class WeeklySummaryView(APIView):
+    serializer_class = WeeklyInsightsResponseSerializer
+
+    @extend_schema(responses={200: WeeklyInsightsResponseSerializer})
     def get(self, request):
         return Response(
             {
@@ -19,6 +28,9 @@ class WeeklySummaryView(APIView):
 
 
 class StreakView(APIView):
+    serializer_class = StreakResponseSerializer
+
+    @extend_schema(responses={200: StreakResponseSerializer})
     def get(self, request):
         return Response(
             {
@@ -29,6 +41,9 @@ class StreakView(APIView):
 
 
 class GlycemicView(APIView):
+    serializer_class = GlycemicResponseSerializer
+
+    @extend_schema(responses={200: GlycemicResponseSerializer})
     def get(self, request):
         if not request.user.is_diabetica:
             return Response(

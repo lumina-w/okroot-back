@@ -1,9 +1,15 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Recipe
-from .serializers import FromFridgeRequestSerializer, RecipeSerializer
+from .serializers import (
+    FromFridgeRequestSerializer,
+    FromFridgeResponseSerializer,
+    RecipeSerializer,
+    ShoppingListResponseSerializer,
+)
 from .services import find_recipes_from_fridge, get_shopping_list
 
 
@@ -34,6 +40,9 @@ class RecipeListView(APIView):
 
 
 class ShoppingListView(APIView):
+    serializer_class = ShoppingListResponseSerializer
+
+    @extend_schema(responses={200: ShoppingListResponseSerializer})
     def get(self, request):
         return Response(
             {
@@ -46,6 +55,10 @@ class ShoppingListView(APIView):
 class RecipesFromFridgeView(APIView):
     serializer_class = FromFridgeRequestSerializer
 
+    @extend_schema(
+        request=FromFridgeRequestSerializer,
+        responses={200: FromFridgeResponseSerializer},
+    )
     def post(self, request):
         serializer = FromFridgeRequestSerializer(data=request.data)
         if not serializer.is_valid():
@@ -57,9 +70,7 @@ class RecipesFromFridgeView(APIView):
         if local_param is not None:
             local_only = _truthy(local_param)
         else:
-            local_only = bool(
-                getattr(request.user, "prefer_local_ingredients", False)
-            )
+            local_only = bool(getattr(request.user, "prefer_local_ingredients", False))
         matches = find_recipes_from_fridge(
             serializer.validated_data["ingredients"], local_only=local_only
         )

@@ -95,13 +95,15 @@ def find_recipes_from_fridge(fridge_ingredients, *, local_only=False) -> list[di
                 break
             matched_names.append(ing.name)
         if all_match:
-            matches.append({
-                "id": recipe.id,
-                "name": recipe.name,
-                "slug": recipe.slug,
-                "requires_specialty_ingredients": recipe.requires_specialty_ingredients,
-                "matched_ingredients": matched_names,
-            })
+            matches.append(
+                {
+                    "id": recipe.id,
+                    "name": recipe.name,
+                    "slug": recipe.slug,
+                    "requires_specialty_ingredients": recipe.requires_specialty_ingredients,
+                    "matched_ingredients": matched_names,
+                }
+            )
 
     matches.sort(key=lambda r: r["name"].lower())
     return matches

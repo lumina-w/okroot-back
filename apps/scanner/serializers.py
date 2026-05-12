@@ -33,7 +33,7 @@ class ScanEntrySerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
-    def get_image_url(self, obj):
+    def get_image_url(self, obj) -> str | None:
         try:
             return obj.image.url
         except (ValueError, AttributeError):

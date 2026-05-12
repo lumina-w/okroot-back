@@ -29,6 +29,10 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField()
 
 
+class LogoutRequestSerializer(serializers.Serializer):
+    refresh = serializers.CharField(help_text="The refresh token to blacklist.")
+
+
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User

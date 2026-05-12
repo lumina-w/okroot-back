@@ -91,9 +91,7 @@ class RecipesFromFridgeViewTest(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_missing_ingredients_key_returns_400(self):
-        response = self.client.post(
-            "/api/recipes/from-fridge/", {}, format="json"
-        )
+        response = self.client.post("/api/recipes/from-fridge/", {}, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_match_count_and_names(self):

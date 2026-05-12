@@ -14,6 +14,7 @@ from rest_framework_simplejwt.views import (  # noqa: F401 — re-exported for u
 from .models import User, UserTrigger
 from .serializers import (
     LoginSerializer,
+    LogoutRequestSerializer,
     OnboardingSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
@@ -73,6 +74,8 @@ class LoginView(APIView):
 
 
 class LogoutView(APIView):
+    serializer_class = LogoutRequestSerializer
+
     def post(self, request):
         refresh_token = request.data.get("refresh")
         if not refresh_token:

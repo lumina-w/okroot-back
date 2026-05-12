@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -10,10 +11,14 @@ from rest_framework.views import APIView
 from .models import DailyHealthLog, MealEntry
 from .serializers import (
     DailyHealthLogSerializer,
+    DailyHealthResponseSerializer,
+    DailySummaryResponseSerializer,
     DailySummarySerializer,
     MealEntryCreateSerializer,
     MealEntrySerializer,
     MealEntryUpdateSerializer,
+    WeeklyHealthResponseSerializer,
+    WeeklySummaryResponseSerializer,
     WeeklySummarySerializer,
 )
 from .services import get_daily_summary, get_weekly_summary
@@ -104,8 +109,9 @@ class MealEntryDetailView(APIView):
 
 
 class DailySummaryView(APIView):
-    serializer_class = DailySummarySerializer
+    serializer_class = DailySummaryResponseSerializer
 
+    @extend_schema(responses={200: DailySummaryResponseSerializer})
     def get(self, request):
         date_str = request.query_params.get("date")
         if date_str:
@@ -127,8 +133,9 @@ class DailySummaryView(APIView):
 
 
 class WeeklySummaryView(APIView):
-    serializer_class = WeeklySummarySerializer
+    serializer_class = WeeklySummaryResponseSerializer
 
+    @extend_schema(responses={200: WeeklySummaryResponseSerializer})
     def get(self, request):
         end_str = request.query_params.get("end_date")
         end_date = _parse_date(end_str) if end_str else None
@@ -149,6 +156,7 @@ class WeeklySummaryView(APIView):
 class DailyHealthView(APIView):
     serializer_class = DailyHealthLogSerializer
 
+    @extend_schema(responses={200: DailyHealthResponseSerializer})
     def get(self, request):
         date_str = request.query_params.get("date")
         if date_str:
@@ -205,8 +213,9 @@ class DailyHealthView(APIView):
 
 
 class WeeklyHealthView(APIView):
-    serializer_class = DailyHealthLogSerializer
+    serializer_class = WeeklyHealthResponseSerializer
 
+    @extend_schema(responses={200: WeeklyHealthResponseSerializer})
     def get(self, request):
         end_str = request.query_params.get("end_date")
         if end_str:
