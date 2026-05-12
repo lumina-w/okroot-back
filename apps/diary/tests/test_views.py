@@ -1,344 +1,379 @@
 from datetime import date, timedelta
-from io import BytesIO
 
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
-from PIL import Image
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.diary.models import MealEntry
-from apps.scanner.models import ScanEntry
+from apps.diary.models import DailyHealthLog, DayLog, MealEntry
+from apps.recipes.models import Recipe
 from apps.users.models import User
 
-
-def _png_upload():
-    buf = BytesIO()
-    Image.new("RGB", (10, 10), color="white").save(buf, format="PNG")
-    return SimpleUploadedFile("label.png", buf.getvalue(), content_type="image/png")
+ENTRIES_URL = "/api/diary/entries/"
+DAYLOG_URL = "/api/diary/"
+WEEK_URL = "/api/diary/week/"
 
 
-class MealEntryListViewTest(APITestCase):
+def make_user(email, **kwargs):
+    return User.objects.create_user(
+        email=email,
+        name=kwargs.pop("name", "Test User"),
+        password="testpass123",
+        **kwargs,
+    )
+
+
+def make_log(user, d=None):
+    return DayLog.objects.create(user=user, date=d or date(2026, 5, 1))
+
+
+def make_entry(day_log, **kwargs):
+    return MealEntry.objects.create(
+        day_log=day_log,
+        meal_type=kwargs.get("meal_type", MealEntry.MEAL_SNACK),
+        food_name=kwargs.get("food_name", "Apple"),
+        estimated_calories=kwargs.get("estimated_calories", None),
+        protein_g=kwargs.get("protein_g", None),
+        carbs_g=kwargs.get("carbs_g", None),
+        fat_g=kwargs.get("fat_g", None),
+        fiber_g=kwargs.get("fiber_g", None),
+    )
+
+
+def entry_url(pk):
+    return f"/api/diary/entries/{pk}/"
+
+
+class DayLogViewTests(APITestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            email="u@example.com",
-            name="U",
-            password="testpass123",
-        )
-        self.other = User.objects.create_user(
-            email="o@example.com",
-            name="O",
-            password="testpass123",
-        )
-        MealEntry.objects.create(
-            user=self.user,
-            name="Mine",
-            meal_type="breakfast",
-            date=date(2026, 5, 12),
-            kcal=200,
-        )
-        MealEntry.objects.create(
-            user=self.user,
-            name="MineLunch",
-            meal_type="lunch",
-            date=date(2026, 5, 12),
-            kcal=400,
-        )
-        MealEntry.objects.create(
-            user=self.user,
-            name="Yesterday",
-            meal_type="dinner",
-            date=date(2026, 5, 11),
-            kcal=500,
-        )
-        MealEntry.objects.create(
-            user=self.other,
-            name="Theirs",
-            meal_type="lunch",
-            date=date(2026, 5, 12),
-            kcal=999,
-        )
+        self.user = make_user("daylog@test.com")
 
-    def test_list_unauthenticated(self):
-        response = self.client.get("/api/diary/entries/")
+    def test_unauthenticated_returns_401(self):
+        response = self.client.get(DAYLOG_URL)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_list_only_own(self):
+    def test_no_date_param_returns_today(self):
         self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/diary/entries/")
+        response = self.client.get(DAYLOG_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        names = [e["name"] for e in response.data["data"]]
-        self.assertIn("Mine", names)
-        self.assertNotIn("Theirs", names)
-        self.assertEqual(len(names), 3)
+        self.assertEqual(response.data["data"]["date"], str(timezone.localdate()))
 
-    def test_list_filter_by_date(self):
+    def test_date_param_returns_specific_day(self):
         self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/diary/entries/?date=2026-05-12")
-        self.assertEqual(len(response.data["data"]), 2)
+        response = self.client.get(DAYLOG_URL, {"date": "2024-01-15"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["date"], "2024-01-15")
 
-    def test_list_filter_by_meal_type(self):
+    def test_missing_day_log_created_empty(self):
         self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/diary/entries/?meal_type=breakfast")
-        names = [e["name"] for e in response.data["data"]]
-        self.assertEqual(names, ["Mine"])
+        response = self.client.get(DAYLOG_URL, {"date": "2026-05-01"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["date"], "2026-05-01")
+        self.assertEqual(response.data["data"]["entries"], [])
+        self.assertEqual(response.data["data"]["total_calories"], 0)
+        self.assertTrue(DayLog.objects.filter(user=self.user, date=date(2026, 5, 1)).exists())
 
-    def test_list_filter_invalid_date(self):
+    def test_invalid_date_returns_400(self):
         self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/diary/entries/?date=not-a-date")
+        response = self.client.get(DAYLOG_URL, {"date": "not-a-date"})
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
-class MealEntryCreateTest(APITestCase):
+class MealEntryCreateTests(APITestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            email="c@example.com",
-            name="C",
-            password="testpass123",
-        )
-        self.other = User.objects.create_user(
-            email="oc@example.com",
-            name="OC",
-            password="testpass123",
-        )
-        self.client.force_authenticate(user=self.user)
+        self.user = make_user("create@test.com")
 
-    def test_create_manual(self):
+    def test_unauthenticated_returns_401(self):
+        response = self.client.post(ENTRIES_URL, {"food_name": "Test", "meal_type": "snack"})
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_create_with_food_name_and_meal_type(self):
+        self.client.force_authenticate(user=self.user)
         response = self.client.post(
-            "/api/diary/entries/",
-            {
-                "name": "Eggs",
-                "meal_type": "breakfast",
-                "date": "2026-05-12",
-                "kcal": 200,
-            },
-            format="json",
+            ENTRIES_URL,
+            {"date": "2026-05-01", "meal_type": "lunch", "food_name": "Rice bowl"},
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        entry = MealEntry.objects.get(pk=response.data["data"]["id"])
-        self.assertEqual(entry.user, self.user)
-        self.assertEqual(entry.kcal, 200)
+        self.assertEqual(response.data["message"], "Meal entry created.")
+        self.assertEqual(response.data["data"]["food_name"], "Rice bowl")
+        self.assertEqual(MealEntry.objects.count(), 1)
 
-    def test_create_invalid_meal_type(self):
+    def test_create_without_macros_returns_201(self):
+        self.client.force_authenticate(user=self.user)
         response = self.client.post(
-            "/api/diary/entries/",
-            {
-                "name": "X",
-                "meal_type": "midnight",
-                "date": "2026-05-12",
-            },
-            format="json",
-        )
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-
-    def test_create_missing_required_fields(self):
-        response = self.client.post("/api/diary/entries/", {"name": "X"}, format="json")
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-
-    def test_create_from_scan_copies_nutrition(self):
-        scan = ScanEntry.objects.create(
-            user=self.user,
-            image=_png_upload(),
-            product_name="Yogur",
-            kcal=120,
-            protein_g=5,
-            carbs_g=15,
-            fat_g=3,
-            fiber_g=0,
-            sugar_g=12,
-        )
-        response = self.client.post(
-            "/api/diary/entries/",
-            {
-                "meal_type": "snack",
-                "date": "2026-05-12",
-                "scan_entry": scan.pk,
-            },
-            format="json",
+            ENTRIES_URL,
+            {"meal_type": "snack", "food_name": "Apple"},
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        entry = MealEntry.objects.get(pk=response.data["data"]["id"])
-        self.assertEqual(entry.kcal, 120)
-        self.assertEqual(entry.protein_g, 5)
-        self.assertEqual(entry.name, "Yogur")
-        self.assertEqual(entry.scan_entry, scan)
+        entry = MealEntry.objects.first()
+        self.assertIsNone(entry.estimated_calories)
+        self.assertIsNone(entry.protein_g)
 
-    def test_create_from_scan_payload_overrides_scan(self):
-        scan = ScanEntry.objects.create(
-            user=self.user,
-            image=_png_upload(),
-            product_name="Yogur",
-            kcal=120,
-        )
+    def test_create_with_date_in_body(self):
+        self.client.force_authenticate(user=self.user)
         response = self.client.post(
-            "/api/diary/entries/",
-            {
-                "name": "Yogur con miel",
-                "meal_type": "snack",
-                "date": "2026-05-12",
-                "scan_entry": scan.pk,
-                "kcal": 200,
-            },
-            format="json",
+            ENTRIES_URL,
+            {"date": "2026-03-10", "meal_type": "dinner", "food_name": "Pasta"},
         )
-        entry = MealEntry.objects.get(pk=response.data["data"]["id"])
-        self.assertEqual(entry.kcal, 200)
-        self.assertEqual(entry.name, "Yogur con miel")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(DayLog.objects.filter(user=self.user, date=date(2026, 3, 10)).exists())
 
-    def test_create_with_others_scan_rejected(self):
-        scan = ScanEntry.objects.create(user=self.other, image=_png_upload())
+    def test_create_without_date_uses_today(self):
+        self.client.force_authenticate(user=self.user)
         response = self.client.post(
-            "/api/diary/entries/",
-            {
-                "name": "X",
-                "meal_type": "snack",
-                "date": "2026-05-12",
-                "scan_entry": scan.pk,
-            },
-            format="json",
+            ENTRIES_URL,
+            {"meal_type": "breakfast", "food_name": "Eggs"},
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        today = timezone.localdate()
+        self.assertTrue(DayLog.objects.filter(user=self.user, date=today).exists())
+
+    def test_create_with_recipe_fk(self):
+        recipe = Recipe.objects.create(
+            name="Nuts Mix",
+            description="Healthy snack",
+            meal_type="snack",
+            prep_time_min=5,
+            difficulty="easy",
+            calories=200,
+            protein_g="10.0",
+            carbs_g="15.0",
+            fat_g="12.0",
+            fiber_g="3.0",
+            ingredients=["almonds", "cashews"],
+            steps=["Mix and serve"],
+        )
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            ENTRIES_URL,
+            {"meal_type": "lunch", "food_name": "Veggie Bowl", "recipe": recipe.pk},
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        entry = MealEntry.objects.first()
+        self.assertEqual(entry.recipe, recipe)
+
+    def test_invalid_data_returns_400(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            ENTRIES_URL,
+            {"date": "not-a-date", "meal_type": "brunch", "food_name": " ", "estimated_calories": -1},
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
-class MealEntryDetailTest(APITestCase):
+class MealEntryDetailTests(APITestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            email="d@example.com",
-            name="D",
-            password="testpass123",
-        )
-        self.other = User.objects.create_user(
-            email="od@example.com",
-            name="OD",
-            password="testpass123",
-        )
-        self.entry = MealEntry.objects.create(
-            user=self.user,
-            name="Eggs",
-            meal_type="breakfast",
-            date=date(2026, 5, 12),
-        )
-        self.other_entry = MealEntry.objects.create(
-            user=self.other,
-            name="Theirs",
-            meal_type="lunch",
-            date=date(2026, 5, 12),
-        )
+        self.user = make_user("detail@test.com")
+        self.other = make_user("detail_other@test.com")
+        log = make_log(self.user)
+        self.entry = make_entry(log, food_name="Banana", meal_type="snack")
 
-    def test_get_own(self):
+    def test_get_own_entry_returns_200(self):
         self.client.force_authenticate(user=self.user)
-        response = self.client.get(f"/api/diary/entries/{self.entry.pk}/")
+        response = self.client.get(entry_url(self.entry.pk))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["id"], self.entry.pk)
 
-    def test_get_others_404(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(f"/api/diary/entries/{self.other_entry.pk}/")
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+    def test_get_other_users_entry_returns_403(self):
+        self.client.force_authenticate(user=self.other)
+        response = self.client.get(entry_url(self.entry.pk))
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_patch(self):
+    def test_patch_partial_updates_field(self):
         self.client.force_authenticate(user=self.user)
-        response = self.client.patch(
-            f"/api/diary/entries/{self.entry.pk}/",
-            {"kcal": 350},
-            format="json",
-        )
+        response = self.client.patch(entry_url(self.entry.pk), {"food_name": "Green apple"})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.entry.refresh_from_db()
-        self.assertEqual(self.entry.kcal, 350)
+        self.assertEqual(self.entry.food_name, "Green apple")
 
-    def test_delete(self):
+    def test_patch_other_users_entry_returns_403(self):
+        self.client.force_authenticate(user=self.other)
+        response = self.client.patch(entry_url(self.entry.pk), {"food_name": "Hacked"})
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.food_name, "Banana")
+
+    def test_delete_own_entry_returns_204(self):
         self.client.force_authenticate(user=self.user)
-        response = self.client.delete(f"/api/diary/entries/{self.entry.pk}/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        response = self.client.delete(entry_url(self.entry.pk))
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(MealEntry.objects.filter(pk=self.entry.pk).exists())
 
+    def test_delete_other_users_entry_returns_403(self):
+        self.client.force_authenticate(user=self.other)
+        response = self.client.delete(entry_url(self.entry.pk))
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(MealEntry.objects.filter(pk=self.entry.pk).exists())
 
-class DailySummaryViewTest(APITestCase):
+
+class WeekSummaryTests(APITestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            email="s@example.com",
-            name="S",
-            password="testpass123",
-        )
-        self.user.daily_calorie_target = 2000
-        self.user.save()
-        self.client.force_authenticate(user=self.user)
-        MealEntry.objects.create(
-            user=self.user,
-            name="Eggs",
-            meal_type="breakfast",
-            date=date(2026, 5, 12),
-            kcal=200,
-            protein_g=15,
-        )
-        MealEntry.objects.create(
-            user=self.user,
-            name="Salad",
-            meal_type="lunch",
-            date=date(2026, 5, 12),
-            kcal=400,
-            protein_g=20,
-        )
+        self.user = make_user("week@test.com")
 
-    def test_daily_summary(self):
-        response = self.client.get("/api/diary/summary/?date=2026-05-12")
+    def test_unauthenticated_returns_401(self):
+        response = self.client.get(WEEK_URL)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_returns_exactly_seven_days(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(WEEK_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["data"]["days"]), 7)
+
+    def test_days_without_log_show_zero_totals(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(WEEK_URL)
+        days = response.data["data"]["days"]
+        for day in days:
+            self.assertEqual(day["total_calories"], 0)
+            self.assertEqual(day["entries_count"], 0)
+
+    def test_days_with_entries_show_correct_totals(self):
+        today = timezone.localdate()
+        log = DayLog.objects.create(user=self.user, date=today - timedelta(days=2))
+        make_entry(log, meal_type="lunch", food_name="Chicken", estimated_calories=430, protein_g="35.0")
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(WEEK_URL)
+        days = response.data["data"]["days"]
+        target_str = str(today - timedelta(days=2))
+        matched = next(d for d in days if d["date"] == target_str)
+        self.assertEqual(matched["total_calories"], 430)
+        self.assertEqual(matched["entries_count"], 1)
+
+    def test_ordered_oldest_to_newest(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(WEEK_URL)
+        days = response.data["data"]["days"]
+        dates = [d["date"] for d in days]
+        self.assertEqual(dates, sorted(dates))
+
+
+HEALTH_URL = "/api/diary/health/"
+HEALTH_WEEK_URL = "/api/diary/health/week/"
+
+
+class DailyHealthLogViewTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("health@test.com")
+        self.diabetic = make_user("healthdiab@test.com", is_diabetica=True)
+
+    def test_unauthenticated_returns_401(self):
+        response = self.client.get(HEALTH_URL)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_get_today_creates_empty_log(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(HEALTH_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         data = response.data["data"]
-        self.assertEqual(data["totals"]["kcal"], 600)
-        self.assertEqual(data["totals"]["protein_g"], 35)
-        self.assertEqual(data["daily_calorie_target"], 2000)
+        self.assertEqual(data["date"], str(timezone.localdate()))
+        self.assertIsNone(data["skin_status"])
+        self.assertIsNone(data["glucose_mg_dl"])
+        self.assertIsNone(data["energy_level"])
+        self.assertEqual(DailyHealthLog.objects.filter(user=self.user).count(), 1)
 
-    def test_daily_summary_invalid_date(self):
-        response = self.client.get("/api/diary/summary/?date=bad")
+    def test_get_specific_date_via_query_param(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(HEALTH_URL, {"date": "2024-03-15"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["date"], "2024-03-15")
+
+    def test_post_creates_new_log_returns_201(self):
+        self.client.force_authenticate(user=self.user)
+        payload = {
+            "date": "2024-06-01",
+            "skin_status": "mild",
+            "energy_level": 4,
+            "notes": "Buen día",
+        }
+        response = self.client.post(HEALTH_URL, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["data"]["skin_status"], "mild")
+        self.assertEqual(response.data["data"]["energy_level"], 4)
+        self.assertEqual(DailyHealthLog.objects.filter(user=self.user).count(), 1)
+
+    def test_post_updates_existing_log_returns_200(self):
+        DailyHealthLog.objects.create(
+            user=self.user, date="2024-06-01", energy_level=2
+        )
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            HEALTH_URL,
+            {"date": "2024-06-01", "energy_level": 5},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["energy_level"], 5)
+        self.assertEqual(DailyHealthLog.objects.filter(user=self.user).count(), 1)
+
+    def test_post_invalid_energy_level_returns_400(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            HEALTH_URL, {"energy_level": 7}, format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_daily_summary_defaults_to_today(self):
-        MealEntry.objects.create(
-            user=self.user,
-            name="Now",
-            meal_type="dinner",
-            date=timezone.now().date(),
-            kcal=500,
-        )
-        response = self.client.get("/api/diary/summary/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertGreaterEqual(response.data["data"]["totals"]["kcal"], 500)
-
-
-class WeeklySummaryViewTest(APITestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(
-            email="w@example.com",
-            name="W",
-            password="testpass123",
-        )
+    def test_post_invalid_negative_glucose_returns_400(self):
         self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            HEALTH_URL, {"glucose_mg_dl": "-10.0"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_weekly_summary(self):
-        end = date(2026, 5, 12)
-        MealEntry.objects.create(
-            user=self.user,
-            name="A",
-            meal_type="breakfast",
-            date=end,
-            kcal=300,
+    def test_glucose_first_in_response_for_diabetic_user(self):
+        self.client.force_authenticate(user=self.diabetic)
+        self.client.post(
+            HEALTH_URL,
+            {"glucose_mg_dl": "95.0", "energy_level": 3},
+            format="json",
         )
-        MealEntry.objects.create(
-            user=self.user,
-            name="B",
-            meal_type="lunch",
-            date=end - timedelta(days=2),
-            kcal=500,
-        )
-        response = self.client.get(
-            f"/api/diary/summary/week/?end_date={end.isoformat()}"
-        )
+        response = self.client.get(HEALTH_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        data = response.data["data"]
-        self.assertEqual(data["totals"]["kcal"], 800)
-        self.assertEqual(len(data["days"]), 7)
+        keys = list(response.data["data"].keys())
+        self.assertEqual(keys[0], "glucose_mg_dl")
 
-    def test_weekly_summary_unauthenticated(self):
-        self.client.force_authenticate(user=None)
-        response = self.client.get("/api/diary/summary/week/")
+
+class DailyHealthLogWeekViewTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("healthweek@test.com")
+        self.diabetic = make_user("healthweekdiab@test.com", is_diabetica=True)
+
+    def test_unauthenticated_returns_401(self):
+        response = self.client.get(HEALTH_WEEK_URL)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_returns_seven_days(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(HEALTH_WEEK_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["data"]["days"]), 7)
+
+    def test_missing_days_have_null_fields(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(HEALTH_WEEK_URL)
+        days = response.data["data"]["days"]
+        for day in days:
+            self.assertIsNone(day["skin_status"])
+            self.assertIsNone(day["glucose_mg_dl"])
+            self.assertIsNone(day["energy_level"])
+
+    def test_avg_glucose_present_for_diabetic(self):
+        today = timezone.localdate()
+        DailyHealthLog.objects.create(
+            user=self.diabetic, date=today, glucose_mg_dl="100.0"
+        )
+        DailyHealthLog.objects.create(
+            user=self.diabetic,
+            date=today - timedelta(days=1),
+            glucose_mg_dl="80.0",
+        )
+        self.client.force_authenticate(user=self.diabetic)
+        response = self.client.get(HEALTH_WEEK_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("avg_glucose", response.data["data"])
+        self.assertAlmostEqual(response.data["data"]["avg_glucose"], 90.0, places=1)
+
+    def test_avg_glucose_absent_for_non_diabetic(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(HEALTH_WEEK_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertNotIn("avg_glucose", response.data["data"])

@@ -1,75 +1,63 @@
 from rest_framework import serializers
 
-from .models import Recipe
+from .models import Recipe, RecipeFavorite
 
 
 class RecipeSerializer(serializers.ModelSerializer):
+    is_favorited = serializers.SerializerMethodField()
+
     class Meta:
         model = Recipe
         fields = [
             "id",
             "name",
-            "slug",
-            "instructions",
+            "description",
+            "meal_type",
+            "prep_time_min",
+            "difficulty",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "is_sin_tacc",
+            "is_sin_lactosa",
+            "is_sin_azucar",
+            "is_bajo_ig",
+            "ingredients",
+            "steps",
+            "image_url",
             "requires_specialty_ingredients",
-            "created_at",
+            "is_favorited",
         ]
         read_only_fields = fields
 
+    def get_is_favorited(self, obj):
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            favorite_ids = self.context.get("favorite_recipe_ids")
+            if favorite_ids is not None:
+                return obj.id in favorite_ids
+            return RecipeFavorite.objects.filter(user=request.user, recipe=obj).exists()
+        return False
 
-class FromFridgeRequestSerializer(serializers.Serializer):
-    ingredients = serializers.ListField(
-        child=serializers.CharField(max_length=100, allow_blank=False),
-        min_length=1,
-        max_length=50,
-        help_text="List of ingredients available in the user's fridge/pantry.",
+
+class RecipeFilterSerializer(serializers.Serializer):
+    meal_type = serializers.ChoiceField(
+        choices=[choice[0] for choice in Recipe.MEAL_TYPES],
+        required=False,
     )
-
-
-# Response serializers — wrapped in the project's {"data": …, "message": …}
-# envelope so /api/docs/ shows exact shapes.
-
-
-class RecipeRefSerializer(serializers.Serializer):
-    id = serializers.IntegerField()
-    name = serializers.CharField()
-
-
-class ShoppingIngredientItemSerializer(serializers.Serializer):
-    name = serializers.CharField()
-    quantity = serializers.FloatField(allow_null=True)
-    unit = serializers.CharField(allow_blank=True)
-
-
-class ShoppingListDataSerializer(serializers.Serializer):
-    recipes_included = RecipeRefSerializer(many=True)
-    ingredients = serializers.DictField(
-        child=ShoppingIngredientItemSerializer(many=True),
-        help_text=(
-            "Keys are category slugs (produce, dairy, bakery, grains, meat, "
-            "pantry, other). Each value is the list of merged ingredients."
-        ),
+    min_protein = serializers.DecimalField(
+        max_digits=6,
+        decimal_places=1,
+        min_value=0,
+        required=False,
     )
-
-
-class ShoppingListResponseSerializer(serializers.Serializer):
-    data = ShoppingListDataSerializer()
-    message = serializers.CharField()
-
-
-class FromFridgeMatchedRecipeSerializer(serializers.Serializer):
-    id = serializers.IntegerField()
-    name = serializers.CharField()
-    slug = serializers.CharField()
-    requires_specialty_ingredients = serializers.BooleanField()
-    matched_ingredients = serializers.ListField(child=serializers.CharField())
-
-
-class FromFridgeDataSerializer(serializers.Serializer):
-    recipes = FromFridgeMatchedRecipeSerializer(many=True)
-    match_count = serializers.IntegerField(min_value=0)
-
-
-class FromFridgeResponseSerializer(serializers.Serializer):
-    data = FromFridgeDataSerializer()
-    message = serializers.CharField()
+    max_prep = serializers.IntegerField(min_value=1, required=False)
+    difficulty = serializers.ChoiceField(
+        choices=[choice[0] for choice in Recipe.DIFFICULTY],
+        required=False,
+    )
+    bajo_ig = serializers.BooleanField(required=False)
+    favorites = serializers.BooleanField(required=False)
+    local_only = serializers.BooleanField(required=False)

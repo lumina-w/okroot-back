@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from rest_framework.validators import UniqueTogetherValidator
 
 from .models import User, UserTrigger
 from .utils import calculate_calorie_target, calculate_tdee
@@ -29,10 +30,6 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField()
 
 
-class LogoutRequestSerializer(serializers.Serializer):
-    refresh = serializers.CharField(help_text="The refresh token to blacklist.")
-
-
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -50,8 +47,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "activity_level",
             "tdee_kcal",
             "daily_calorie_target",
-            "prefer_local_ingredients",
             "is_pro",
+            "prefer_local_ingredients",
             "onboarding_complete",
             "date_joined",
         ]
@@ -62,6 +59,31 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "date_joined",
             "is_pro",
         ]
+
+
+class TokenResponseSerializer(serializers.Serializer):
+    access = serializers.CharField()
+    refresh = serializers.CharField()
+    user = UserProfileSerializer()
+
+
+class UserProfileResponseSerializer(serializers.Serializer):
+    data = UserProfileSerializer()
+    message = serializers.CharField()
+
+
+class EmptyDataResponseSerializer(serializers.Serializer):
+    data = serializers.JSONField(allow_null=True)
+    message = serializers.CharField()
+
+
+class ErrorResponseSerializer(serializers.Serializer):
+    error = serializers.CharField()
+    detail = serializers.JSONField()
+
+
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField()
 
 
 class OnboardingSerializer(serializers.Serializer):
@@ -75,6 +97,22 @@ class OnboardingSerializer(serializers.Serializer):
     is_celiaca = serializers.BooleanField(default=False)
     is_diabetica = serializers.BooleanField(default=False)
     is_lactosa = serializers.BooleanField(default=False)
+
+
+class UserTriggerSerializer(serializers.ModelSerializer):
+    user = serializers.HiddenField(default=serializers.CurrentUserDefault())
+
+    class Meta:
+        model = UserTrigger
+        fields = ["id", "user", "ingredient_name", "condition", "confirmed", "notes", "created_at"]
+        read_only_fields = ["id", "created_at"]
+        validators = [
+            UniqueTogetherValidator(
+                queryset=UserTrigger.objects.all(),
+                fields=["user", "ingredient_name", "condition"],
+                message="Ya tenés un trigger para este ingrediente y condición.",
+            )
+        ]
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
@@ -118,17 +156,3 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
 
         instance.save()
         return instance
-
-
-class UserTriggerSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = UserTrigger
-        fields = [
-            "id",
-            "ingredient_name",
-            "condition",
-            "confirmed",
-            "notes",
-            "created_at",
-        ]
-        read_only_fields = ["id", "created_at"]

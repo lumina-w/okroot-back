@@ -59,11 +59,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     tdee_kcal = models.IntegerField(null=True, blank=True)
     daily_calorie_target = models.IntegerField(null=True, blank=True)
 
-    # Preferences
-    prefer_local_ingredients = models.BooleanField(default=False)
-
     # Plan
     is_pro = models.BooleanField(default=False)
+
+    # Preferences
+    prefer_local_ingredients = models.BooleanField(default=False)
 
     # Metadata
     is_active = models.BooleanField(default=True)
@@ -80,10 +80,16 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 
 class UserTrigger(models.Model):
+    CONDITION_CELIAC = "celiac"
+    CONDITION_DIABETES = "diabetes"
+    CONDITION_LACTOSE = "lactose"
+    CONDITION_DA = "da"
+
     CONDITION_CHOICES = [
-        ("celiac", "celiac"),
-        ("diabetes", "diabetes"),
-        ("lactose", "lactose"),
+        (CONDITION_CELIAC, "Celiaquía"),
+        (CONDITION_DIABETES, "Diabetes"),
+        (CONDITION_LACTOSE, "Intolerancia a la lactosa"),
+        (CONDITION_DA, "Dermatitis atópica"),
     ]
 
     user = models.ForeignKey(
@@ -92,14 +98,16 @@ class UserTrigger(models.Model):
         related_name="triggers",
     )
     ingredient_name = models.CharField(max_length=200)
-    condition = models.CharField(max_length=20, choices=CONDITION_CHOICES)
+    condition = models.CharField(max_length=10, choices=CONDITION_CHOICES)
     confirmed = models.BooleanField(default=True)
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         unique_together = ["user", "ingredient_name", "condition"]
-        ordering = ["-created_at"]
+        ordering = ["ingredient_name"]
+        verbose_name = "User trigger"
+        verbose_name_plural = "User triggers"
 
     def __str__(self):
-        return f"{self.user.email} → {self.ingredient_name} ({self.condition})"
+        return f"{self.user.email} — {self.ingredient_name} ({self.condition})"

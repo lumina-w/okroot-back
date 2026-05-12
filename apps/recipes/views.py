@@ -1,82 +1,122 @@
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Recipe
-from .serializers import (
-    FromFridgeRequestSerializer,
-    FromFridgeResponseSerializer,
-    RecipeSerializer,
-    ShoppingListResponseSerializer,
+from .models import Recipe, RecipeFavorite
+from .serializers import RecipeFilterSerializer, RecipeSerializer
+from .services import (
+    filter_recipes,
+    get_available_recipes_for_user,
+    get_favorite_recipe_ids,
+    get_shopping_list_for_user,
 )
-from .services import find_recipes_from_fridge, get_shopping_list
+
+GLYCEMIC_NOTE = (
+    "Las recetas mostradas son aptas para control glucémico. "
+    "Consultá con tu médico para porciones exactas."
+)
 
 
-def _truthy(value):
-    return str(value).lower() in ("1", "true", "yes")
+class RecipeListPagination(PageNumberPagination):
+    page_size = 12
 
 
-class RecipeListView(APIView):
-    serializer_class = RecipeSerializer
-
-    def get(self, request):
-        qs = Recipe.objects.all()
-        local_param = request.query_params.get("local_only")
-        if local_param is not None:
-            apply_filter = _truthy(local_param)
-        else:
-            apply_filter = bool(
-                getattr(request.user, "prefer_local_ingredients", False)
-            )
-        if apply_filter:
-            qs = qs.filter(requires_specialty_ingredients=False)
-        return Response(
-            {
-                "data": RecipeSerializer(qs, many=True).data,
-                "message": "Recipes retrieved.",
-            }
-        )
+class RecipesAPIView(APIView):
+    def handle_exception(self, exc):
+        response = super().handle_exception(exc)
+        if response is not None and not (
+            isinstance(response.data, dict)
+            and ("error" in response.data or "data" in response.data)
+        ):
+            response.data = {"error": "Request failed", "detail": response.data}
+        return response
 
 
-class ShoppingListView(APIView):
-    serializer_class = ShoppingListResponseSerializer
-
-    @extend_schema(responses={200: ShoppingListResponseSerializer})
-    def get(self, request):
-        return Response(
-            {
-                "data": get_shopping_list(request.user),
-                "message": "Shopping list retrieved.",
-            }
-        )
-
-
-class RecipesFromFridgeView(APIView):
-    serializer_class = FromFridgeRequestSerializer
-
+class RecipeListView(RecipesAPIView):
     @extend_schema(
-        request=FromFridgeRequestSerializer,
-        responses={200: FromFridgeResponseSerializer},
+        parameters=[RecipeFilterSerializer],
+        responses={200: RecipeSerializer(many=True)},
+        summary="List available recipes",
     )
-    def post(self, request):
-        serializer = FromFridgeRequestSerializer(data=request.data)
-        if not serializer.is_valid():
+    def get(self, request):
+        filter_serializer = RecipeFilterSerializer(data=request.query_params)
+        if not filter_serializer.is_valid():
             return Response(
-                {"error": "Invalid data", "detail": serializer.errors},
+                {"error": "Invalid filters", "detail": filter_serializer.errors},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        local_param = request.query_params.get("local_only")
-        if local_param is not None:
-            local_only = _truthy(local_param)
-        else:
-            local_only = bool(getattr(request.user, "prefer_local_ingredients", False))
-        matches = find_recipes_from_fridge(
-            serializer.validated_data["ingredients"], local_only=local_only
+
+        recipes = get_available_recipes_for_user(user=request.user)
+        recipes = filter_recipes(
+            recipes=recipes,
+            user=request.user,
+            filters=filter_serializer.validated_data,
         )
-        return Response(
-            {
-                "data": {"recipes": matches, "match_count": len(matches)},
-                "message": "Recipes matched from fridge ingredients.",
-            }
+
+        paginator = RecipeListPagination()
+        page = paginator.paginate_queryset(recipes, request)
+        serializer = RecipeSerializer(
+            page,
+            many=True,
+            context={
+                "request": request,
+                "favorite_recipe_ids": get_favorite_recipe_ids(user=request.user),
+            },
         )
+        response = paginator.get_paginated_response(serializer.data)
+
+        if request.user.is_diabetica and recipes.exists():
+            response["X-Glycemic-Note"] = GLYCEMIC_NOTE
+
+        return response
+
+
+class RecipeDetailView(RecipesAPIView):
+    @extend_schema(
+        responses={200: RecipeSerializer},
+        summary="Get recipe detail",
+    )
+    def get(self, request, pk):
+        recipe = get_object_or_404(get_available_recipes_for_user(user=request.user), pk=pk)
+        serializer = RecipeSerializer(
+            recipe,
+            context={
+                "request": request,
+                "favorite_recipe_ids": get_favorite_recipe_ids(user=request.user),
+            },
+        )
+        return Response({"data": serializer.data, "message": "Recipe retrieved."})
+
+
+class RecipeFavoriteView(RecipesAPIView):
+    def _get_recipe(self, request, pk):
+        return get_object_or_404(get_available_recipes_for_user(user=request.user), pk=pk)
+
+    @extend_schema(summary="Add recipe to favorites")
+    def post(self, request, pk):
+        recipe = self._get_recipe(request, pk)
+        _, created = RecipeFavorite.objects.get_or_create(user=request.user, recipe=recipe)
+        if created:
+            return Response({"detail": "Agregado a favoritos."}, status=status.HTTP_201_CREATED)
+        return Response({"detail": "Ya está en favoritos."}, status=status.HTTP_200_OK)
+
+    @extend_schema(summary="Remove recipe from favorites")
+    def delete(self, request, pk):
+        recipe = self._get_recipe(request, pk)
+        deleted, _ = RecipeFavorite.objects.filter(user=request.user, recipe=recipe).delete()
+        if not deleted:
+            return Response(
+                {"error": "No encontrado.", "detail": "Esta receta no está en tus favoritos."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RecipeShoppingListView(RecipesAPIView):
+    @extend_schema(summary="Get shopping list from favorites and recent diary entries")
+    def get(self, request):
+        data = get_shopping_list_for_user(user=request.user)
+        return Response({"data": data, "message": "Shopping list generated."})

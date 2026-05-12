@@ -1,51 +1,47 @@
-from django.db import IntegrityError
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 
-from apps.recipes.models import Recipe, RecipeFavorite, RecipeIngredient
-from apps.users.models import User
+from apps.recipes.models import Recipe
+
+
+def recipe_data(**overrides):
+    data = {
+        "name": "Chicken Quinoa",
+        "description": "Balanced chicken quinoa recipe.",
+        "meal_type": Recipe.MEAL_LUNCH,
+        "prep_time_min": 25,
+        "difficulty": Recipe.DIFFICULTY_EASY,
+        "calories": 520,
+        "protein_g": "40.0",
+        "carbs_g": "45.0",
+        "fat_g": "16.0",
+        "fiber_g": "8.0",
+        "is_sin_tacc": True,
+        "is_sin_lactosa": True,
+        "is_sin_azucar": True,
+        "is_bajo_ig": True,
+        "ingredients": ["chicken", "quinoa", "spinach"],
+        "steps": ["Cook quinoa.", "Grill chicken.", "Serve with spinach."],
+        "is_published": True,
+    }
+    data.update(overrides)
+    return data
 
 
 class RecipeModelTest(TestCase):
-    def test_create_and_str(self):
-        recipe = Recipe.objects.create(name="Quinoa Bowl", slug="quinoa-bowl")
-        self.assertFalse(recipe.requires_specialty_ingredients)
-        self.assertEqual(str(recipe), "Quinoa Bowl")
+    def test_valid_recipe_creation(self):
+        recipe = Recipe.objects.create(**recipe_data())
+        self.assertEqual(recipe.name, "Chicken Quinoa")
+        self.assertTrue(recipe.is_published)
+        self.assertIn("Chicken Quinoa", str(recipe))
+        self.assertIn(recipe.meal_type, str(recipe))
 
-    def test_slug_unique(self):
-        Recipe.objects.create(name="A", slug="same-slug")
-        with self.assertRaises(IntegrityError):
-            Recipe.objects.create(name="B", slug="same-slug")
+    def test_business_rules_are_enforced(self):
+        recipe = Recipe(**recipe_data(protein_g="20.0"))
+        with self.assertRaises(ValidationError):
+            recipe.full_clean()
 
-
-class RecipeIngredientTest(TestCase):
-    def test_create(self):
-        recipe = Recipe.objects.create(name="Salad", slug="salad")
-        ing = RecipeIngredient.objects.create(
-            recipe=recipe,
-            name="Tomato",
-            quantity=2,
-            unit="units",
-            category="produce",
-        )
-        self.assertEqual(ing.recipe, recipe)
-        self.assertIn("Tomato", str(ing))
-
-
-class RecipeFavoriteTest(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(
-            email="fav@example.com",
-            name="Fav",
-            password="testpass123",
-        )
-        self.recipe = Recipe.objects.create(name="Pasta", slug="pasta")
-
-    def test_create(self):
-        fav = RecipeFavorite.objects.create(user=self.user, recipe=self.recipe)
-        self.assertEqual(fav.user, self.user)
-        self.assertEqual(fav.recipe, self.recipe)
-
-    def test_unique_together_user_recipe(self):
-        RecipeFavorite.objects.create(user=self.user, recipe=self.recipe)
-        with self.assertRaises(IntegrityError):
-            RecipeFavorite.objects.create(user=self.user, recipe=self.recipe)
+    def test_recipes_must_be_free_from_restricted_ingredients(self):
+        recipe = Recipe(**recipe_data(is_sin_tacc=False))
+        with self.assertRaises(ValidationError):
+            recipe.full_clean()

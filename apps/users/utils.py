@@ -1,3 +1,16 @@
+import json
+
+from django.http import HttpResponse
+
+
+def axes_lockout_response(request, credentials):
+    body = json.dumps({
+        "error": "Cuenta bloqueada temporalmente.",
+        "detail": "Demasiados intentos fallidos. Intentá de nuevo en 10 minutos.",
+    })
+    return HttpResponse(body, content_type="application/json", status=429)
+
+
 ACTIVITY_MULTIPLIERS = {
     "sedentary": 1.2,
     "light": 1.375,

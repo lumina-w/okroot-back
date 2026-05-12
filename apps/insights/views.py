@@ -1,92 +1,58 @@
-from django.utils import timezone
-from drf_spectacular.utils import extend_schema
-from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import services
 from .models import WaterLog
-from .serializers import (
-    GlycemicResponseSerializer,
-    StreakResponseSerializer,
-    WaterLogSerializer,
-    WeeklyInsightsResponseSerializer,
-)
-from .services import get_glycemic_data, get_streak, get_weekly_summary
+from .serializers import WaterLogSerializer
 
 
-class WeeklySummaryView(APIView):
-    serializer_class = WeeklyInsightsResponseSerializer
+class InsightsAPIView(APIView):
+    permission_classes = [IsAuthenticated]
 
-    @extend_schema(responses={200: WeeklyInsightsResponseSerializer})
+
+class WeeklySummaryView(InsightsAPIView):
     def get(self, request):
-        return Response(
-            {
-                "data": get_weekly_summary(request.user),
-                "message": "Weekly summary retrieved.",
-            }
-        )
+        data = services.get_weekly_summary(request.user)
+        return Response(data)
 
 
-class StreakView(APIView):
-    serializer_class = StreakResponseSerializer
-
-    @extend_schema(responses={200: StreakResponseSerializer})
+class StreakView(InsightsAPIView):
     def get(self, request):
-        return Response(
-            {
-                "data": get_streak(request.user),
-                "message": "Streak retrieved.",
-            }
-        )
+        data = services.get_streak(request.user)
+        return Response(data)
 
 
-class GlycemicView(APIView):
-    serializer_class = GlycemicResponseSerializer
-
-    @extend_schema(responses={200: GlycemicResponseSerializer})
+class GlycemicView(InsightsAPIView):
     def get(self, request):
         if not request.user.is_diabetica:
             return Response(
-                {
-                    "error": "Diabetic users only",
-                    "detail": "Módulo exclusivo para usuarios con diabetes.",
-                },
-                status=status.HTTP_403_FORBIDDEN,
+                {"error": "Este módulo es exclusivo para usuarios con diabetes."},
+                status=403,
             )
-        return Response(
-            {
-                "data": get_glycemic_data(request.user),
-                "message": "Glycemic data retrieved.",
-            }
-        )
+        data = services.get_glycemic_data(request.user)
+        return Response(data)
 
 
-class WaterLogView(APIView):
-    serializer_class = WaterLogSerializer
-
+class WaterLogView(InsightsAPIView):
     def get(self, request):
-        today = timezone.now().date()
+        from django.utils import timezone
+        today = timezone.localdate()
         log, _ = WaterLog.objects.get_or_create(user=request.user, date=today)
-        return Response(
-            {
-                "data": WaterLogSerializer(log).data,
-                "message": "Water log retrieved.",
-            }
-        )
+        return Response(WaterLogSerializer(log).data)
 
     def patch(self, request):
-        today = timezone.now().date()
+        from django.utils import timezone
+        today = timezone.localdate()
         log, _ = WaterLog.objects.get_or_create(user=request.user, date=today)
         serializer = WaterLogSerializer(log, data=request.data, partial=True)
-        if not serializer.is_valid():
-            return Response(
-                {"error": "Invalid data", "detail": serializer.errors},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        serializer.save()
-        return Response(
-            {
-                "data": serializer.data,
-                "message": "Water log updated.",
-            }
-        )
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=400)
+
+
+class ShoppingListView(InsightsAPIView):
+    def get(self, request):
+        data = services.get_shopping_list(request.user)
+        return Response(data)

@@ -1,6 +1,6 @@
 from django.contrib.auth import authenticate
-from django.db import IntegrityError
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -11,13 +11,17 @@ from rest_framework_simplejwt.views import (  # noqa: F401 — re-exported for u
     TokenRefreshView,
 )
 
-from .models import User, UserTrigger
+from .models import UserTrigger
 from .serializers import (
+    EmptyDataResponseSerializer,
+    ErrorResponseSerializer,
     LoginSerializer,
-    LogoutRequestSerializer,
+    LogoutSerializer,
     OnboardingSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
+    TokenResponseSerializer,
+    UserProfileResponseSerializer,
     UserProfileSerializer,
     UserTriggerSerializer,
 )
@@ -35,8 +39,12 @@ def _token_response(user):
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
-    serializer_class = RegisterSerializer
 
+    @extend_schema(
+        request=RegisterSerializer,
+        responses={201: TokenResponseSerializer, 400: ErrorResponseSerializer},
+        summary="Register a new user",
+    )
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         if not serializer.is_valid():
@@ -50,8 +58,16 @@ class RegisterView(APIView):
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
-    serializer_class = LoginSerializer
 
+    @extend_schema(
+        request=LoginSerializer,
+        responses={
+            200: TokenResponseSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+        },
+        summary="Log in with email and password",
+    )
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         if not serializer.is_valid():
@@ -74,8 +90,11 @@ class LoginView(APIView):
 
 
 class LogoutView(APIView):
-    serializer_class = LogoutRequestSerializer
-
+    @extend_schema(
+        request=LogoutSerializer,
+        responses={200: EmptyDataResponseSerializer, 400: ErrorResponseSerializer},
+        summary="Log out and blacklist refresh token",
+    )
     def post(self, request):
         refresh_token = request.data.get("refresh")
         if not refresh_token:
@@ -98,16 +117,25 @@ class LogoutView(APIView):
 
 
 class MeView(APIView):
-    serializer_class = UserProfileSerializer
-
+    @extend_schema(
+        responses={200: UserProfileResponseSerializer, 401: ErrorResponseSerializer},
+        summary="Get current user profile",
+    )
     def get(self, request):
         serializer = UserProfileSerializer(request.user)
         return Response({"data": serializer.data, "message": "User profile retrieved."})
 
 
 class ProfileUpdateView(APIView):
-    serializer_class = ProfileUpdateSerializer
-
+    @extend_schema(
+        request=ProfileUpdateSerializer,
+        responses={
+            200: UserProfileResponseSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+        },
+        summary="Update current user profile",
+    )
     def patch(self, request):
         serializer = ProfileUpdateSerializer(
             request.user,
@@ -129,9 +157,45 @@ class ProfileUpdateView(APIView):
         )
 
 
-class OnboardingView(APIView):
-    serializer_class = OnboardingSerializer
+class UserTriggerListCreateView(APIView):
+    def get(self, request):
+        triggers = UserTrigger.objects.filter(user=request.user)
+        return Response({
+            "data": UserTriggerSerializer(triggers, many=True, context={"request": request}).data,
+            "message": "Triggers retrieved.",
+        })
 
+    def post(self, request):
+        serializer = UserTriggerSerializer(data=request.data, context={"request": request})
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid data", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer.save()
+        return Response(
+            {"data": serializer.data, "message": "Trigger created."},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class UserTriggerDeleteView(APIView):
+    def delete(self, request, pk):
+        trigger = get_object_or_404(UserTrigger, pk=pk, user=request.user)
+        trigger.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class OnboardingView(APIView):
+    @extend_schema(
+        request=OnboardingSerializer,
+        responses={
+            200: UserProfileResponseSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+        },
+        summary="Complete nutritional onboarding",
+    )
     def post(self, request):
         serializer = OnboardingSerializer(data=request.data)
         if not serializer.is_valid():
@@ -163,50 +227,3 @@ class OnboardingView(APIView):
                 "message": "Onboarding complete.",
             }
         )
-
-
-class UserTriggerListView(APIView):
-    serializer_class = UserTriggerSerializer
-
-    def get(self, request):
-        qs = UserTrigger.objects.filter(user=request.user)
-        return Response(
-            {
-                "data": UserTriggerSerializer(qs, many=True).data,
-                "message": "Triggers retrieved.",
-            }
-        )
-
-    def post(self, request):
-        serializer = UserTriggerSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(
-                {"error": "Invalid data", "detail": serializer.errors},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        try:
-            trigger = serializer.save(user=request.user)
-        except IntegrityError:
-            return Response(
-                {
-                    "error": "Duplicate trigger",
-                    "detail": "You already have a trigger for this ingredient and condition.",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        return Response(
-            {
-                "data": UserTriggerSerializer(trigger).data,
-                "message": "Trigger created.",
-            },
-            status=status.HTTP_201_CREATED,
-        )
-
-
-class UserTriggerDetailView(APIView):
-    serializer_class = UserTriggerSerializer
-
-    def delete(self, request, pk):
-        trigger = get_object_or_404(UserTrigger, pk=pk, user=request.user)
-        trigger.delete()
-        return Response({"data": None, "message": "Trigger deleted."})

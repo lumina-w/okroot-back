@@ -1,230 +1,254 @@
 import base64
-import json
-import mimetypes
+import logging
+import re
 
+import anthropic
 from django.conf import settings
 
-RISK_LEVELS = ("safe", "trace_risk", "contains", "unknown")
-ALLOWED_MIME_TYPES = ("image/jpeg", "image/png", "image/webp")
-MAX_IMAGE_BYTES = 5 * 1024 * 1024
-ANTHROPIC_TIMEOUT_SECONDS = 30.0
+from .models import ScanEntry
 
-BASE_PROMPT = (
-    "You are a nutrition label parser for a celiac/diabetic/lactose-intolerant "
-    "app. Extract data from the food label image and return ONLY a single JSON "
-    "object with these exact keys (use null when a field is not visible):\n"
-    "{\n"
-    '  "product_name": str,\n'
-    '  "brand": str,\n'
-    '  "serving_size": str,\n'
-    '  "kcal": int,\n'
-    '  "protein_g": float,\n'
-    '  "carbs_g": float,\n'
-    '  "fat_g": float,\n'
-    '  "fiber_g": float,\n'
-    '  "sugar_g": float,\n'
-    '  "ingredients": str,\n'
-    '  "contains_gluten": bool,\n'
-    '  "contains_lactose": bool,\n'
-    '  "risk_level": "safe" | "trace_risk" | "contains" | "unknown",\n'
-    '  "cross_contamination_warning": bool,\n'
-    '  "triggered_conditions": ["celiac" | "diabetes" | "lactose", ...],\n'
-    '  "hidden_ingredients": [str, ...]\n'
-    "}\n"
-    'risk_level rules: "contains" if a problematic ingredient is listed; '
-    '"trace_risk" if the label warns of possible cross-contamination; '
-    '"safe" only when ingredients are unambiguously safe; "unknown" '
-    "otherwise. cross_contamination_warning is true if the label mentions "
-    "shared facilities/equipment with allergens. hidden_ingredients lists "
-    "ingredients that could affect celiac/diabetic/lactose users but are "
-    'phrased ambiguously (e.g. "natural flavors", "maltodextrin", "whey"). '
-    "All macros are PER SERVING. No extra text, no markdown fences."
-)
+logger = logging.getLogger(__name__)
 
-PARSED_FIELDS = (
-    "product_name",
-    "brand",
-    "serving_size",
-    "kcal",
-    "protein_g",
-    "carbs_g",
-    "fat_g",
-    "fiber_g",
-    "sugar_g",
-    "ingredients",
-    "contains_gluten",
-    "contains_lactose",
-    "risk_level",
-    "cross_contamination_warning",
-    "triggered_conditions",
-    "hidden_ingredients",
-)
+_VALID_CONDITIONS = {"celiac", "lactose", "diabetes"}
 
-LIST_FIELDS = ("triggered_conditions", "hidden_ingredients")
+_MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+
+_IMAGE_SIGNATURES = {
+    "image/jpeg": b"\xff\xd8\xff",
+    "image/png": b"\x89PNG\r\n\x1a\n",
+}
+
+_FALLBACK_ANALYSIS_TEXT = "Servicio de análisis no disponible. Intentá de nuevo."
 
 
-class ScannerServiceError(Exception):
-    pass
-
-
-def build_system_prompt(user) -> str:
-    """Return the parsing prompt augmented with the user's confirmed triggers."""
-    from apps.users.models import UserTrigger
-
-    triggers = list(
-        UserTrigger.objects.filter(user=user, confirmed=True).values_list(
-            "ingredient_name", "condition"
-        )
-    )
-    if not triggers:
-        return BASE_PROMPT
-    rendered = ", ".join(f"{name} ({condition})" for name, condition in triggers)
-    addendum = (
-        "\n\nIngredientes con reacción confirmada por usuario: "
-        f"{rendered}. Si alguno aparece en la etiqueta (incluso como "
-        'ingrediente oculto o derivado), responde con risk_level="contains", '
-        "añade la condición correspondiente a triggered_conditions, y lista "
-        "el ingrediente en hidden_ingredients."
-    )
-    return BASE_PROMPT + addendum
-
-
-def scan_label(image_file, user) -> dict:
-    """Send a Django file-like image to Claude and return parsed nutrition data.
-
-    Applies user-specific trigger awareness in both the prompt and a
-    deterministic post-process step that forces risk_level='contains' when a
-    confirmed trigger appears as a case-insensitive substring of the parsed
-    ingredients/hidden_ingredients.
-    """
-    if not settings.ANTHROPIC_API_KEY:
-        raise ScannerServiceError("ANTHROPIC_API_KEY is not configured.")
-
-    image_b64, media_type = _encode_image(image_file)
-    prompt = build_system_prompt(user)
-    raw_text = _call_anthropic(image_b64, media_type, prompt)
-    parsed = _parse_response(raw_text)
-    parsed = _apply_trigger_overrides(parsed, user)
-    parsed["raw_response"] = {"text": raw_text}
-    return parsed
-
-
-def _apply_trigger_overrides(parsed: dict, user) -> dict:
-    """Force risk_level='contains' when any confirmed trigger is detected."""
-    from apps.users.models import UserTrigger
-
-    triggers = list(
-        UserTrigger.objects.filter(user=user, confirmed=True).values_list(
-            "ingredient_name", "condition"
-        )
-    )
-    if not triggers:
-        return parsed
-
-    haystack_parts = [parsed.get("ingredients") or ""]
-    hidden = parsed.get("hidden_ingredients") or []
-    if isinstance(hidden, list):
-        haystack_parts.extend(str(item) for item in hidden)
-    haystack = "\n".join(haystack_parts).lower()
-
-    triggered = list(parsed.get("triggered_conditions") or [])
-    hidden_list = list(hidden) if isinstance(hidden, list) else []
-    triggered_any = False
-    for name, condition in triggers:
-        if not name:
-            continue
-        if name.lower() in haystack:
-            triggered_any = True
-            if condition and condition not in triggered:
-                triggered.append(condition)
-            if name not in hidden_list:
-                hidden_list.append(name)
-
-    if triggered_any:
-        parsed["risk_level"] = "contains"
-        parsed["triggered_conditions"] = triggered
-        parsed["hidden_ingredients"] = hidden_list
-
-    return parsed
-
-
-def _encode_image(image_file) -> tuple[str, str]:
-    image_file.seek(0)
-    data = image_file.read()
-    image_file.seek(0)
-    if len(data) > MAX_IMAGE_BYTES:
-        raise ScannerServiceError(
-            f"Image exceeds {MAX_IMAGE_BYTES // (1024 * 1024)}MB limit."
-        )
-    media_type = (
-        getattr(image_file, "content_type", None)
-        or mimetypes.guess_type(getattr(image_file, "name", "") or "")[0]
-        or "image/jpeg"
-    )
-    if media_type not in ALLOWED_MIME_TYPES:
-        raise ScannerServiceError(
-            f"Unsupported image type: {media_type}. "
-            f'Allowed: {", ".join(ALLOWED_MIME_TYPES)}.'
-        )
-    return base64.b64encode(data).decode("ascii"), media_type
-
-
-def _call_anthropic(image_b64: str, media_type: str, prompt: str) -> str:
-    import anthropic
-
-    client = anthropic.Anthropic(
-        api_key=settings.ANTHROPIC_API_KEY,
-        timeout=ANTHROPIC_TIMEOUT_SECONDS,
-    )
-    message = client.messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=1024,
-        messages=[
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "image",
-                        "source": {
-                            "type": "base64",
-                            "media_type": media_type,
-                            "data": image_b64,
-                        },
-                    },
-                    {"type": "text", "text": prompt},
-                ],
-            }
-        ],
-    )
-    blocks = [b.text for b in message.content if getattr(b, "type", None) == "text"]
-    if not blocks:
-        raise ScannerServiceError("Empty response from Anthropic.")
-    return blocks[0].strip()
-
-
-def _parse_response(raw_text: str) -> dict:
-    text = raw_text.strip()
-    if text.startswith("```"):
-        text = text.split("```", 2)[1]
-        if text.startswith("json"):
-            text = text[4:]
-        text = text.strip().rstrip("`").strip()
+def _validate_image(image_base64: str, media_type: str) -> None:
+    """Decode and validate image bytes. Raises ValueError on any failure."""
     try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ScannerServiceError(f"Malformed JSON from Anthropic: {exc}") from exc
-    if not isinstance(data, dict):
-        raise ScannerServiceError("Anthropic response was not a JSON object.")
+        data = base64.b64decode(image_base64, validate=True)
+    except Exception:
+        raise ValueError("El contenido no es base64 válido.")
 
-    out = {}
-    for field in PARSED_FIELDS:
-        value = data.get(field)
-        if field in LIST_FIELDS:
-            out[field] = list(value) if isinstance(value, list) else []
-        elif field == "risk_level":
-            out[field] = value if value in RISK_LEVELS else None
-        elif field == "cross_contamination_warning":
-            out[field] = bool(value) if value is not None else False
-        else:
-            out[field] = value
-    return out
+    if len(data) > _MAX_IMAGE_BYTES:
+        raise ValueError("La imagen supera el límite de 5MB.")
+
+    if media_type in _IMAGE_SIGNATURES:
+        sig = _IMAGE_SIGNATURES[media_type]
+        if data[: len(sig)] != sig:
+            raise ValueError(
+                "El archivo no es una imagen válida o no coincide con el tipo declarado."
+            )
+    elif media_type == "image/webp":
+        if not (len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
+            raise ValueError("El archivo no es una imagen WebP válida.")
+
+
+def build_system_prompt(user, personal_triggers=None) -> str:
+    lines = [
+        "Sos Root, un asistente de nutrición personalizado.",
+        "Analizás etiquetas de productos alimenticios para personas con restricciones alimentarias.",
+        "Respondé siempre en español.",
+        "",
+    ]
+
+    conditions = []
+    if user.is_celiaca:
+        conditions.append(
+            "CELIAQUÍA: El usuario ES CELÍACO. Detectá con especial atención ingredientes "
+            "problemáticos aunque estén ocultos bajo otros nombres: almidón modificado (sin origen "
+            "declarado), proteína vegetal hidrolizada, maltodextrina, salsa de soja, malta, "
+            "espelta, kamut, triticale, levadura de cerveza. "
+            "Si alguno aparece: VEREDICTO debe ser 'trace_risk' o 'contains'."
+        )
+    if user.is_diabetica:
+        conditions.append(
+            "DIABETES: El usuario ES DIABÉTICO. Detectá con especial atención: azúcares añadidos "
+            "en todas sus formas (dextrosa, fructosa, jarabe de maíz, maltosa, glucosa, sacarosa, "
+            "miel, agave), carbohidratos refinados, harinas blancas, almidones de alto índice "
+            "glucémico. Si el contenido de azúcares totales supera 5g por porción: VEREDICTO "
+            "'trace_risk' o 'contains'."
+        )
+    if user.is_lactosa:
+        conditions.append(
+            "INTOLERANCIA A LA LACTOSA: Detectá con especial atención: suero de leche, caseína, "
+            "lactoalbúmina, lactoglobulina, crema, mantequilla, sólidos de leche, leche en polvo, "
+            "nata. Si alguno aparece: VEREDICTO debe ser 'trace_risk' o 'contains'. "
+            "Solo aceptar 'deslactosado' o 'libre de lactosa' como seguro."
+        )
+
+    if conditions:
+        lines.append("CONDICIONES DEL USUARIO:")
+        for c in conditions:
+            lines.append(f"- {c}")
+        lines.append("")
+
+    if personal_triggers:
+        lines.append("INGREDIENTES CON REACCIÓN PERSONAL CONFIRMADA POR EL USUARIO:")
+        for name in personal_triggers:
+            lines.append(f"- {name}")
+        lines.append(
+            "Si alguno de estos ingredientes aparece en la etiqueta: "
+            "VEREDICTO debe ser 'contains' obligatoriamente."
+        )
+        lines.append("")
+
+    lines += [
+        "Respondé SIEMPRE con este formato exacto (una línea por campo):",
+        "NOMBRE: [nombre del producto tal como aparece en la etiqueta]",
+        "VEREDICTO: [safe / trace_risk / contains / unknown]",
+        "RIESGO_TRAZAS: [sí / no]",
+        "CONDICIONES_AFECTADAS: [celiac, lactose, diabetes — separados por coma, o 'ninguna']",
+        "INGREDIENTES_PROBLEMA: [nombres exactos de ingredientes problemáticos, separados por coma — o 'ninguno']",
+        "RAZON: [2 a 4 oraciones en español explicando el veredicto, como una amiga que sabe de nutrición, sin alarmismo médico]",
+        "",
+        "Reglas estrictas:",
+        "- safe = apto sin restricciones relevantes para las condiciones del usuario.",
+        "- trace_risk = puede contener trazas o riesgo de contaminación cruzada.",
+        "- contains = contiene ingredientes problemáticos para las condiciones del usuario.",
+        "- unknown = no podés determinarlo (imagen ilegible, no es etiqueta nutricional).",
+        "- Si la imagen NO es una etiqueta nutricional: VEREDICTO unknown e indicá que no podés analizar.",
+        "- Si la imagen es ilegible o de baja calidad: indicá que se necesita una foto más clara.",
+        "- Nunca recomendés ni descartés por precio, marca o apariencia visual.",
+        "- Siempre verificá: ingredientes ultraprocesados, conservantes artificiales (BHA, BHT, TBHQ), "
+        "endulzantes artificiales (aspartamo, acesulfame-K, sucralosa).",
+        "- En CONDICIONES_AFECTADAS usá exactamente estos términos: celiac, lactose, diabetes.",
+    ]
+
+    return "\n".join(lines)
+
+
+def analyze_scan_image(*, user, image_base64: str, media_type: str = "image/jpeg") -> ScanEntry:
+    from apps.users.models import UserTrigger
+
+    # Raises ValueError for bad input — view catches this as 400
+    _validate_image(image_base64, media_type)
+
+    personal_triggers = list(
+        UserTrigger.objects.filter(user=user, confirmed=True).values_list(
+            "ingredient_name", flat=True
+        )
+    )
+
+    system_prompt = build_system_prompt(user, personal_triggers=personal_triggers)
+
+    try:
+        client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=30.0)
+        response = client.messages.create(
+            model="claude-sonnet-4-20250514",
+            max_tokens=1024,
+            system=system_prompt,
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": media_type,
+                                "data": image_base64,
+                            },
+                        },
+                        {
+                            "type": "text",
+                            "text": "Analizá esta etiqueta nutricional.",
+                        },
+                    ],
+                }
+            ],
+        )
+    except Exception as exc:
+        logger.error("Anthropic scan error (user=%s): %s", user.pk, exc)
+        return ScanEntry.objects.create(
+            user=user,
+            product_name="Desconocido",
+            verdict=ScanEntry.VERDICT_UNKNOWN,
+            risk_level=ScanEntry.RISK_UNKNOWN,
+            cross_contamination_warning=False,
+            triggered_conditions=[],
+            hidden_ingredients=[],
+            analysis_text=_FALLBACK_ANALYSIS_TEXT,
+            tokens_used=None,
+        )
+
+    tokens_used = response.usage.input_tokens + response.usage.output_tokens
+    raw_text = response.content[0].text
+
+    product_name = "Desconocido"
+    risk_level = ScanEntry.RISK_UNKNOWN
+    cross_contamination_warning = False
+    triggered_conditions = []
+    hidden_ingredients = []
+    analysis_text = raw_text
+
+    in_razon = False
+    razon_lines = []
+
+    for line in raw_text.splitlines():
+        stripped = line.strip()
+
+        if in_razon:
+            if stripped:
+                razon_lines.append(stripped)
+            continue
+
+        if re.match(r"^NOMBRE:", stripped):
+            product_name = stripped[7:].strip()
+
+        elif re.match(r"^VEREDICTO:", stripped):
+            candidate = stripped[10:].strip().lower()
+            if candidate in (
+                ScanEntry.RISK_SAFE,
+                ScanEntry.RISK_TRACE,
+                ScanEntry.RISK_CONTAINS,
+                ScanEntry.RISK_UNKNOWN,
+            ):
+                risk_level = candidate
+
+        elif re.match(r"^RIESGO_TRAZAS:", stripped):
+            val = stripped[14:].strip().lower()
+            cross_contamination_warning = val in ("sí", "si")
+
+        elif re.match(r"^CONDICIONES_AFECTADAS:", stripped):
+            raw = stripped[22:].strip()
+            if raw.lower() != "ninguna":
+                triggered_conditions = [
+                    c.strip().lower()
+                    for c in raw.split(",")
+                    if c.strip().lower() in _VALID_CONDITIONS
+                ]
+
+        elif re.match(r"^INGREDIENTES_PROBLEMA:", stripped):
+            raw = stripped[22:].strip()
+            if raw.lower() != "ninguno":
+                hidden_ingredients = [i.strip() for i in raw.split(",") if i.strip()]
+
+        elif re.match(r"^RAZON:", stripped):
+            first = stripped[6:].strip()
+            if first:
+                razon_lines.append(first)
+            in_razon = True
+
+    if razon_lines:
+        analysis_text = " ".join(razon_lines)
+
+    # Enforce contains if any confirmed personal trigger appears in the raw text
+    raw_lower = raw_text.lower()
+    for trigger in personal_triggers:
+        if trigger.lower() in raw_lower:
+            risk_level = ScanEntry.RISK_CONTAINS
+            if not any(trigger.lower() == h.lower() for h in hidden_ingredients):
+                hidden_ingredients.append(trigger)
+
+    verdict = ScanEntry.RISK_TO_VERDICT.get(risk_level, ScanEntry.VERDICT_UNKNOWN)
+
+    return ScanEntry.objects.create(
+        user=user,
+        product_name=product_name,
+        verdict=verdict,
+        risk_level=risk_level,
+        cross_contamination_warning=cross_contamination_warning,
+        triggered_conditions=triggered_conditions,
+        hidden_ingredients=hidden_ingredients,
+        analysis_text=analysis_text,
+        tokens_used=tokens_used,
+    )

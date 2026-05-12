@@ -18,15 +18,14 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
-    "corsheaders",
-    "cloudinary_storage",
-    "cloudinary",
     "drf_spectacular",
+    "corsheaders",
     "apps.users",
     "apps.scanner",
     "apps.diary",
     "apps.recipes",
     "apps.insights",
+    "axes",
 ]
 
 MIDDLEWARE = [
@@ -36,6 +35,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "axes.middleware.AxesMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -71,7 +71,10 @@ DATABASES = {
 
 AUTH_PASSWORD_VALIDATORS = [
     {
-        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"
+        "NAME": (
+            "django.contrib.auth.password_validation."
+            "UserAttributeSimilarityValidator"
+        )
     },
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
@@ -84,8 +87,6 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
-MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
@@ -94,6 +95,7 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
@@ -102,18 +104,27 @@ REST_FRAMEWORK = {
         "anon": "20/hour",
         "user": "200/hour",
     },
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
+
+AUTHENTICATION_BACKENDS = [
+    "axes.backends.AxesStandaloneBackend",
+    "django.contrib.auth.backends.ModelBackend",
+]
+
+# django-axes: lock /api/auth/login/ after 5 failures in 10 min
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=10)
+AXES_LOCKOUT_PARAMETERS = [["ip_address"]]
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_CALLABLE = "apps.users.utils.axes_lockout_response"
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Root API",
     "DESCRIPTION": (
-        "Nutrition PWA backend for celiac, diabetic, and lactose-intolerant "
-        "users. Auth via JWT (Authorization: Bearer <access>). Endpoints "
-        "return {data, message} on success and {error, detail} on failure."
+        "Django REST API for Root, a nutrition PWA for people with celiac "
+        "disease, diabetes, and/or lactose intolerance."
     ),
-    "VERSION": "1.0.0",
-    "SERVE_INCLUDE_SCHEMA": False,
+    "VERSION": "0.1.0",
     "ENUM_NAME_OVERRIDES": {
         "ActivityLevelEnum": "apps.users.models.User.ACTIVITY_CHOICES",
         "FitGoalEnum": "apps.users.models.User.FIT_GOAL_CHOICES",
@@ -132,6 +143,3 @@ CORS_ALLOWED_ORIGINS = [o for o in env.list("CORS_ALLOWED_ORIGINS", default=[]) 
 
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 CLOUDINARY_URL = env("CLOUDINARY_URL", default="")
-
-if CLOUDINARY_URL:
-    DEFAULT_FILE_STORAGE = "cloudinary_storage.storage.MediaCloudinaryStorage"

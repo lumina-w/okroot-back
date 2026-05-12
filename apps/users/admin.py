@@ -14,6 +14,7 @@ class UserAdmin(BaseUserAdmin):
         "is_diabetica",
         "is_lactosa",
         "is_pro",
+        "prefer_local_ingredients",
     ]
     search_fields = ["email", "name"]
     ordering = ["email"]
@@ -39,8 +40,7 @@ class UserAdmin(BaseUserAdmin):
                 )
             },
         ),
-        ("Preferences", {"fields": ("prefer_local_ingredients",)}),
-        ("Plan", {"fields": ("is_pro",)}),
+        ("Plan", {"fields": ("is_pro", "prefer_local_ingredients")}),
         (
             "Permissions",
             {
@@ -71,14 +71,6 @@ class UserAdmin(BaseUserAdmin):
 
 @admin.register(UserTrigger)
 class UserTriggerAdmin(admin.ModelAdmin):
-    list_display = [
-        "id",
-        "user",
-        "ingredient_name",
-        "condition",
-        "confirmed",
-        "created_at",
-    ]
+    list_display = ["user", "ingredient_name", "condition", "confirmed", "created_at"]
     list_filter = ["condition", "confirmed"]
-    search_fields = ["user__email", "ingredient_name"]
-    readonly_fields = ["created_at"]
+    search_fields = ["ingredient_name", "user__email"]

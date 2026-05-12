@@ -2,43 +2,40 @@ from rest_framework import serializers
 
 from .models import ScanEntry
 
+MEDIA_TYPE_CHOICES = [
+    ("image/jpeg", "JPEG"),
+    ("image/png", "PNG"),
+    ("image/webp", "WebP"),
+]
+
 
 class ScanEntrySerializer(serializers.ModelSerializer):
-    image = serializers.ImageField(read_only=True)
-    image_url = serializers.SerializerMethodField()
-
     class Meta:
         model = ScanEntry
         fields = [
             "id",
-            "image",
-            "image_url",
             "product_name",
-            "brand",
-            "serving_size",
-            "kcal",
-            "protein_g",
-            "carbs_g",
-            "fat_g",
-            "fiber_g",
-            "sugar_g",
-            "ingredients",
-            "contains_gluten",
-            "contains_lactose",
+            "verdict",
             "risk_level",
             "cross_contamination_warning",
             "triggered_conditions",
             "hidden_ingredients",
+            "analysis_text",
+            "thumbnail_url",
+            "tokens_used",
             "created_at",
         ]
         read_only_fields = fields
 
-    def get_image_url(self, obj) -> str | None:
-        try:
-            return obj.image.url
-        except (ValueError, AttributeError):
-            return None
 
+class ScanEntryCreateSerializer(serializers.Serializer):
+    image_base64 = serializers.CharField(write_only=True, trim_whitespace=False)
+    media_type = serializers.ChoiceField(
+        choices=MEDIA_TYPE_CHOICES,
+        default="image/jpeg",
+    )
 
-class ScanCreateSerializer(serializers.Serializer):
-    image = serializers.ImageField()
+    def validate_image_base64(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Image data is required.")
+        return value

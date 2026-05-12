@@ -3,54 +3,63 @@ from django.db import models
 
 
 class ScanEntry(models.Model):
-    RISK_LEVEL_CHOICES = [
-        ("safe", "safe"),
-        ("trace_risk", "trace_risk"),
-        ("contains", "contains"),
-        ("unknown", "unknown"),
+    VERDICT_OK = "ok"
+    VERDICT_CAUTION = "caution"
+    VERDICT_NO = "no"
+    VERDICT_UNKNOWN = "unknown"
+
+    VERDICT_CHOICES = [
+        (VERDICT_OK, "OK"),
+        (VERDICT_CAUTION, "Caution"),
+        (VERDICT_NO, "No"),
+        (VERDICT_UNKNOWN, "Unknown"),
     ]
+
+    RISK_SAFE = "safe"
+    RISK_TRACE = "trace_risk"
+    RISK_CONTAINS = "contains"
+    RISK_UNKNOWN = "unknown"
+
+    RISK_CHOICES = [
+        (RISK_SAFE, "Seguro"),
+        (RISK_TRACE, "Riesgo de trazas"),
+        (RISK_CONTAINS, "Contiene"),
+        (RISK_UNKNOWN, "No determinado"),
+    ]
+
+    RISK_TO_VERDICT = {
+        RISK_SAFE: VERDICT_OK,
+        RISK_TRACE: VERDICT_CAUTION,
+        RISK_CONTAINS: VERDICT_NO,
+        RISK_UNKNOWN: VERDICT_UNKNOWN,
+    }
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="scan_entries",
     )
-    image = models.ImageField(upload_to="scans/")
-
-    # Parsed from label
-    product_name = models.CharField(max_length=200, blank=True)
-    brand = models.CharField(max_length=100, blank=True)
-    serving_size = models.CharField(max_length=50, blank=True)
-
-    # Macros per serving
-    kcal = models.IntegerField(null=True, blank=True)
-    protein_g = models.FloatField(null=True, blank=True)
-    carbs_g = models.FloatField(null=True, blank=True)
-    fat_g = models.FloatField(null=True, blank=True)
-    fiber_g = models.FloatField(null=True, blank=True)
-    sugar_g = models.FloatField(null=True, blank=True)
-
-    ingredients = models.TextField(blank=True)
-    contains_gluten = models.BooleanField(null=True, blank=True)
-    contains_lactose = models.BooleanField(null=True, blank=True)
-
-    # Risk assessment
-    risk_level = models.CharField(
+    product_name = models.CharField(max_length=255)
+    verdict = models.CharField(
         max_length=20,
-        choices=RISK_LEVEL_CHOICES,
-        null=True,
-        blank=True,
+        choices=VERDICT_CHOICES,
+        default=VERDICT_UNKNOWN,
+    )
+    analysis_text = models.TextField()
+    thumbnail_url = models.URLField(blank=True)
+    risk_level = models.CharField(
+        max_length=15, choices=RISK_CHOICES, default=RISK_UNKNOWN
     )
     cross_contamination_warning = models.BooleanField(default=False)
-    triggered_conditions = models.JSONField(default=list, blank=True)
-    hidden_ingredients = models.JSONField(default=list, blank=True)
-
-    raw_response = models.JSONField(default=dict, blank=True)
+    triggered_conditions = models.JSONField(default=list)
+    hidden_ingredients = models.JSONField(default=list)
+    tokens_used = models.IntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
+        verbose_name = "Scan entry"
+        verbose_name_plural = "Scan entries"
 
     def __str__(self):
-        label = self.product_name or f"Scan #{self.pk}"
-        return f"{label} ({self.user.email})"
+        return f"{self.product_name} ({self.verdict})"

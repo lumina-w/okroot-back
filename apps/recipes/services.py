@@ -1,109 +1,125 @@
-from collections import defaultdict
+from datetime import timedelta
 
-from .models import Recipe, RecipeFavorite, RecipeIngredient
+from django.utils import timezone
+
+from .models import Recipe, RecipeFavorite
+
+_CATEGORY_MAP = {
+    "proteínas": [
+        "pollo", "huevo", "clara", "atún", "salmón", "trucha", "pavo",
+        "res", "cerdo", "tofu", "carne", "filete", "pechuga", "lomo",
+        "bife", "mero", "calamar", "langostino", "sardina",
+    ],
+    "verduras": [
+        "espinaca", "brócoli", "zanahoria", "tomate", "cebolla", "ajo",
+        "calabacín", "zucchini", "col", "coliflor", "champiñón",
+        "espárrago", "choclo", "boniato", "pimiento", "pepino",
+        "lechuga", "rúcula", "apio", "remolacha",
+    ],
+    "carbohidratos": [
+        "quinua", "quinoa", "arroz", "batata", "camote", "papa",
+        "avena", "lenteja", "pan", "pasta", "harina", "garbanzo",
+        "poroto", "chaucha",
+    ],
+    "grasas": [
+        "aguacate", "palta", "aceite", "ghee", "almendra", "nuez",
+        "mantequilla", "manteca", "tahini", "maní", "semilla",
+    ],
+}
+_CATEGORY_ORDER = ["proteínas", "verduras", "carbohidratos", "grasas", "otros"]
 
 
-def get_shopping_list(user) -> dict:
-    """Aggregate ingredients across the user's favorited recipes.
+def _categorize(ingredient: str) -> str:
+    lower = ingredient.lower()
+    for category, keywords in _CATEGORY_MAP.items():
+        if any(kw in lower for kw in keywords):
+            return category
+    return "otros"
 
-    Deduplicates by (lowercased name, unit). When entries share name+unit,
-    quantities are summed; mixed-unit duplicates stay as separate rows.
-    Returns {"recipes_included": [...], "ingredients": {category: [...]}}.
-    """
-    favorite_recipe_ids = list(
-        RecipeFavorite.objects.filter(user=user).values_list("recipe_id", flat=True)
+
+def get_shopping_list_for_user(*, user) -> dict:
+    from apps.diary.models import MealEntry
+
+    # 1. Ingredients from favorites
+    favorites = list(
+        RecipeFavorite.objects.filter(user=user).select_related("recipe")
     )
-    if not favorite_recipe_ids:
-        return {"recipes_included": [], "ingredients": {}}
+    raw = []
+    for fav in favorites:
+        raw.extend(fav.recipe.ingredients or [])
 
-    ingredients_qs = RecipeIngredient.objects.filter(
-        recipe_id__in=favorite_recipe_ids
-    ).select_related("recipe")
-
-    # Keyed by (name_lower, unit_lower) → merged dict for dedupe within a unit.
-    merged: dict = {}
-    for ing in ingredients_qs:
-        key = (ing.name.strip().lower(), (ing.unit or "").strip().lower())
-        if key in merged:
-            existing = merged[key]
-            if ing.quantity is not None and existing["quantity"] is not None:
-                existing["quantity"] += ing.quantity
-            elif ing.quantity is not None:
-                existing["quantity"] = ing.quantity
-        else:
-            merged[key] = {
-                "name": ing.name,
-                "quantity": ing.quantity,
-                "unit": ing.unit,
-                "category": ing.category,
-            }
-
-    by_category: dict = defaultdict(list)
-    for entry in merged.values():
-        category = entry.pop("category")
-        by_category[category].append(entry)
-    for items in by_category.values():
-        items.sort(key=lambda x: x["name"].lower())
-
-    recipes_included = list(
-        ingredients_qs.order_by("recipe__name")
-        .values("recipe_id", "recipe__name")
-        .distinct()
+    # 2. Ingredients from diary entries in the last 7 days that reference a recipe
+    start_date = timezone.localdate() - timedelta(days=6)
+    favorite_recipe_ids = {fav.recipe_id for fav in favorites}
+    diary_recipe_ids = (
+        set(
+            MealEntry.objects.filter(
+                day_log__user=user,
+                day_log__date__gte=start_date,
+                recipe__isnull=False,
+            ).values_list("recipe_id", flat=True)
+        )
+        - favorite_recipe_ids
     )
-    recipes_payload = [
-        {"id": r["recipe_id"], "name": r["recipe__name"]} for r in recipes_included
-    ]
+    for recipe in Recipe.objects.filter(pk__in=diary_recipe_ids):
+        raw.extend(recipe.ingredients or [])
+
+    # 3. Deduplicate (case-insensitive, strip; preserve first-seen casing)
+    seen: set[str] = set()
+    deduped: list[str] = []
+    for ing in raw:
+        key = ing.strip().lower()
+        if key not in seen:
+            seen.add(key)
+            deduped.append(ing.strip())
+
+    # 4. Categorize
+    categories: dict[str, list[str]] = {cat: [] for cat in _CATEGORY_ORDER}
+    for ing in deduped:
+        categories[_categorize(ing)].append(ing)
 
     return {
-        "recipes_included": recipes_payload,
-        "ingredients": dict(by_category),
+        "generated_at": timezone.now().isoformat(),
+        "total_items": len(deduped),
+        "categories": categories,
     }
 
 
-def find_recipes_from_fridge(fridge_ingredients, *, local_only=False) -> list[dict]:
-    """Return recipes whose every ingredient appears in the fridge list.
+def get_favorite_recipe_ids(*, user):
+    return set(
+        RecipeFavorite.objects.filter(user=user).values_list("recipe_id", flat=True)
+    )
 
-    Match is case-insensitive substring: a recipe ingredient "tomato" matches
-    a fridge item "cherry tomatoes". Recipes with zero ingredients are
-    excluded (cannot verify). When local_only is True, recipes flagged as
-    requires_specialty_ingredients are also excluded.
-    """
-    normalized_fridge = [
-        item.strip().lower() for item in fridge_ingredients if item and item.strip()
-    ]
-    if not normalized_fridge:
-        return []
 
-    recipes = Recipe.objects.prefetch_related("ingredients")
-    if local_only:
+def get_available_recipes_for_user(*, user):
+    recipes = Recipe.objects.filter(is_published=True)
+
+    if user.is_celiaca:
+        recipes = recipes.filter(is_sin_tacc=True)
+    if user.is_lactosa:
+        recipes = recipes.filter(is_sin_lactosa=True)
+    if user.is_diabetica:
+        recipes = recipes.filter(is_sin_azucar=True)
+    if user.prefer_local_ingredients:
         recipes = recipes.filter(requires_specialty_ingredients=False)
 
-    matches = []
-    for recipe in recipes:
-        ingredients = list(recipe.ingredients.all())
-        if not ingredients:
-            continue
-        all_match = True
-        matched_names = []
-        for ing in ingredients:
-            needle = ing.name.strip().lower()
-            if not needle:
-                all_match = False
-                break
-            if not any(needle in fridge_item for fridge_item in normalized_fridge):
-                all_match = False
-                break
-            matched_names.append(ing.name)
-        if all_match:
-            matches.append(
-                {
-                    "id": recipe.id,
-                    "name": recipe.name,
-                    "slug": recipe.slug,
-                    "requires_specialty_ingredients": recipe.requires_specialty_ingredients,
-                    "matched_ingredients": matched_names,
-                }
-            )
+    return recipes
 
-    matches.sort(key=lambda r: r["name"].lower())
-    return matches
+
+def filter_recipes(*, recipes, user, filters):
+    if "meal_type" in filters:
+        recipes = recipes.filter(meal_type=filters["meal_type"])
+    if "min_protein" in filters:
+        recipes = recipes.filter(protein_g__gte=filters["min_protein"])
+    if "max_prep" in filters:
+        recipes = recipes.filter(prep_time_min__lte=filters["max_prep"])
+    if "difficulty" in filters:
+        recipes = recipes.filter(difficulty=filters["difficulty"])
+    if filters.get("bajo_ig") is True:
+        recipes = recipes.filter(is_bajo_ig=True)
+    if filters.get("favorites") is True:
+        recipes = recipes.filter(favorited_by__user=user)
+    if filters.get("local_only") is True:
+        recipes = recipes.filter(requires_specialty_ingredients=False)
+
+    return recipes.distinct()

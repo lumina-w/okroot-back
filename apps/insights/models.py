@@ -1,8 +1,6 @@
 from django.conf import settings
 from django.db import models
 
-WATER_GOAL = 8
-
 
 class WaterLog(models.Model):
     user = models.ForeignKey(
@@ -16,14 +14,16 @@ class WaterLog(models.Model):
     class Meta:
         unique_together = ["user", "date"]
         ordering = ["-date"]
+        verbose_name = "Water log"
+        verbose_name_plural = "Water logs"
 
     def __str__(self):
-        return f"{self.user.email} — {self.date} — {self.glasses}/{WATER_GOAL}"
+        return f"{self.user.email} — {self.date}: {self.glasses} vasos"
 
     @property
-    def goal_reached(self) -> bool:
-        return self.glasses >= WATER_GOAL
+    def goal_reached(self):
+        return self.glasses >= 8
 
     @property
-    def percentage(self) -> int:
-        return min(round((self.glasses / WATER_GOAL) * 100), 100)
+    def percentage(self):
+        return min(round((self.glasses / 8) * 100), 100)

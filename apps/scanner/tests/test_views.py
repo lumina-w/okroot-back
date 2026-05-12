@@ -1,47 +1,74 @@
-from io import BytesIO
-from unittest.mock import patch
+import base64
+from datetime import timedelta
+from unittest.mock import MagicMock, patch
 
-from django.core.files.uploadedfile import SimpleUploadedFile
-from PIL import Image
+from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.scanner.models import ScanEntry
 from apps.users.models import User
 
+# Minimal valid JPEG bytes (magic header + padding) for tests that reach the service
+_JPEG_MAGIC = bytes([0xFF, 0xD8, 0xFF, 0xE0]) + b"\x00" * 20
+VALID_JPEG_B64 = base64.b64encode(_JPEG_MAGIC).decode()
 
-def _png_bytes():
-    buf = BytesIO()
-    Image.new("RGB", (10, 10), color="white").save(buf, format="PNG")
-    return buf.getvalue()
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+VALID_PNG_B64 = base64.b64encode(_PNG_MAGIC).decode()
 
-
-def _png_upload(name="label.png"):
-    return SimpleUploadedFile(name, _png_bytes(), content_type="image/png")
-
-
-PARSED_PAYLOAD = {
-    "product_name": "Yogur",
-    "brand": "Alpina",
-    "serving_size": "100g",
-    "kcal": 100,
-    "protein_g": 5.0,
-    "carbs_g": 12.0,
-    "fat_g": 3.0,
-    "fiber_g": 0.0,
-    "sugar_g": 9.0,
-    "ingredients": "leche, cultivos",
-    "contains_gluten": False,
-    "contains_lactose": True,
-    "risk_level": "contains",
-    "cross_contamination_warning": False,
-    "triggered_conditions": ["lactose"],
-    "hidden_ingredients": [],
-    "raw_response": {"text": "mocked"},
+MOCK_ENTRY_DATA = {
+    "product_name": "Galletitas de Arroz",
+    "verdict": ScanEntry.VERDICT_OK,
+    "analysis_text": "NOMBRE: Galletitas de Arroz\nVEREDICTO: ok\nANÁLISIS:\nProducto apto.",
 }
 
+ANALYZE_URL = "/api/scanner/analyze/"
+HISTORY_URL = "/api/scanner/history/"
 
-class ScanViewTest(APITestCase):
+
+def detail_url(pk):
+    return reverse("scanner-history-detail", kwargs={"pk": pk})
+
+
+def make_user(email, **kwargs):
+    return User.objects.create_user(
+        email=email,
+        name=kwargs.pop("name", "Test User"),
+        password="testpass123",
+        **kwargs,
+    )
+
+
+def make_entry(user, **kwargs):
+    return ScanEntry.objects.create(
+        user=user,
+        product_name=kwargs.get("product_name", "Test Product"),
+        verdict=kwargs.get("verdict", ScanEntry.VERDICT_OK),
+        analysis_text=kwargs.get("analysis_text", "Some analysis."),
+    )
+
+
+def mock_analyze(**kwargs):
+    def _inner(*, user, image_base64, media_type="image/jpeg"):
+        return ScanEntry.objects.create(
+            user=user,
+            product_name=MOCK_ENTRY_DATA["product_name"],
+            verdict=MOCK_ENTRY_DATA["verdict"],
+            analysis_text=MOCK_ENTRY_DATA["analysis_text"],
+        )
+    return _inner
+
+
+VALID_PAYLOAD = {
+    "image_base64": "aGVsbG8=",
+    "media_type": "image/jpeg",
+}
+
+PATCH_TARGET = "apps.scanner.views.analyze_scan_image"
+
+
+class ScannerViewTest(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(
             email="scan@example.com",
@@ -49,130 +76,476 @@ class ScanViewTest(APITestCase):
             password="testpass123",
         )
 
-    @patch("apps.scanner.views.scan_label", return_value=dict(PARSED_PAYLOAD))
-    def test_scan_happy_path(self, mock_scan):
+    @patch(PATCH_TARGET, side_effect=mock_analyze())
+    def test_create_scan_entry_authenticated(self, mock_ai):
         self.client.force_authenticate(user=self.user)
-        response = self.client.post(
-            "/api/scanner/scan/",
-            {"image": _png_upload()},
-            format="multipart",
-        )
+
+        response = self.client.post(ANALYZE_URL, {"image_base64": "dGVzdC1pbWFnZQ=="})
+
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        data = response.data["data"]
-        self.assertEqual(data["product_name"], "Yogur")
-        self.assertEqual(data["kcal"], 100)
-        self.assertEqual(data["risk_level"], "contains")
-        self.assertEqual(data["triggered_conditions"], ["lactose"])
-        self.assertEqual(data["hidden_ingredients"], [])
-        self.assertFalse(data["cross_contamination_warning"])
+        self.assertEqual(response.data["message"], "Scan analysis created.")
+        self.assertEqual(response.data["data"]["product_name"], MOCK_ENTRY_DATA["product_name"])
         self.assertEqual(ScanEntry.objects.count(), 1)
-        scan = ScanEntry.objects.first()
-        self.assertEqual(scan.user, self.user)
-        # View must pass the authenticated user to scan_label.
-        called_user = mock_scan.call_args.args[1]
-        self.assertEqual(called_user, self.user)
+        self.assertEqual(ScanEntry.objects.first().user, self.user)
 
-    def test_scan_unauthenticated(self):
-        response = self.client.post(
-            "/api/scanner/scan/",
-            {"image": _png_upload()},
-            format="multipart",
-        )
+    def test_create_scan_entry_unauthenticated(self):
+        response = self.client.post(ANALYZE_URL, {"image_base64": "dGVzdC1pbWFnZQ=="})
+
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(ScanEntry.objects.count(), 0)
 
-    def test_scan_missing_image(self):
+    def test_history_returns_user_scans(self):
+        other_user = User.objects.create_user(
+            email="other-scan@example.com",
+            name="Other Scan User",
+            password="testpass123",
+        )
+        older_scan = make_entry(self.user, product_name="Older Product", verdict=ScanEntry.VERDICT_OK)
+        newer_scan = make_entry(self.user, product_name="Newer Product", verdict=ScanEntry.VERDICT_CAUTION)
+        make_entry(other_user, product_name="Other Product")
         self.client.force_authenticate(user=self.user)
-        response = self.client.post("/api/scanner/scan/", {}, format="multipart")
+
+        response = self.client.get(HISTORY_URL)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 2)
+        results = response.data["results"]
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0]["id"], newer_scan.id)
+        self.assertEqual(results[1]["id"], older_scan.id)
+
+
+class RateLimitTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("ratelimit@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def _make_entries(self, count, hours_ago=0):
+        entries = [make_entry(self.user) for _ in range(count)]
+        if hours_ago:
+            ts = timezone.now() - timedelta(hours=hours_ago)
+            pks = [e.pk for e in entries]
+            ScanEntry.objects.filter(pk__in=pks).update(created_at=ts)
+        return entries
+
+    @patch(PATCH_TARGET, side_effect=mock_analyze())
+    def test_nine_scans_allows_new_scan(self, mock_ai):
+        self._make_entries(9)
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    @patch(PATCH_TARGET, side_effect=mock_analyze())
+    def test_ten_scans_blocks_new_scan(self, mock_ai):
+        self._make_entries(10)
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    @patch(PATCH_TARGET, side_effect=mock_analyze())
+    def test_pro_user_not_rate_limited(self, mock_ai):
+        self.user.is_pro = True
+        self.user.save()
+        self._make_entries(15)
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    @patch(PATCH_TARGET, side_effect=mock_analyze())
+    def test_old_scans_do_not_count_toward_limit(self, mock_ai):
+        self._make_entries(10, hours_ago=25)
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+
+class AnalyzeValidationTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("analyze@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def test_invalid_media_type_returns_400(self):
+        payload = {**VALID_PAYLOAD, "media_type": "image/gif"}
+        response = self.client.post(ANALYZE_URL, payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-    @patch("apps.scanner.views.scan_label")
-    def test_scan_service_error_returns_502(self, mock_scan):
-        from apps.scanner.services import ScannerServiceError
+    def test_missing_image_base64_returns_400(self):
+        response = self.client.post(ANALYZE_URL, {"media_type": "image/jpeg"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-        mock_scan.side_effect = ScannerServiceError("boom")
-        self.client.force_authenticate(user=self.user)
-        response = self.client.post(
-            "/api/scanner/scan/",
-            {"image": _png_upload()},
-            format="multipart",
-        )
-        self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
+    @patch(PATCH_TARGET, side_effect=Exception("API down"))
+    def test_service_exception_returns_503(self, mock_ai):
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
-class ScanHistoryViewTest(APITestCase):
+class HistoryPaginationTests(APITestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            email="hist@example.com",
-            name="Hist User",
-            password="testpass123",
-        )
-        self.other = User.objects.create_user(
-            email="other@example.com",
-            name="Other",
-            password="testpass123",
-        )
-        ScanEntry.objects.create(
-            user=self.user, image=_png_upload(), product_name="Mine"
-        )
-        ScanEntry.objects.create(
-            user=self.other, image=_png_upload(), product_name="Theirs"
-        )
-
-    def test_history_returns_only_own(self):
+        self.user = make_user("pagination@test.com")
         self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/scanner/history/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        names = [s["product_name"] for s in response.data["data"]]
-        self.assertIn("Mine", names)
-        self.assertNotIn("Theirs", names)
 
-    def test_history_unauthenticated(self):
-        response = self.client.get("/api/scanner/history/")
+    def test_pagination_returns_ten_of_fifteen(self):
+        for i in range(15):
+            make_entry(self.user, product_name=f"Product {i}")
+        response = self.client.get(HISTORY_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 15)
+        self.assertEqual(len(response.data["results"]), 10)
+
+    def test_unauthenticated_history_returns_401(self):
+        response = self.client.get(HISTORY_URL)
+        # client is authenticated in setUp — use a fresh client
+        from rest_framework.test import APIClient
+        anon = APIClient()
+        response = anon.get(HISTORY_URL)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_history_limit(self):
-        for i in range(3):
-            ScanEntry.objects.create(
-                user=self.user, image=_png_upload(), product_name=f"P{i}"
-            )
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/scanner/history/?limit=2")
-        self.assertEqual(len(response.data["data"]), 2)
 
-
-class ScanDetailViewTest(APITestCase):
+class DetailTests(APITestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            email="d@example.com",
-            name="D",
-            password="testpass123",
-        )
-        self.other = User.objects.create_user(
-            email="o@example.com",
-            name="O",
-            password="testpass123",
-        )
-        self.scan = ScanEntry.objects.create(user=self.user, image=_png_upload())
-        self.other_scan = ScanEntry.objects.create(user=self.other, image=_png_upload())
+        self.user = make_user("detail@test.com")
+        self.other = make_user("detail_other@test.com")
+        self.entry = make_entry(self.user)
 
-    def test_retrieve_own(self):
+    def test_get_own_entry_returns_200(self):
         self.client.force_authenticate(user=self.user)
-        response = self.client.get(f"/api/scanner/{self.scan.pk}/")
+        response = self.client.get(detail_url(self.entry.pk))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["id"], self.entry.pk)
 
-    def test_retrieve_others_returns_404(self):
+    def test_get_other_users_entry_returns_403(self):
+        self.client.force_authenticate(user=self.other)
+        response = self.client.get(detail_url(self.entry.pk))
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_delete_own_entry_returns_204(self):
         self.client.force_authenticate(user=self.user)
-        response = self.client.get(f"/api/scanner/{self.other_scan.pk}/")
+        response = self.client.delete(detail_url(self.entry.pk))
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(ScanEntry.objects.filter(pk=self.entry.pk).exists())
+
+    def test_delete_other_users_entry_returns_403(self):
+        self.client.force_authenticate(user=self.other)
+        response = self.client.delete(detail_url(self.entry.pk))
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(ScanEntry.objects.filter(pk=self.entry.pk).exists())
+
+    def test_get_nonexistent_entry_returns_404(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(detail_url(99999))
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    def test_delete_own(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.delete(f"/api/scanner/{self.scan.pk}/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertFalse(ScanEntry.objects.filter(pk=self.scan.pk).exists())
 
-    def test_delete_others_returns_404(self):
+def mock_analyze_with_risk(**kwargs):
+    def _inner(*, user, image_base64, media_type="image/jpeg"):
+        return ScanEntry.objects.create(
+            user=user,
+            product_name="Galletitas Sin TACC",
+            verdict=ScanEntry.VERDICT_CAUTION,
+            risk_level=ScanEntry.RISK_TRACE,
+            cross_contamination_warning=True,
+            triggered_conditions=["celiac"],
+            hidden_ingredients=["maltodextrina"],
+            analysis_text="Puede contener trazas de gluten por contaminación cruzada.",
+        )
+    return _inner
+
+
+class RiskLevelTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("risk@test.com", is_celiaca=True)
         self.client.force_authenticate(user=self.user)
-        response = self.client.delete(f"/api/scanner/{self.other_scan.pk}/")
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertTrue(ScanEntry.objects.filter(pk=self.other_scan.pk).exists())
+
+    @patch(PATCH_TARGET, side_effect=mock_analyze_with_risk())
+    def test_risk_fields_present_in_response(self, mock_ai):
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        data = response.data["data"]
+        self.assertIn("risk_level", data)
+        self.assertIn("cross_contamination_warning", data)
+        self.assertIn("triggered_conditions", data)
+        self.assertIn("hidden_ingredients", data)
+
+    @patch(PATCH_TARGET, side_effect=mock_analyze_with_risk())
+    def test_risk_fields_have_correct_values(self, mock_ai):
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        data = response.data["data"]
+        self.assertEqual(data["risk_level"], ScanEntry.RISK_TRACE)
+        self.assertTrue(data["cross_contamination_warning"])
+        self.assertEqual(data["triggered_conditions"], ["celiac"])
+        self.assertEqual(data["hidden_ingredients"], ["maltodextrina"])
+
+    def test_verdict_synced_trace_risk_maps_to_caution(self):
+        entry = ScanEntry.objects.create(
+            user=self.user,
+            product_name="Test",
+            verdict=ScanEntry.VERDICT_CAUTION,
+            risk_level=ScanEntry.RISK_TRACE,
+            analysis_text="test",
+        )
+        self.assertEqual(entry.verdict, ScanEntry.VERDICT_CAUTION)
+        self.assertEqual(
+            ScanEntry.RISK_TO_VERDICT[entry.risk_level], ScanEntry.VERDICT_CAUTION
+        )
+
+    def test_verdict_synced_contains_maps_to_no(self):
+        entry = ScanEntry.objects.create(
+            user=self.user,
+            product_name="Test",
+            verdict=ScanEntry.VERDICT_NO,
+            risk_level=ScanEntry.RISK_CONTAINS,
+            analysis_text="test",
+        )
+        self.assertEqual(
+            ScanEntry.RISK_TO_VERDICT[entry.risk_level], ScanEntry.VERDICT_NO
+        )
+
+    def test_parser_extracts_all_fields_from_raw_text(self):
+        from unittest.mock import MagicMock
+        raw = (
+            "NOMBRE: Yogurt Natural\n"
+            "VEREDICTO: trace_risk\n"
+            "RIESGO_TRAZAS: sí\n"
+            "CONDICIONES_AFECTADAS: celiac, lactose\n"
+            "INGREDIENTES_PROBLEMA: suero de leche, almidón modificado\n"
+            "RAZON: Contiene suero de leche. Riesgo de trazas de gluten."
+        )
+        mock_message = MagicMock()
+        mock_message.content = [MagicMock(text=raw)]
+        mock_message.usage.input_tokens = 100
+        mock_message.usage.output_tokens = 50
+        mock_client = MagicMock()
+        mock_client.messages.create.return_value = mock_message
+
+        with patch("apps.scanner.services.anthropic.Anthropic", return_value=mock_client):
+            from apps.scanner.services import analyze_scan_image
+            entry = analyze_scan_image(
+                user=self.user,
+                image_base64=VALID_JPEG_B64,
+                media_type="image/jpeg",
+            )
+
+        self.assertEqual(entry.product_name, "Yogurt Natural")
+        self.assertEqual(entry.risk_level, ScanEntry.RISK_TRACE)
+        self.assertEqual(entry.verdict, ScanEntry.VERDICT_CAUTION)
+        self.assertTrue(entry.cross_contamination_warning)
+        self.assertIn("celiac", entry.triggered_conditions)
+        self.assertIn("lactose", entry.triggered_conditions)
+        self.assertIn("suero de leche", entry.hidden_ingredients)
+        self.assertIn("almidón modificado", entry.hidden_ingredients)
+        self.assertIn("Contiene suero de leche", entry.analysis_text)
+
+
+class TriggerIntegrationTests(APITestCase):
+    """
+    Verify that confirmed UserTriggers force risk_level=contains regardless
+    of what Claude returns, as long as the trigger ingredient appears in the
+    raw response text.
+    """
+
+    def setUp(self):
+        from apps.users.models import UserTrigger
+        self.user = make_user("triggerint@test.com")
+        UserTrigger.objects.create(
+            user=self.user, ingredient_name="maltodextrina", condition="celiac"
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def _mock_anthropic(self, raw_text):
+        from unittest.mock import MagicMock
+        msg = MagicMock()
+        msg.content = [MagicMock(text=raw_text)]
+        msg.usage.input_tokens = 100
+        msg.usage.output_tokens = 50
+        client = MagicMock()
+        client.messages.create.return_value = msg
+        return client
+
+    def test_trigger_overrides_safe_to_contains(self):
+        raw = (
+            "NOMBRE: Galletitas\n"
+            "VEREDICTO: safe\n"
+            "RIESGO_TRAZAS: no\n"
+            "CONDICIONES_AFECTADAS: ninguna\n"
+            "INGREDIENTES_PROBLEMA: ninguno\n"
+            "RAZON: Producto con maltodextrina pero parece apto."
+        )
+        with patch("apps.scanner.services.anthropic.Anthropic", return_value=self._mock_anthropic(raw)):
+            from apps.scanner.services import analyze_scan_image
+            entry = analyze_scan_image(user=self.user, image_base64=VALID_JPEG_B64)
+
+        self.assertEqual(entry.risk_level, ScanEntry.RISK_CONTAINS)
+        self.assertEqual(entry.verdict, ScanEntry.VERDICT_NO)
+
+    def test_trigger_added_to_hidden_ingredients_when_missing(self):
+        raw = (
+            "NOMBRE: Galletitas\n"
+            "VEREDICTO: safe\n"
+            "RIESGO_TRAZAS: no\n"
+            "CONDICIONES_AFECTADAS: ninguna\n"
+            "INGREDIENTES_PROBLEMA: ninguno\n"
+            "RAZON: Contiene maltodextrina de maíz."
+        )
+        with patch("apps.scanner.services.anthropic.Anthropic", return_value=self._mock_anthropic(raw)):
+            from apps.scanner.services import analyze_scan_image
+            entry = analyze_scan_image(user=self.user, image_base64=VALID_JPEG_B64)
+
+        self.assertIn("maltodextrina", entry.hidden_ingredients)
+
+    def test_no_trigger_match_leaves_risk_unchanged(self):
+        raw = (
+            "NOMBRE: Agua Mineral\n"
+            "VEREDICTO: safe\n"
+            "RIESGO_TRAZAS: no\n"
+            "CONDICIONES_AFECTADAS: ninguna\n"
+            "INGREDIENTES_PROBLEMA: ninguno\n"
+            "RAZON: Solo contiene agua."
+        )
+        with patch("apps.scanner.services.anthropic.Anthropic", return_value=self._mock_anthropic(raw)):
+            from apps.scanner.services import analyze_scan_image
+            entry = analyze_scan_image(user=self.user, image_base64=VALID_JPEG_B64)
+
+        self.assertEqual(entry.risk_level, ScanEntry.RISK_SAFE)
+        self.assertEqual(entry.verdict, ScanEntry.VERDICT_OK)
+
+
+# ---------------------------------------------------------------------------
+# Image validation tests
+# ---------------------------------------------------------------------------
+
+class ImageValidationTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("imgval@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def test_oversized_image_returns_400(self):
+        # 5MB + 1 byte, with valid JPEG magic so it passes magic check but fails size check
+        big_bytes = bytes([0xFF, 0xD8, 0xFF, 0xE0]) + b"\x00" * (5 * 1024 * 1024)
+        big_b64 = base64.b64encode(big_bytes).decode()
+        response = self.client.post(
+            ANALYZE_URL,
+            {"image_base64": big_b64, "media_type": "image/jpeg"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("5MB", response.data["detail"])
+
+    def test_invalid_magic_bytes_jpeg_returns_400(self):
+        # Valid base64 but content is not a JPEG
+        bad_b64 = base64.b64encode(b"not-an-image-at-all").decode()
+        response = self.client.post(
+            ANALYZE_URL,
+            {"image_base64": bad_b64, "media_type": "image/jpeg"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_invalid_magic_bytes_png_returns_400(self):
+        bad_b64 = base64.b64encode(b"\xff\xd8\xff" + b"\x00" * 20).decode()
+        response = self.client.post(
+            ANALYZE_URL,
+            {"image_base64": bad_b64, "media_type": "image/png"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_invalid_base64_encoding_returns_400(self):
+        response = self.client.post(
+            ANALYZE_URL,
+            {"image_base64": "not-valid-base64!!!", "media_type": "image/jpeg"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_valid_jpeg_passes_validation_and_reaches_service(self):
+        # Service is mocked — we just verify validation lets it through
+        with patch(PATCH_TARGET, side_effect=mock_analyze()):
+            response = self.client.post(
+                ANALYZE_URL,
+                {"image_base64": VALID_JPEG_B64, "media_type": "image/jpeg"},
+                format="json",
+            )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_valid_png_passes_validation(self):
+        with patch(PATCH_TARGET, side_effect=mock_analyze()):
+            response = self.client.post(
+                ANALYZE_URL,
+                {"image_base64": VALID_PNG_B64, "media_type": "image/png"},
+                format="json",
+            )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+
+# ---------------------------------------------------------------------------
+# Anthropic fallback tests
+# ---------------------------------------------------------------------------
+
+class AnthropicFallbackTests(APITestCase):
+    """When Anthropic raises any exception, service returns verdict=unknown — never 500."""
+
+    def setUp(self):
+        self.user = make_user("fallback@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def _post_valid_image(self):
+        return self.client.post(
+            ANALYZE_URL,
+            {"image_base64": VALID_JPEG_B64, "media_type": "image/jpeg"},
+            format="json",
+        )
+
+    def test_anthropic_timeout_returns_201_with_unknown_verdict(self):
+        with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
+            mock_cls.return_value.messages.create.side_effect = Exception("Read timeout")
+            response = self._post_valid_image()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["data"]["verdict"], ScanEntry.VERDICT_UNKNOWN)
+
+    def test_anthropic_error_analysis_text_is_fallback_message(self):
+        with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
+            mock_cls.return_value.messages.create.side_effect = Exception("API unavailable")
+            response = self._post_valid_image()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertIn("no disponible", response.data["data"]["analysis_text"])
+
+    def test_anthropic_error_creates_scan_entry_in_db(self):
+        with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
+            mock_cls.return_value.messages.create.side_effect = Exception("Network error")
+            self._post_valid_image()
+
+        entry = ScanEntry.objects.filter(user=self.user).first()
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.verdict, ScanEntry.VERDICT_UNKNOWN)
+        self.assertIsNone(entry.tokens_used)
+
+    def test_anthropic_error_risk_level_is_unknown(self):
+        with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
+            mock_cls.return_value.messages.create.side_effect = Exception("503")
+            response = self._post_valid_image()
+
+        self.assertEqual(response.data["data"]["risk_level"], ScanEntry.RISK_UNKNOWN)
+
+    def test_tokens_used_stored_on_success(self):
+        raw = (
+            "NOMBRE: Yogurt\n"
+            "VEREDICTO: safe\n"
+            "RIESGO_TRAZAS: no\n"
+            "CONDICIONES_AFECTADAS: ninguna\n"
+            "INGREDIENTES_PROBLEMA: ninguno\n"
+            "RAZON: Producto apto."
+        )
+        mock_msg = MagicMock()
+        mock_msg.content = [MagicMock(text=raw)]
+        mock_msg.usage.input_tokens = 150
+        mock_msg.usage.output_tokens = 80
+
+        with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
+            mock_cls.return_value.messages.create.return_value = mock_msg
+            response = self.client.post(
+                ANALYZE_URL,
+                {"image_base64": VALID_JPEG_B64, "media_type": "image/jpeg"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        entry = ScanEntry.objects.filter(user=self.user).first()
+        self.assertEqual(entry.tokens_used, 230)

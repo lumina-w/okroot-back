@@ -3,15 +3,10 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path("", views.RecipeListView.as_view(), name="recipes-list"),
+    path("", views.RecipeListView.as_view(), name="recipe-list"),
+    path("shopping-list/", views.RecipeShoppingListView.as_view(), name="recipe-shopping-list"),
+    path("<int:pk>/", views.RecipeDetailView.as_view(), name="recipe-detail"),
     path(
-        "shopping-list/",
-        views.ShoppingListView.as_view(),
-        name="recipes-shopping-list",
-    ),
-    path(
-        "from-fridge/",
-        views.RecipesFromFridgeView.as_view(),
-        name="recipes-from-fridge",
+        "<int:pk>/favorite/", views.RecipeFavoriteView.as_view(), name="recipe-favorite"
     ),
 ]

@@ -1,30 +1,36 @@
 from django.contrib import admin
 
-from .models import Recipe, RecipeFavorite, RecipeIngredient
-
-
-class RecipeIngredientInline(admin.TabularInline):
-    model = RecipeIngredient
-    extra = 0
+from .models import Recipe, RecipeFavorite
 
 
 @admin.register(Recipe)
 class RecipeAdmin(admin.ModelAdmin):
-    list_display = ["id", "name", "requires_specialty_ingredients", "created_at"]
-    list_filter = ["requires_specialty_ingredients"]
-    search_fields = ["name", "slug"]
-    prepopulated_fields = {"slug": ("name",)}
-    inlines = [RecipeIngredientInline]
-
-
-@admin.register(RecipeIngredient)
-class RecipeIngredientAdmin(admin.ModelAdmin):
-    list_display = ["id", "recipe", "name", "quantity", "unit", "category"]
-    list_filter = ["category"]
-    search_fields = ["name", "recipe__name"]
+    list_display = [
+        "name",
+        "meal_type",
+        "difficulty",
+        "protein_g",
+        "calories",
+        "is_sin_tacc",
+        "is_sin_lactosa",
+        "is_sin_azucar",
+        "requires_specialty_ingredients",
+        "is_published",
+    ]
+    list_filter = [
+        "meal_type",
+        "difficulty",
+        "is_sin_tacc",
+        "is_sin_lactosa",
+        "is_sin_azucar",
+        "is_bajo_ig",
+        "requires_specialty_ingredients",
+        "is_published",
+    ]
+    search_fields = ["name"]
 
 
 @admin.register(RecipeFavorite)
 class RecipeFavoriteAdmin(admin.ModelAdmin):
-    list_display = ["id", "user", "recipe", "created_at"]
+    list_display = ["user", "recipe"]
     search_fields = ["user__email", "recipe__name"]

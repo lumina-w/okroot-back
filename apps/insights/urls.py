@@ -1,10 +1,17 @@
 from django.urls import path
 
-from . import views
+from .views import (
+    GlycemicView,
+    ShoppingListView,
+    StreakView,
+    WaterLogView,
+    WeeklySummaryView,
+)
 
 urlpatterns = [
-    path("weekly/", views.WeeklySummaryView.as_view(), name="insights-weekly"),
-    path("streak/", views.StreakView.as_view(), name="insights-streak"),
-    path("glycemic/", views.GlycemicView.as_view(), name="insights-glycemic"),
-    path("water/", views.WaterLogView.as_view(), name="insights-water"),
+    path("weekly/", WeeklySummaryView.as_view(), name="insights-weekly"),
+    path("streak/", StreakView.as_view(), name="insights-streak"),
+    path("glycemic/", GlycemicView.as_view(), name="insights-glycemic"),
+    path("water/", WaterLogView.as_view(), name="insights-water"),
+    path("shopping-list/", ShoppingListView.as_view(), name="insights-shopping-list"),
 ]

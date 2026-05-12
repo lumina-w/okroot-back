@@ -1,138 +1,109 @@
 # root-back
 
-Django REST API for **Root** — a nutrition PWA that helps people with
-celiac disease, diabetes, and/or lactose intolerance scan food labels,
-log meals and symptoms, find safe recipes, and surface weekly
-correlations between what they eat and how they feel.
+Django REST API for **Root** — a nutrition PWA for people with celiac disease, diabetes, and/or lactose intolerance.
 
-Frontend: `wavival/root-web` (React + Vite). This repository is the
-API only.
+Frontend: `wavival/root-web` (React + Vite) — coming soon.
 
 ---
 
-## Status
+## Tech stack
 
-| Phase | Status |
-|-------|--------|
-| 0 — Project setup, custom User, JWT, TDEE | ✅ |
-| 1 — Scanner (Anthropic), Diary (MealEntry + DailyHealthLog), Recipes base | ✅ |
-| 2 — Recipe ingredients, favorites, shopping list, "what's in my fridge" | ✅ |
-| 3 — Insights (weekly, streak, glycemic, water) | ✅ |
-| 4 — Monetization (MercadoPago, Stripe) | ⏳ |
-
-Test suite: 176 tests passing, 98 % coverage.
-
----
-
-## Architecture
-
-Standard Django + DRF service. JWT auth via SimpleJWT, PostgreSQL in
-production (SQLite fallback in dev), Anthropic SDK called from inside
-service functions (never from views), Cloudinary as optional media
-storage with a local `MEDIA_ROOT` fallback. Response envelope is
-uniform: `{"data": …, "message": …}` on success,
-`{"error": …, "detail": …}` on error. Global throttling (anon 20/h,
-user 200/h). OpenAPI 3 schema generated automatically by
-drf-spectacular and served at `/api/docs/`.
-
-No frontend code, templates, or HTML lives here.
-
----
-
-## Project structure
-
-```
-root-back/
-├── apps/
-│   ├── users/      # Auth, custom User, UserTrigger, TDEE utils
-│   ├── scanner/    # ScanEntry + Anthropic vision + trigger-aware risk
-│   ├── diary/      # MealEntry + DailyHealthLog + summaries
-│   ├── recipes/    # Recipe, ingredients, favorites, shopping list, fridge match
-│   └── insights/   # Weekly correlations, streak, glycemic, water log
-├── config/
-│   ├── settings/
-│   │   ├── base.py         # shared
-│   │   ├── development.py  # DEBUG, SQLite fallback, debug-toolbar
-│   │   └── production.py   # strict, HSTS, secure cookies, WhiteNoise
-│   ├── urls.py             # /api/ router + /api/docs/
-│   ├── wsgi.py
-│   └── asgi.py
-├── requirements/
-│   ├── base.txt            # exact pins, all runtime deps
-│   ├── development.txt     # +debug-toolbar, ipython, black, isort
-│   └── production.txt      # +gunicorn, whitenoise
-├── .env.example            # annotated env vars
-├── manage.py
-├── Procfile
-└── README.md / CLAUDE.md
-```
-
-`CLAUDE.md` documents architectural conventions and the do-not list
-for anyone (human or AI) modifying the codebase.
+| Layer | Technology |
+|-------|-----------|
+| Language | Python 3.12 |
+| Framework | Django 5.1 + Django REST Framework 3.15 |
+| Auth | SimpleJWT (JWT, rotating refresh tokens) |
+| Database | PostgreSQL (SQLite in development) |
+| AI | Anthropic API (Phase 1) |
+| Storage | Cloudinary (Phase 1) |
+| Deployment | Railway |
 
 ---
 
 ## Local setup
 
 ```bash
+# 1. Clone
 git clone https://github.com/wavival/root-back.git
 cd root-back
 
+# 2. Create virtual environment
 python3.12 -m venv .venv
 source .venv/bin/activate
 
+# 3. Install dependencies
 pip install -r requirements/development.txt
 
+# 4. Configure environment
 cp .env.example .env
-# At minimum set SECRET_KEY and ANTHROPIC_API_KEY.
+# Edit .env with your values
 
+# 5. Run migrations
 python manage.py migrate
-python manage.py createsuperuser   # optional
+
+# 6. Create superuser (optional)
+python manage.py createsuperuser
+
+# 7. Start development server
 python manage.py runserver
 ```
 
-Server starts at `http://localhost:8000`.
+---
 
-- Admin: `/admin/`
-- Swagger UI: `/api/docs/`  ← interactive API reference
-- ReDoc: `/api/redoc/`
-- OpenAPI schema: `/api/schema/` (add `?format=json` for JSON)
+## API endpoints
 
-For the full request/response shapes of every endpoint, use Swagger UI
-or run codegen against `/api/schema/?format=json` — that is the source
-of truth.
+### Auth (Phase 0)
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| POST | `/api/auth/register/` | No | Register new user, returns tokens |
+| POST | `/api/auth/login/` | No | Login with email + password, returns tokens |
+| POST | `/api/auth/refresh/` | No | Refresh access token |
+| POST | `/api/auth/logout/` | Yes | Blacklist refresh token |
+| GET | `/api/auth/me/` | Yes | Get current user profile |
+| PATCH | `/api/auth/profile/` | Yes | Partial update profile, recalculates TDEE |
+| POST | `/api/auth/onboarding/` | Yes | Complete onboarding, calculate TDEE |
+
+### Placeholder endpoints (Phase 1 / 3)
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/scanner/` | Scanner — Phase 1 |
+| GET | `/api/diary/` | Diary — Phase 1 |
+| GET | `/api/recipes/` | Recipes — Phase 1 |
+| GET | `/api/insights/` | Insights — Phase 3 |
 
 ---
 
-## API overview
+## Token format
 
-All endpoints live under `/api/`. JWT auth via
-`Authorization: Bearer <access>`.
+All token responses return:
+```json
+{
+  "access": "<access_token>",
+  "refresh": "<refresh_token>",
+  "user": { ... }
+}
+```
 
-| App | Prefix | What's there |
-|-----|--------|--------------|
-| Auth | `/api/auth/` | register, login, refresh, logout, me, profile, onboarding, triggers |
-| Scanner | `/api/scanner/` | scan (multipart image), history, detail |
-| Diary | `/api/diary/` | entries CRUD, daily/weekly summary, health log + week |
-| Recipes | `/api/recipes/` | list with `?local_only=`, shopping-list, from-fridge |
-| Insights | `/api/insights/` | weekly correlations, streak, glycemic, water |
-| Docs | `/api/` | schema, docs, redoc |
+Authenticated requests require:
+```
+Authorization: Bearer <access_token>
+```
 
 ---
 
 ## Environment variables
 
-| Variable | Required | Purpose |
-|----------|----------|---------|
-| `SECRET_KEY` | Yes (prod) | Django secret key (50+ random chars) |
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `SECRET_KEY` | Yes (prod) | Django secret key |
 | `DJANGO_SETTINGS_MODULE` | No | Defaults to `config.settings.development` |
-| `DATABASE_URL` | Prod | PostgreSQL URL. SQLite fallback in dev |
-| `ALLOWED_HOSTS` | Prod | Comma-separated |
-| `CORS_ALLOWED_ORIGINS` | No | Comma-separated, no spaces |
-| `ANTHROPIC_API_KEY` | Scanner | Used by `apps/scanner/services.py` |
-| `CLOUDINARY_URL` | Optional | If set, uploaded images go to Cloudinary |
-
-See [`.env.example`](./.env.example) for the annotated list.
+| `DATABASE_URL` | No (dev) | PostgreSQL URL. Falls back to SQLite in dev |
+| `ALLOWED_HOSTS` | Prod only | Comma-separated list |
+| `CORS_ALLOWED_ORIGINS` | No | Comma-separated allowed origins |
+| `ANTHROPIC_API_KEY` | Phase 1 | Anthropic API key |
+| `CLOUDINARY_URL` | Phase 1 | Cloudinary connection URL |
 
 ---
 
@@ -141,68 +112,3 @@ See [`.env.example`](./.env.example) for the annotated list.
 ```bash
 python manage.py test apps/
 ```
-
-With coverage:
-
-```bash
-coverage run --source=apps manage.py test apps/
-coverage report -m
-```
-
----
-
-## Formatting
-
-```bash
-black . --line-length=88
-isort . --profile black
-```
-
-Both pinned in `requirements/development.txt`.
-
----
-
-## Deploy (Railway)
-
-Target platform is Railway with a PostgreSQL plugin. The build runs
-`pip install -r requirements/production.txt`; the start command lives
-in [`Procfile`](./Procfile)
-(`gunicorn config.wsgi:application --workers 2 --bind 0.0.0.0:$PORT`).
-
-Required env vars on the Railway service:
-
-- `SECRET_KEY` — generate locally:
-  `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"`
-- `DJANGO_SETTINGS_MODULE=config.settings.production`
-- `ALLOWED_HOSTS` — your Railway domain (no protocol, no trailing slash)
-- `ANTHROPIC_API_KEY`
-- `DATABASE_URL` — injected automatically by the Postgres plugin
-
-Optional: `CORS_ALLOWED_ORIGINS`, `CLOUDINARY_URL`.
-
-After every deploy that ships a new migration:
-
-```bash
-python manage.py migrate
-```
-
-Production settings turn on `SECURE_SSL_REDIRECT`, HSTS with preload,
-secure cookies, `X_FRAME_OPTIONS=DENY`, content-type nosniff, XSS
-filter, and WhiteNoise for static files. Verify with:
-
-```bash
-DJANGO_SETTINGS_MODULE=config.settings.production python manage.py check --deploy
-```
-
-In production set a Redis or Memcached `CACHES` backend so DRF
-throttling counters are shared across gunicorn workers — the default
-`LocMemCache` is per-process and will under-count limits.
-
----
-
-## More
-
-- [`CLAUDE.md`](./CLAUDE.md) — architecture conventions, endpoint
-  inventory, do-not list.
-- [`.env.example`](./.env.example) — every environment variable
-  annotated.

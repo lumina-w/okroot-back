@@ -1,278 +1,510 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.test import TestCase
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.diary.models import DailyHealthLog, MealEntry
+from apps.diary.models import DayLog, MealEntry
 from apps.insights.models import WaterLog
+from apps.insights.services import get_streak, get_weekly_summary
+from apps.recipes.models import Recipe, RecipeFavorite
 from apps.users.models import User
 
+WEEKLY_URL = "/api/insights/weekly/"
+STREAK_URL = "/api/insights/streak/"
+GLYCEMIC_URL = "/api/insights/glycemic/"
+WATER_URL = "/api/insights/water/"
+SHOPPING_URL = "/api/insights/shopping-list/"
 
-def _today():
-    return timezone.now().date()
 
-
-def _mk_meal(user, when, name="Eggs", meal_type="breakfast", **macros):
-    defaults = {"kcal": 0, "protein_g": 0, "carbs_g": 0, "fiber_g": 0}
-    defaults.update(macros)
-    return MealEntry.objects.create(
-        user=user,
-        name=name,
-        meal_type=meal_type,
-        date=when,
-        **defaults,
+def make_user(email, **kwargs):
+    return User.objects.create_user(
+        email=email,
+        name=kwargs.pop("name", "Test User"),
+        password="testpass123",
+        **kwargs,
     )
 
 
-class WeeklySummaryViewTest(APITestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(
-            email="w@example.com",
-            name="W",
-            password="testpass123",
-        )
+def make_recipe(**overrides):
+    index = Recipe.objects.count() + 1
+    base = {
+        "name": f"Receta {index}",
+        "description": "test",
+        "meal_type": "snack",
+        "prep_time_min": 10,
+        "difficulty": "easy",
+        "calories": 200,
+        "protein_g": "12.0",
+        "carbs_g": "20.0",
+        "fat_g": "5.0",
+        "fiber_g": "3.0",
+        "is_sin_tacc": True,
+        "is_sin_lactosa": True,
+        "is_sin_azucar": True,
+        "is_bajo_ig": True,
+        "ingredients": ["ingrediente 1", "ingrediente 2"],
+        "steps": ["Paso 1.", "Paso 2."],
+        "is_published": True,
+    }
+    base.update(overrides)
+    return Recipe.objects.create(**base)
 
-    def test_unauthenticated(self):
-        response = self.client.get("/api/insights/weekly/")
+
+def make_day_log(user, date, entries=None):
+    dl, _ = DayLog.objects.get_or_create(user=user, date=date)
+    for entry_data in (entries or []):
+        MealEntry.objects.create(day_log=dl, **entry_data)
+    return dl
+
+
+def default_entry(**overrides):
+    base = {
+        "meal_type": "lunch",
+        "food_name": "Pollo",
+        "estimated_calories": 500,
+        "protein_g": Decimal("40.0"),
+        "carbs_g": Decimal("30.0"),
+        "fat_g": Decimal("15.0"),
+        "fiber_g": Decimal("5.0"),
+    }
+    base.update(overrides)
+    return base
+
+
+# ---------------------------------------------------------------------------
+# WaterLog model
+# ---------------------------------------------------------------------------
+
+class WaterLogModelTests(TestCase):
+    def setUp(self):
+        self.user = make_user("water@test.com")
+
+    def test_create_water_log(self):
+        log = WaterLog.objects.create(user=self.user, date=timezone.localdate(), glasses=4)
+        self.assertEqual(log.glasses, 4)
+        self.assertFalse(log.goal_reached)
+        self.assertIsNone(log.pk.__class__.__mro__[0] if False else None)  # just existence check
+        self.assertIsNotNone(log.pk)
+
+    def test_goal_reached_true_at_eight(self):
+        log = WaterLog.objects.create(user=self.user, date=timezone.localdate(), glasses=8)
+        self.assertTrue(log.goal_reached)
+
+    def test_percentage_calculation(self):
+        log = WaterLog.objects.create(user=self.user, date=timezone.localdate(), glasses=4)
+        self.assertEqual(log.percentage, 50)
+
+
+# ---------------------------------------------------------------------------
+# Weekly summary
+# ---------------------------------------------------------------------------
+
+class WeeklySummaryTests(APITestCase):
+    def setUp(self):
+        self.user = make_user(
+            "weekly@test.com",
+            is_diabetica=True,
+            daily_calorie_target=2000,
+            tdee_kcal=2000,
+        )
+        today = timezone.localdate()
+        for i in range(7):
+            make_day_log(
+                self.user,
+                today - timedelta(days=i),
+                entries=[default_entry(protein_g=Decimal("90.0"))],
+            )
+
+    def test_unauthenticated_returns_401(self):
+        response = self.client.get(WEEKLY_URL)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_returns_seven_days(self):
+    def test_returns_required_fields(self):
         self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/insights/weekly/")
+        response = self.client.get(WEEKLY_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        data = response.data["data"]
-        self.assertEqual(len(data["days"]), 7)
-        self.assertIn("summary", data)
-        self.assertIn("alerts", data)
+        for field in [
+            "date_from", "date_to", "avg_calories", "avg_protein",
+            "days_on_target_calories", "days_on_target_protein",
+            "days_logged", "current_streak", "alerts",
+        ]:
+            self.assertIn(field, response.data)
 
-    def test_alerts_protein_and_fiber_low(self):
+    def test_avg_protein_calculated_correctly(self):
         self.client.force_authenticate(user=self.user)
-        # No meals → avg=0, both alerts should fire.
-        response = self.client.get("/api/insights/weekly/")
-        alert_types = {a["type"] for a in response.data["data"]["alerts"]}
-        self.assertIn("protein_low", alert_types)
-        self.assertIn("fiber_low", alert_types)
+        response = self.client.get(WEEKLY_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertAlmostEqual(response.data["avg_protein"], 90.0, places=0)
 
-    def test_no_protein_alert_when_meeting_target(self):
-        # 7 days × 100g protein → avg 100, no protein_low alert.
-        # Add fiber too so we can check protein independently.
-        for offset in range(7):
-            _mk_meal(
+    def test_days_on_target_protein(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(WEEKLY_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["days_on_target_protein"], 7)
+
+    def test_protein_alert_when_below_80(self):
+        user_low = make_user(
+            "lowprot@test.com",
+            daily_calorie_target=2000,
+            tdee_kcal=2000,
+        )
+        today = timezone.localdate()
+        make_day_log(
+            user_low,
+            today,
+            entries=[default_entry(protein_g=Decimal("40.0"))],
+        )
+        self.client.force_authenticate(user=user_low)
+        response = self.client.get(WEEKLY_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        alerts = response.data["alerts"]
+        self.assertTrue(any("proteína" in a.lower() for a in alerts))
+
+
+# ---------------------------------------------------------------------------
+# Streak
+# ---------------------------------------------------------------------------
+
+class StreakTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("streak@test.com")
+
+    def test_unauthenticated_returns_401(self):
+        response = self.client.get(STREAK_URL)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_no_entries_streak_zero(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(STREAK_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["current_streak"], 0)
+
+    def test_three_consecutive_days_streak(self):
+        today = timezone.localdate()
+        for i in range(3):
+            make_day_log(
                 self.user,
-                _today() - timedelta(days=offset),
-                protein_g=100,
-                fiber_g=30,
+                today - timedelta(days=i),
+                entries=[default_entry()],
             )
         self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/insights/weekly/")
-        alert_types = {a["type"] for a in response.data["data"]["alerts"]}
-        self.assertNotIn("protein_low", alert_types)
-        self.assertNotIn("fiber_low", alert_types)
+        response = self.client.get(STREAK_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["current_streak"], 3)
 
-    def test_skin_correlation_for_diabetica_with_two_flares(self):
-        self.user.is_diabetica = True
-        self.user.save()
-        flare_day_1 = _today() - timedelta(days=1)
-        flare_day_2 = _today() - timedelta(days=2)
-        DailyHealthLog.objects.create(
-            user=self.user,
-            date=flare_day_1,
-            skin_status="moderate",
-        )
-        DailyHealthLog.objects.create(
-            user=self.user,
-            date=flare_day_2,
-            skin_status="severe",
-        )
-        _mk_meal(self.user, flare_day_1, name="Pizza")
-        _mk_meal(self.user, flare_day_2, name="Pizza")
-        _mk_meal(self.user, flare_day_1, name="Helado")
-
+    def test_gap_breaks_streak(self):
+        today = timezone.localdate()
+        make_day_log(self.user, today, entries=[default_entry()])
+        make_day_log(self.user, today - timedelta(days=2), entries=[default_entry()])
         self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/insights/weekly/")
-        alerts = response.data["data"]["alerts"]
-        skin_alerts = [a for a in alerts if a["type"] == "skin_correlation"]
-        self.assertEqual(len(skin_alerts), 1)
-        self.assertIn("pizza", skin_alerts[0]["top_foods"])
-
-    def test_no_skin_correlation_when_only_one_flare(self):
-        self.user.is_diabetica = True
-        self.user.save()
-        DailyHealthLog.objects.create(
-            user=self.user,
-            date=_today() - timedelta(days=1),
-            skin_status="severe",
-        )
-        _mk_meal(self.user, _today() - timedelta(days=1), name="Pizza")
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/insights/weekly/")
-        skin_alerts = [
-            a
-            for a in response.data["data"]["alerts"]
-            if a["type"] == "skin_correlation"
-        ]
-        self.assertEqual(skin_alerts, [])
+        response = self.client.get(STREAK_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["current_streak"], 1)
 
 
-class StreakViewTest(APITestCase):
+# ---------------------------------------------------------------------------
+# Glycemic
+# ---------------------------------------------------------------------------
+
+class GlycemicTests(APITestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            email="s@example.com",
-            name="S",
-            password="testpass123",
+        self.diabetic_user = make_user(
+            "diab@test.com", is_diabetica=True, daily_calorie_target=2000
         )
+        self.normal_user = make_user("normal@test.com")
 
-    def test_unauthenticated(self):
-        response = self.client.get("/api/insights/streak/")
+    def test_unauthenticated_returns_401(self):
+        response = self.client.get(GLYCEMIC_URL)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_zero_streak_when_no_entries(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/insights/streak/")
-        self.assertEqual(response.data["data"]["current_streak"], 0)
-        self.assertIsNone(response.data["data"]["last_entry_date"])
-
-    def test_counts_consecutive_days_including_today(self):
-        _mk_meal(self.user, _today())
-        _mk_meal(self.user, _today() - timedelta(days=1))
-        _mk_meal(self.user, _today() - timedelta(days=2))
-        # Gap: skip day -3.
-        _mk_meal(self.user, _today() - timedelta(days=4))
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/insights/streak/")
-        self.assertEqual(response.data["data"]["current_streak"], 3)
-
-    def test_streak_zero_when_today_missing(self):
-        _mk_meal(self.user, _today() - timedelta(days=1))
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/insights/streak/")
-        self.assertEqual(response.data["data"]["current_streak"], 0)
-
-
-class GlycemicViewTest(APITestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(
-            email="g@example.com",
-            name="G",
-            password="testpass123",
-        )
-
-    def test_unauthenticated(self):
-        response = self.client.get("/api/insights/glycemic/")
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-
-    def test_non_diabetica_returns_403(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/insights/glycemic/")
+    def test_non_diabetic_returns_403(self):
+        self.client.force_authenticate(user=self.normal_user)
+        response = self.client.get(GLYCEMIC_URL)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_diabetica_returns_data(self):
-        self.user.is_diabetica = True
-        self.user.save()
-        _mk_meal(self.user, _today(), carbs_g=50)
-        DailyHealthLog.objects.create(
-            user=self.user,
-            date=_today(),
-            glucose_mg_dl=Decimal("110.0"),
-        )
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get("/api/insights/glycemic/")
+    def test_diabetic_returns_seven_days(self):
+        self.client.force_authenticate(user=self.diabetic_user)
+        response = self.client.get(GLYCEMIC_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        data = response.data["data"]
-        self.assertEqual(len(data["days"]), 7)
-        today_entry = data["days"][-1]
-        self.assertEqual(today_entry["carbs_g"], 50)
-        # GL = 50 * 60 / 100 = 30
-        self.assertEqual(today_entry["estimated_gl"], 30)
-        self.assertEqual(today_entry["glucose_mg_dl"], 110.0)
-        self.assertEqual(data["weekly_avg_glucose_mg_dl"], 110.0)
-        self.assertIn("targets", data)
+        self.assertEqual(len(response.data["days"]), 7)
 
-
-class WaterLogViewTest(APITestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(
-            email="wat@example.com",
-            name="Wat",
-            password="testpass123",
+    def test_weekly_avg_gl_formula(self):
+        recipe = make_recipe(is_bajo_ig=True)  # IG=40
+        today = timezone.localdate()
+        make_day_log(
+            self.diabetic_user,
+            today,
+            entries=[default_entry(carbs_g=Decimal("100.0"), recipe=recipe)],
         )
-        self.client.force_authenticate(user=self.user)
+        self.client.force_authenticate(user=self.diabetic_user)
+        response = self.client.get(GLYCEMIC_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # GL for today = (40 * 100) / 100 = 40.0; avg over 7 days = 40/7 ≈ 5.71
+        expected_avg = round(40.0 / 7, 2)
+        self.assertAlmostEqual(response.data["weekly_avg_gl"], expected_avg, places=1)
 
-    def test_unauthenticated(self):
-        self.client.force_authenticate(user=None)
-        response = self.client.get("/api/insights/water/")
+
+# ---------------------------------------------------------------------------
+# Water
+# ---------------------------------------------------------------------------
+
+class WaterLogTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("water2@test.com")
+
+    def test_unauthenticated_returns_401(self):
+        response = self.client.get(WATER_URL)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_get_creates_log_if_missing(self):
-        self.assertEqual(WaterLog.objects.count(), 0)
-        response = self.client.get("/api/insights/water/")
+    def test_get_creates_log_with_zero_glasses(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(WATER_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(WaterLog.objects.count(), 1)
-        data = response.data["data"]
-        self.assertEqual(data["glasses"], 0)
-        self.assertEqual(data["percentage"], 0)
-        self.assertFalse(data["goal_reached"])
+        self.assertEqual(response.data["glasses"], 0)
+        self.assertEqual(WaterLog.objects.filter(user=self.user).count(), 1)
 
     def test_patch_updates_glasses(self):
-        response = self.client.patch(
-            "/api/insights/water/",
-            {"glasses": 5},
-            format="json",
-        )
+        self.client.force_authenticate(user=self.user)
+        response = self.client.patch(WATER_URL, {"glasses": 5}, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        data = response.data["data"]
-        self.assertEqual(data["glasses"], 5)
-        self.assertEqual(data["percentage"], 62)  # round(62.5)=62 via banker's rounding
-        self.assertFalse(data["goal_reached"])
+        self.assertEqual(response.data["glasses"], 5)
 
-    def test_patch_goal_reached_at_eight(self):
-        response = self.client.patch(
-            "/api/insights/water/",
-            {"glasses": 8},
-            format="json",
-        )
-        self.assertEqual(response.data["data"]["glasses"], 8)
-        self.assertTrue(response.data["data"]["goal_reached"])
-        self.assertEqual(response.data["data"]["percentage"], 100)
-
-    def test_patch_glasses_over_max_returns_400(self):
-        response = self.client.patch(
-            "/api/insights/water/",
-            {"glasses": 9},
-            format="json",
-        )
+    def test_patch_nine_glasses_returns_400(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.patch(WATER_URL, {"glasses": 9}, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_patch_negative_glasses_returns_400(self):
-        response = self.client.patch(
-            "/api/insights/water/",
-            {"glasses": -1},
-            format="json",
-        )
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+    def test_get_twice_does_not_duplicate(self):
+        self.client.force_authenticate(user=self.user)
+        self.client.get(WATER_URL)
+        self.client.get(WATER_URL)
+        self.assertEqual(WaterLog.objects.filter(user=self.user).count(), 1)
 
 
-class WaterLogModelTest(APITestCase):
+# ---------------------------------------------------------------------------
+# Shopping list
+# ---------------------------------------------------------------------------
+
+class ShoppingListTests(APITestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            email="wm@example.com",
-            name="WM",
-            password="testpass123",
+        self.user = make_user("shop@test.com")
+
+    def test_unauthenticated_returns_401(self):
+        response = self.client.get(SHOPPING_URL)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_no_favorites_returns_empty(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(SHOPPING_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["ingredients"], [])
+
+    def test_favorites_ingredients_sorted(self):
+        r1 = make_recipe(
+            name="Receta A",
+            ingredients=["zanahoria", "apio"],
+        )
+        r2 = make_recipe(
+            name="Receta B",
+            ingredients=["brócoli", "pollo"],
+        )
+        RecipeFavorite.objects.create(user=self.user, recipe=r1)
+        RecipeFavorite.objects.create(user=self.user, recipe=r2)
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(SHOPPING_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        ingredients = response.data["ingredients"]
+        self.assertIn("zanahoria", ingredients)
+        self.assertIn("brócoli", ingredients)
+        self.assertEqual(ingredients, sorted(set(ingredients)))
+        self.assertEqual(len(response.data["recipes_included"]), 2)
+
+
+# ---------------------------------------------------------------------------
+# Weekly — health log cross-reference + skin alert + avg_glucose
+# ---------------------------------------------------------------------------
+
+class WeeklyHealthCrossTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("cross@test.com", daily_calorie_target=2000)
+        self.today = timezone.localdate()
+        self.client.force_authenticate(user=self.user)
+
+    def _make_health_log(self, user=None, date=None, **kwargs):
+        from apps.diary.models import DailyHealthLog
+        return DailyHealthLog.objects.create(
+            user=user or self.user,
+            date=date or self.today,
+            **kwargs,
         )
 
-    def test_properties(self):
-        log = WaterLog.objects.create(user=self.user, date=_today(), glasses=4)
-        self.assertFalse(log.goal_reached)
-        self.assertEqual(log.percentage, 50)
-        log.glasses = 8
-        self.assertTrue(log.goal_reached)
-        self.assertEqual(log.percentage, 100)
+    def test_days_array_has_seven_items(self):
+        response = self.client.get(WEEKLY_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("days", response.data)
+        self.assertEqual(len(response.data["days"]), 7)
 
-    def test_unique_together(self):
-        from django.db import IntegrityError
+    def test_days_include_required_fields(self):
+        make_day_log(self.user, self.today, entries=[default_entry()])
+        response = self.client.get(WEEKLY_URL)
+        day = response.data["days"][-1]
+        for field in ["date", "total_calories", "total_protein", "skin_status", "glucose_mg_dl"]:
+            self.assertIn(field, day)
 
-        WaterLog.objects.create(user=self.user, date=_today())
-        with self.assertRaises(IntegrityError):
-            WaterLog.objects.create(user=self.user, date=_today())
+    def test_days_without_log_have_null_health_fields(self):
+        response = self.client.get(WEEKLY_URL)
+        for day in response.data["days"]:
+            self.assertIsNone(day["skin_status"])
+            self.assertIsNone(day["glucose_mg_dl"])
+
+    def test_health_log_data_appears_in_day(self):
+        self._make_health_log(skin_status="moderate", glucose_mg_dl="95.5")
+        response = self.client.get(WEEKLY_URL)
+        today_day = response.data["days"][-1]
+        self.assertEqual(today_day["skin_status"], "moderate")
+        self.assertAlmostEqual(float(today_day["glucose_mg_dl"]), 95.5, places=1)
+
+    def test_day_calories_and_protein_match_entries(self):
+        make_day_log(
+            self.user, self.today,
+            entries=[default_entry(estimated_calories=600, protein_g=Decimal("45.0"))],
+        )
+        response = self.client.get(WEEKLY_URL)
+        today_day = response.data["days"][-1]
+        self.assertEqual(today_day["total_calories"], 600)
+        self.assertAlmostEqual(float(today_day["total_protein"]), 45.0, places=1)
+
+    def test_user_with_no_data_returns_200_and_zeros(self):
+        response = self.client.get(WEEKLY_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["avg_calories"], 0.0)
+        self.assertIsNone(response.data["skin_alert"])
+        self.assertEqual(response.data["days_logged"], 0)
+
+    def test_avg_glucose_present_for_diabetic_user(self):
+        diab = make_user("diab_cross@test.com", is_diabetica=True, daily_calorie_target=2000)
+        self._make_health_log(user=diab, glucose_mg_dl="110.0")
+        self.client.force_authenticate(user=diab)
+        response = self.client.get(WEEKLY_URL)
+        self.assertIn("avg_glucose", response.data)
+        self.assertAlmostEqual(float(response.data["avg_glucose"]), 110.0, places=1)
+
+    def test_avg_glucose_absent_for_non_diabetic_user(self):
+        response = self.client.get(WEEKLY_URL)
+        self.assertNotIn("avg_glucose", response.data)
+
+    def test_avg_glucose_none_when_diabetic_but_no_readings(self):
+        diab = make_user("diab_no_gl@test.com", is_diabetica=True, daily_calorie_target=2000)
+        self.client.force_authenticate(user=diab)
+        response = self.client.get(WEEKLY_URL)
+        self.assertIn("avg_glucose", response.data)
+        self.assertIsNone(response.data["avg_glucose"])
+
+    def test_skin_alert_none_when_fewer_than_three_bad_days(self):
+        for i in range(2):
+            self._make_health_log(date=self.today - timedelta(days=i), skin_status="moderate")
+        response = self.client.get(WEEKLY_URL)
+        self.assertIsNone(response.data["skin_alert"])
+
+    def test_skin_alert_fires_when_three_bad_days(self):
+        for i in range(3):
+            date = self.today - timedelta(days=i)
+            self._make_health_log(date=date, skin_status="moderate")
+            make_day_log(
+                self.user, date,
+                entries=[default_entry(food_name="pollo"), default_entry(food_name="arroz")],
+            )
+        response = self.client.get(WEEKLY_URL)
+        skin_alert = response.data["skin_alert"]
+        self.assertIsNotNone(skin_alert)
+        self.assertEqual(skin_alert["days_count"], 3)
+        self.assertIn("top_foods", skin_alert)
+        self.assertIn("message", skin_alert)
+
+    def test_skin_alert_top_foods_ordered_by_frequency(self):
+        for i in range(3):
+            date = self.today - timedelta(days=i)
+            self._make_health_log(date=date, skin_status="severe")
+            make_day_log(
+                self.user, date,
+                entries=[
+                    default_entry(food_name="pollo"),
+                    default_entry(food_name="pollo"),
+                    default_entry(food_name="arroz"),
+                    default_entry(food_name="salmón"),
+                ],
+            )
+        response = self.client.get(WEEKLY_URL)
+        top_foods = response.data["skin_alert"]["top_foods"]
+        self.assertEqual(top_foods[0], "pollo")
+        self.assertLessEqual(len(top_foods), 3)
+
+    def test_skin_alert_counts_severe_as_bad_day(self):
+        for i in range(3):
+            self._make_health_log(date=self.today - timedelta(days=i), skin_status="severe")
+        response = self.client.get(WEEKLY_URL)
+        self.assertIsNotNone(response.data["skin_alert"])
+
+    def test_skin_alert_ignores_clear_and_mild_days(self):
+        for i in range(3):
+            self._make_health_log(date=self.today - timedelta(days=i), skin_status="clear")
+        for i in range(3, 6):
+            self._make_health_log(date=self.today - timedelta(days=i), skin_status="mild")
+        response = self.client.get(WEEKLY_URL)
+        self.assertIsNone(response.data["skin_alert"])
+
+    def test_skin_alert_message_appended_to_alerts_list(self):
+        for i in range(3):
+            self._make_health_log(date=self.today - timedelta(days=i), skin_status="moderate")
+        response = self.client.get(WEEKLY_URL)
+        alerts = response.data["alerts"]
+        self.assertTrue(any("piel" in a.lower() for a in alerts))
+
+    def test_unauthenticated_returns_401(self):
+        from rest_framework.test import APIClient
+        anon = APIClient()
+        response = anon.get(WEEKLY_URL)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+# ---------------------------------------------------------------------------
+# Streak — structure and no-data guarantees
+# ---------------------------------------------------------------------------
+
+class StreakStructureTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("streakstruct@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def test_streak_response_has_required_keys(self):
+        response = self.client.get(STREAK_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        for key in ["current_streak", "longest_streak", "last_logged"]:
+            self.assertIn(key, response.data)
+
+    def test_user_with_no_data_streak_zero_and_null_last_logged(self):
+        response = self.client.get(STREAK_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["current_streak"], 0)
+        self.assertEqual(response.data["longest_streak"], 0)
+        self.assertIsNone(response.data["last_logged"])
+
+    def test_single_entry_today_streak_one(self):
+        make_day_log(self.user, timezone.localdate(), entries=[default_entry()])
+        response = self.client.get(STREAK_URL)
+        self.assertEqual(response.data["current_streak"], 1)
+        self.assertEqual(response.data["last_logged"], timezone.localdate())
+
+    def test_longest_streak_computed_correctly(self):
+        today = timezone.localdate()
+        # 4-day run ending yesterday, then gap, then today
+        for i in range(1, 5):
+            make_day_log(self.user, today - timedelta(days=i), entries=[default_entry()])
+        make_day_log(self.user, today, entries=[default_entry()])
+        response = self.client.get(STREAK_URL)
+        # current streak = 5 (today + 4 consecutive days before)
+        self.assertEqual(response.data["current_streak"], 5)
+        self.assertEqual(response.data["longest_streak"], 5)

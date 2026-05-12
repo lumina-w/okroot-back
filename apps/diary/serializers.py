@@ -1,160 +1,162 @@
+from decimal import Decimal
+
+from django.utils import timezone
 from rest_framework import serializers
 
-from apps.scanner.models import ScanEntry
+from apps.recipes.models import Recipe
 
-from .models import DailyHealthLog, MealEntry
-
-COPYABLE_FROM_SCAN = ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g")
+from .models import DailyHealthLog, DayLog, MealEntry
 
 
 class MealEntrySerializer(serializers.ModelSerializer):
+    date = serializers.DateField(source="day_log.date", read_only=True)
+
     class Meta:
         model = MealEntry
         fields = [
             "id",
-            "name",
-            "meal_type",
             "date",
-            "kcal",
+            "meal_type",
+            "food_name",
+            "estimated_calories",
             "protein_g",
             "carbs_g",
             "fat_g",
             "fiber_g",
-            "sugar_g",
-            "scan_entry",
-            "created_at",
+            "recipe",
+            "notes",
         ]
-        read_only_fields = ["id", "created_at"]
+        read_only_fields = fields
 
 
-class MealEntryCreateSerializer(serializers.ModelSerializer):
-    scan_entry = serializers.PrimaryKeyRelatedField(
-        queryset=ScanEntry.objects.all(),
-        required=False,
+class MealEntryWriteSerializer(serializers.ModelSerializer):
+    date = serializers.DateField(required=False)
+    recipe = serializers.PrimaryKeyRelatedField(
+        queryset=Recipe.objects.all(),
         allow_null=True,
+        required=False,
     )
-    name = serializers.CharField(max_length=200, required=False, allow_blank=True)
 
     class Meta:
         model = MealEntry
         fields = [
-            "name",
-            "meal_type",
             "date",
-            "kcal",
+            "meal_type",
+            "food_name",
+            "estimated_calories",
             "protein_g",
             "carbs_g",
             "fat_g",
             "fiber_g",
-            "sugar_g",
-            "scan_entry",
+            "recipe",
+            "notes",
         ]
+        extra_kwargs = {
+            "meal_type": {"required": False},
+            "food_name": {"required": False},
+            "estimated_calories": {"required": False, "allow_null": True, "min_value": 0},
+            "protein_g": {"required": False, "allow_null": True, "min_value": Decimal("0.0")},
+            "carbs_g": {"required": False, "allow_null": True, "min_value": Decimal("0.0")},
+            "fat_g": {"required": False, "allow_null": True, "min_value": Decimal("0.0")},
+            "fiber_g": {"required": False, "allow_null": True, "min_value": Decimal("0.0")},
+            "notes": {"required": False, "allow_blank": True},
+        }
 
-    def validate(self, attrs):
-        if not attrs.get("name") and not attrs.get("scan_entry"):
-            raise serializers.ValidationError(
-                {"name": "This field is required when no scan_entry is provided."}
-            )
-        return attrs
-
-    def validate_scan_entry(self, value):
-        if value is None:
-            return value
-        request = self.context.get("request")
-        if request and value.user_id != request.user.id:
-            raise serializers.ValidationError(
-                "Scan entry does not belong to current user."
-            )
+    def validate_food_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Food name is required.")
         return value
 
-    def create(self, validated_data):
-        scan = validated_data.get("scan_entry")
-        if scan is not None:
-            for field in COPYABLE_FROM_SCAN:
-                if validated_data.get(field) is None:
-                    scan_value = getattr(scan, field)
-                    if scan_value is not None:
-                        validated_data[field] = scan_value
-            if not validated_data.get("name"):
-                validated_data["name"] = scan.product_name or f"Scan #{scan.pk}"
-        return super().create(validated_data)
+    def validate_notes(self, value):
+        return value.strip()
+
+    def validate(self, attrs):
+        if self.instance is None:
+            missing_fields = [
+                field for field in ["meal_type", "food_name"] if field not in attrs
+            ]
+            if missing_fields:
+                raise serializers.ValidationError(
+                    {field: "This field is required." for field in missing_fields}
+                )
+        return attrs
+
+    def update(self, instance, validated_data):
+        date = validated_data.pop("date", None)
+        if date is not None:
+            day_log, _ = DayLog.objects.get_or_create(
+                user=instance.day_log.user,
+                date=date,
+            )
+            instance.day_log = day_log
+
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+
+        instance.save()
+        return instance
 
 
-class MealEntryUpdateSerializer(serializers.ModelSerializer):
+class DayLogSerializer(serializers.ModelSerializer):
+    entries = MealEntrySerializer(many=True, read_only=True)
+    total_calories = serializers.SerializerMethodField()
+    total_protein = serializers.SerializerMethodField()
+    total_carbs = serializers.SerializerMethodField()
+    total_fat = serializers.SerializerMethodField()
+    total_fiber = serializers.SerializerMethodField()
+
     class Meta:
-        model = MealEntry
+        model = DayLog
         fields = [
-            "name",
-            "meal_type",
+            "id",
             "date",
-            "kcal",
-            "protein_g",
-            "carbs_g",
-            "fat_g",
-            "fiber_g",
-            "sugar_g",
+            "entries",
+            "total_calories",
+            "total_protein",
+            "total_carbs",
+            "total_fat",
+            "total_fiber",
         ]
+        read_only_fields = fields
+
+    def get_total_calories(self, obj):
+        return obj.total_calories
+
+    def get_total_protein(self, obj):
+        return obj.total_protein
+
+    def get_total_carbs(self, obj):
+        return obj.total_carbs
+
+    def get_total_fat(self, obj):
+        return obj.total_fat
+
+    def get_total_fiber(self, obj):
+        return obj.total_fiber
 
 
-class MacroTotalsSerializer(serializers.Serializer):
-    kcal = serializers.IntegerField()
-    protein_g = serializers.FloatField()
-    carbs_g = serializers.FloatField()
-    fat_g = serializers.FloatField()
-    fiber_g = serializers.FloatField()
-    sugar_g = serializers.FloatField()
-
-
-class MealEntrySummarySerializer(serializers.Serializer):
-    id = serializers.IntegerField()
-    name = serializers.CharField()
-    kcal = serializers.IntegerField(allow_null=True)
-    protein_g = serializers.FloatField(allow_null=True)
-    carbs_g = serializers.FloatField(allow_null=True)
-    fat_g = serializers.FloatField(allow_null=True)
-    fiber_g = serializers.FloatField(allow_null=True)
-    sugar_g = serializers.FloatField(allow_null=True)
-
-
-class WeeklyDayTotalsSerializer(serializers.Serializer):
+class WeekDaySerializer(serializers.Serializer):
     date = serializers.DateField()
-    totals = MacroTotalsSerializer()
+    total_calories = serializers.IntegerField()
+    total_protein = serializers.DecimalField(max_digits=8, decimal_places=1)
+    total_carbs = serializers.DecimalField(max_digits=8, decimal_places=1)
+    total_fat = serializers.DecimalField(max_digits=8, decimal_places=1)
+    total_fiber = serializers.DecimalField(max_digits=8, decimal_places=1)
+    entries_count = serializers.IntegerField()
 
 
-class DailySummarySerializer(serializers.Serializer):
-    date = serializers.DateField()
-    totals = MacroTotalsSerializer()
-    daily_calorie_target = serializers.IntegerField(allow_null=True)
-    by_meal_type = serializers.DictField(
-        child=MealEntrySummarySerializer(many=True),
-        help_text="Keys: breakfast | lunch | dinner | snack.",
-    )
-
-
-class WeeklySummarySerializer(serializers.Serializer):
-    start_date = serializers.DateField()
-    end_date = serializers.DateField()
-    totals = MacroTotalsSerializer()
-    daily_calorie_target = serializers.IntegerField(allow_null=True)
-    days = WeeklyDayTotalsSerializer(many=True)
-
-
-class DailySummaryResponseSerializer(serializers.Serializer):
-    data = DailySummarySerializer()
-    message = serializers.CharField()
-
-
-class WeeklySummaryResponseSerializer(serializers.Serializer):
-    data = WeeklySummarySerializer()
-    message = serializers.CharField()
+class WeekSummarySerializer(serializers.Serializer):
+    days = WeekDaySerializer(many=True)
 
 
 class DailyHealthLogSerializer(serializers.ModelSerializer):
+    date = serializers.DateField(required=False)
+
     class Meta:
         model = DailyHealthLog
         fields = [
             "id",
-            "user",
             "date",
             "skin_status",
             "glucose_mg_dl",
@@ -163,37 +165,37 @@ class DailyHealthLogSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "user", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at"]
 
     def validate_energy_level(self, value):
         if value is not None and not (1 <= value <= 5):
-            raise serializers.ValidationError("Must be between 1 and 5.")
+            raise serializers.ValidationError("energy_level debe ser entre 1 y 5.")
         return value
 
+    def validate_glucose_mg_dl(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError("La glucosa no puede ser negativa.")
+        return value
 
-class WeeklyHealthDaySerializer(serializers.Serializer):
-    date = serializers.DateField()
-    log = DailyHealthLogSerializer(allow_null=True)
-
-
-class WeeklyHealthDataSerializer(serializers.Serializer):
-    start_date = serializers.DateField()
-    end_date = serializers.DateField()
-    days = WeeklyHealthDaySerializer(many=True)
-    glucose_avg = serializers.DecimalField(
-        max_digits=5,
-        decimal_places=1,
-        allow_null=True,
-        required=False,
-        help_text="Only present when user.is_diabetica is True.",
-    )
-
-
-class WeeklyHealthResponseSerializer(serializers.Serializer):
-    data = WeeklyHealthDataSerializer()
-    message = serializers.CharField()
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if request and getattr(request.user, "is_diabetica", False):
+            from collections import OrderedDict
+            reordered = OrderedDict()
+            reordered["glucose_mg_dl"] = data.get("glucose_mg_dl")
+            for key, value in data.items():
+                if key != "glucose_mg_dl":
+                    reordered[key] = value
+            return reordered
+        return data
 
 
-class DailyHealthResponseSerializer(serializers.Serializer):
-    data = DailyHealthLogSerializer(allow_null=True)
-    message = serializers.CharField()
+class DateQuerySerializer(serializers.Serializer):
+    date = serializers.DateField(required=False)
+
+
+def get_requested_date(request):
+    serializer = DateQuerySerializer(data=request.query_params)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data.get("date", timezone.localdate())

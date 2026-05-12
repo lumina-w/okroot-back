@@ -11,10 +11,6 @@ urlpatterns = [
     path("me/", views.MeView.as_view(), name="auth-me"),
     path("profile/", views.ProfileUpdateView.as_view(), name="auth-profile"),
     path("onboarding/", views.OnboardingView.as_view(), name="auth-onboarding"),
-    path("triggers/", views.UserTriggerListView.as_view(), name="auth-triggers"),
-    path(
-        "triggers/<int:pk>/",
-        views.UserTriggerDetailView.as_view(),
-        name="auth-trigger-detail",
-    ),
+    path("triggers/", views.UserTriggerListCreateView.as_view(), name="user-triggers"),
+    path("triggers/<int:pk>/", views.UserTriggerDeleteView.as_view(), name="user-trigger-detail"),
 ]

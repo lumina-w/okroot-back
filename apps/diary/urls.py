@@ -3,14 +3,14 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path("entries/", views.MealEntryListView.as_view(), name="diary-entries"),
+    path("health/week/", views.DailyHealthLogWeekView.as_view(), name="diary-health-week"),
+    path("health/", views.DailyHealthLogView.as_view(), name="diary-health"),
+    path("", views.DayLogView.as_view(), name="diary-day-log"),
+    path("entries/", views.MealEntryCreateView.as_view(), name="diary-entry-create"),
     path(
         "entries/<int:pk>/",
         views.MealEntryDetailView.as_view(),
         name="diary-entry-detail",
     ),
-    path("summary/", views.DailySummaryView.as_view(), name="diary-summary-daily"),
-    path("summary/week/", views.WeeklySummaryView.as_view(), name="diary-summary-week"),
-    path("health/", views.DailyHealthView.as_view(), name="diary-health-daily"),
-    path("health/week/", views.WeeklyHealthView.as_view(), name="diary-health-week"),
+    path("week/", views.WeekSummaryView.as_view(), name="diary-week"),
 ]
