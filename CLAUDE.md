@@ -113,7 +113,7 @@ never inline the formula anywhere else.
   Diary (MealEntry + DailyHealthLog), Recipes (Recipe + RecipeIngredient
   + RecipeFavorite + shopping list)
 - Phase 2 ⏳ — Recipe curation, "what's in my fridge" feature
-- Phase 3 ⏳ — Insights dashboard, glycemic index, water tracker
+- Phase 3 ✅ — Insights (weekly, streak, glycemic, water)
 - Phase 4 ⏳ — Monetization, MercadoPago, Stripe
 
 ### Per-app status
@@ -133,7 +133,13 @@ never inline the formula anywhere else.
   shopping list aggregation, `?local_only=` filter that respects
   `user.prefer_local_ingredients`. Pending: full curation tooling and
   "what's in my fridge".
-- `apps/insights` ⏳ — placeholder (Phase 3).
+- `apps/insights` ✅ — `WaterLog` model + 4 endpoints:
+  `GET /api/insights/weekly/` (7-day macros + protein/fiber alerts +
+  diabetic skin-status correlation), `GET /api/insights/streak/`
+  (consecutive days with MealEntry), `GET /api/insights/glycemic/`
+  (estimated GL with default GI=60, diabetic-only 403),
+  `GET|PATCH /api/insights/water/` (glasses 0–8, % to goal).
+  Estimates are informational, not medical.
 
 ## Deployment target
 
