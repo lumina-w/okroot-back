@@ -114,6 +114,10 @@ SPECTACULAR_SETTINGS = {
     ),
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "ActivityLevelEnum": "apps.users.models.User.ACTIVITY_CHOICES",
+        "FitGoalEnum": "apps.users.models.User.FIT_GOAL_CHOICES",
+    },
 }
 
 SIMPLE_JWT = {

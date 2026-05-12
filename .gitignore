@@ -13,3 +13,5 @@ staticfiles/
 dist/
 build/
 .pytest_cache/
+.coverage
+htmlcov/

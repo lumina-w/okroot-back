@@ -34,6 +34,7 @@ def _parse_date(value):
 class MealEntryListView(APIView):
     serializer_class = MealEntrySerializer
 
+    @extend_schema(operation_id="diary_entries_list")
     def get(self, request):
         qs = MealEntry.objects.filter(user=request.user)
         date_str = request.query_params.get("date")
