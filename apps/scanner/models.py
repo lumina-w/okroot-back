@@ -3,6 +3,13 @@ from django.db import models
 
 
 class ScanEntry(models.Model):
+    RISK_LEVEL_CHOICES = [
+        ('safe', 'safe'),
+        ('trace_risk', 'trace_risk'),
+        ('contains', 'contains'),
+        ('unknown', 'unknown'),
+    ]
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -26,6 +33,14 @@ class ScanEntry(models.Model):
     ingredients = models.TextField(blank=True)
     contains_gluten = models.BooleanField(null=True, blank=True)
     contains_lactose = models.BooleanField(null=True, blank=True)
+
+    # Risk assessment
+    risk_level = models.CharField(
+        max_length=20, choices=RISK_LEVEL_CHOICES, null=True, blank=True,
+    )
+    cross_contamination_warning = models.BooleanField(default=False)
+    triggered_conditions = models.JSONField(default=list, blank=True)
+    hidden_ingredients = models.JSONField(default=list, blank=True)
 
     raw_response = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

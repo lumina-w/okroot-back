@@ -41,3 +41,36 @@ class MealEntry(models.Model):
 
     def __str__(self):
         return f'{self.name} ({self.meal_type}, {self.date})'
+
+
+class DailyHealthLog(models.Model):
+    SKIN_STATUS_CHOICES = [
+        ('clear', 'clear'),
+        ('mild', 'mild'),
+        ('moderate', 'moderate'),
+        ('severe', 'severe'),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='health_logs',
+    )
+    date = models.DateField()
+    skin_status = models.CharField(
+        max_length=20, choices=SKIN_STATUS_CHOICES, null=True, blank=True,
+    )
+    glucose_mg_dl = models.DecimalField(
+        max_digits=5, decimal_places=1, null=True, blank=True,
+    )
+    energy_level = models.PositiveSmallIntegerField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ['user', 'date']
+        ordering = ['-date']
+
+    def __str__(self):
+        return f'{self.user.email} — {self.date}'

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
 from django.db import models
 
@@ -52,6 +53,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     tdee_kcal = models.IntegerField(null=True, blank=True)
     daily_calorie_target = models.IntegerField(null=True, blank=True)
 
+    # Preferences
+    prefer_local_ingredients = models.BooleanField(default=False)
+
     # Plan
     is_pro = models.BooleanField(default=False)
 
@@ -67,3 +71,29 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return self.email
+
+
+class UserTrigger(models.Model):
+    CONDITION_CHOICES = [
+        ('celiac', 'celiac'),
+        ('diabetes', 'diabetes'),
+        ('lactose', 'lactose'),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='triggers',
+    )
+    ingredient_name = models.CharField(max_length=200)
+    condition = models.CharField(max_length=20, choices=CONDITION_CHOICES)
+    confirmed = models.BooleanField(default=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ['user', 'ingredient_name', 'condition']
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.user.email} → {self.ingredient_name} ({self.condition})'
