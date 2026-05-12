@@ -108,11 +108,32 @@ never inline the formula anywhere else.
 
 ## Phase status
 
-- Phase 0 🔄 — Project setup, custom User model, JWT auth, TDEE calculation
-- Phase 1 ⏳ — Scanner, Diary, Recipes
+- Phase 0 ✅ — Project setup, custom User model, JWT auth, TDEE calculation
+- Phase 1 ✅ — Scanner (Anthropic vision + trigger-aware risk model),
+  Diary (MealEntry + DailyHealthLog), Recipes (Recipe + RecipeIngredient
+  + RecipeFavorite + shopping list)
 - Phase 2 ⏳ — Recipe curation, "what's in my fridge" feature
 - Phase 3 ⏳ — Insights dashboard, glycemic index, water tracker
 - Phase 4 ⏳ — Monetization, MercadoPago, Stripe
+
+### Per-app status
+
+- `apps/users` ✅ — auth (register/login/refresh/logout/me/profile/onboarding),
+  custom User with `prefer_local_ingredients`, `UserTrigger` model and
+  `GET/POST/DELETE /api/auth/triggers/`.
+- `apps/scanner` ✅ — `ScanEntry` with `risk_level`,
+  `cross_contamination_warning`, `triggered_conditions`,
+  `hidden_ingredients`; trigger-aware system prompt builder +
+  deterministic substring post-process; endpoints `scan/`, `history/`,
+  `<id>/`.
+- `apps/diary` ✅ — `MealEntry` (CRUD + daily/weekly nutrition summary)
+  and `DailyHealthLog` (GET/POST upsert + 7-day summary with conditional
+  `glucose_avg` when `is_diabetica`).
+- `apps/recipes` 🔄 — `Recipe` stub, `RecipeIngredient`, `RecipeFavorite`,
+  shopping list aggregation, `?local_only=` filter that respects
+  `user.prefer_local_ingredients`. Pending: full curation tooling and
+  "what's in my fridge".
+- `apps/insights` ⏳ — placeholder (Phase 3).
 
 ## Deployment target
 
