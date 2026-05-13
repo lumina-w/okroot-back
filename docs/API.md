@@ -1,61 +1,872 @@
-# API supplements
+# Root API — endpoint reference
 
-The canonical API reference is generated from the DRF schema and rendered in
-Swagger UI at `/api/schema/swagger/`. This file collects extended documentation
-for behaviour that isn't fully captured by the schema (idempotency, batch
-semantics, etc.).
+Esta es la referencia técnica de todos los endpoints. La doc viva
+(generada por drf-spectacular) está en:
+
+- Swagger UI: `/api/schema/swagger/`
+- ReDoc: `/api/schema/redoc/`
+- JSON schema: `/api/schema/`
+
+## Convenciones generales
+
+**Base URL:** `https://root.up.railway.app/api/` (prod) ·
+`http://127.0.0.1:8000/api/` (dev).
+
+**Autenticación:** JWT vía SimpleJWT.
+
+```http
+Authorization: Bearer <access_token>
+```
+
+**Lifetimes (hardcoded):** access 60 min · refresh 7 días, rotativo
+(el viejo se blacklistea cuando se usa).
+
+**Envelope de respuesta:**
+
+```json
+// Éxito
+{ "data": ..., "message": "..." }
+
+// Error
+{ "error": "...", "detail": "..." }
+```
+
+**Throttling:** 20/h anon · 200/h user (DRF). Login adicionalmente
+protegido por django-axes (5 intentos / 10 min por IP → 429).
 
 ---
 
-## Offline sync
+## `users` — `/api/auth/`
 
-### Goal
+### POST /api/auth/register/
 
-The PWA frontend (`wavival/root-web`) buffers create operations made while
-the device is offline. When the device reconnects it drains its queue
-through the backend, expecting:
+Registra un nuevo usuario y devuelve un par de tokens JWT.
 
-- exactly-once semantics per client-generated key (replays do not duplicate),
-- first-in-first-out processing,
-- per-operation error reporting (one bad op does not kill the whole batch),
-- a 401 on JWT expiry so the user is forced to re-authenticate (no
-  silent re-issuing).
+**Autenticación:** No requerida.
 
-### Idempotency key
-
-Every offline-capable POST accepts an `idempotency_key` field (UUID v4,
-generated client-side). The backend treats `(user, idempotency_key)` as the
-de-duplication key:
-
-- If no row matches → create the entity, stamp `idempotency_key` and
-  `synced_at`, return `201`.
-- If a row already matches → return the existing entity unchanged.
-
-Idempotency is implemented in each app's `services.py`. Views and
-serializers only forward the key.
-
-The supported endpoints are:
-
-| Endpoint                                  | Stored on             |
-| ----------------------------------------- | --------------------- |
-| `POST /api/scanner/analyze/`              | `ScanEntry`           |
-| `POST /api/diary/entries/`                | `MealEntry`           |
-| `POST /api/recipes/{id}/favorite/`        | `RecipeFavorite`      |
-
-Each model gained two columns: `idempotency_key` (UUID, unique, nullable)
-and `synced_at` (DateTime, nullable). Rows created via the regular online
-flow (without an idempotency key) leave both NULL.
-
-### Batch endpoint
-
-```
-POST /api/sync/batch/
-Authorization: Bearer <access_token>
-Content-Type: application/json
+**Request body:**
+```json
+{
+  "email": "usuario@example.com",
+  "name": "Valentina",
+  "password": "min8chars"
+}
 ```
 
-**Request**
+**Response 201:**
+```json
+{
+  "access": "...",
+  "refresh": "...",
+  "user": {
+    "id": 1,
+    "email": "usuario@example.com",
+    "name": "Valentina",
+    "is_celiaca": false,
+    "is_diabetica": false,
+    "is_lactosa": false,
+    "fit_goal": "none",
+    "weight_kg": null,
+    "height_cm": null,
+    "age": null,
+    "activity_level": "sedentary",
+    "tdee_kcal": null,
+    "daily_calorie_target": null,
+    "is_pro": false,
+    "prefer_local_ingredients": false,
+    "onboarding_complete": false,
+    "date_joined": "2026-05-13T17:38:26Z"
+  }
+}
+```
 
+**Errores:** `400` (email ya existe, contraseña corta, datos inválidos).
+
+---
+
+### POST /api/auth/login/
+
+Autentica y devuelve tokens. Protegido por django-axes.
+
+**Autenticación:** No requerida.
+
+**Request body:**
+```json
+{ "email": "usuario@example.com", "password": "..." }
+```
+
+**Response 200:** mismo shape que `/register/` (access + refresh + user).
+
+**Errores:** `400` (request mal formado), `401` (credenciales inválidas),
+`429` (5 intentos fallidos en 10 min — bloqueo por IP).
+
+---
+
+### POST /api/auth/refresh/
+
+Rota el refresh token. El refresh anterior queda blacklisted.
+
+**Autenticación:** No requerida.
+
+**Request body:**
+```json
+{ "refresh": "<refresh_token>" }
+```
+
+**Response 200:**
+```json
+{ "access": "<new_access>", "refresh": "<new_refresh>" }
+```
+
+**Errores:** `401` (refresh inválido, expirado o ya blacklisted).
+
+---
+
+### POST /api/auth/logout/
+
+Blacklistea el refresh token actual.
+
+**Autenticación:** Requerida.
+
+**Request body:**
+```json
+{ "refresh": "<refresh_token>" }
+```
+
+**Response 200:**
+```json
+{ "data": null, "message": "Logged out successfully." }
+```
+
+**Errores:** `400` (falta `refresh` o token inválido), `401`.
+
+---
+
+### GET /api/auth/me/
+
+Devuelve el perfil del usuario autenticado.
+
+**Autenticación:** Requerida.
+
+**Response 200:**
+```json
+{
+  "data": { ... mismo shape que `user` en /register/ ... },
+  "message": "User profile retrieved."
+}
+```
+
+**Errores:** `401`.
+
+---
+
+### PATCH /api/auth/profile/
+
+Actualiza campos del perfil. Recalcula TDEE y `daily_calorie_target`
+automáticamente si cambia algún input (`weight_kg`, `height_cm`, `age`,
+`activity_level`, `fit_goal`).
+
+**Autenticación:** Requerida.
+
+**Request body** (todos opcionales):
+```json
+{
+  "name": "...",
+  "weight_kg": 65,
+  "height_cm": 168,
+  "age": 28,
+  "activity_level": "moderate",
+  "fit_goal": "reduce_fat",
+  "is_celiaca": true,
+  "is_diabetica": false,
+  "is_lactosa": false,
+  "prefer_local_ingredients": false
+}
+```
+
+**Response 200:** perfil actualizado, mismo shape que `/me/`.
+
+**Errores:** `400` (valores inválidos), `401`.
+
+---
+
+### POST /api/auth/onboarding/
+
+Completa el flujo de onboarding nutricional. Setea condiciones, datos
+físicos y fit goal en una sola llamada, calcula TDEE + target calórico,
+y marca `onboarding_complete = true`.
+
+**Autenticación:** Requerida.
+
+**Request body:**
+```json
+{
+  "weight_kg": 65,
+  "height_cm": 168,
+  "age": 28,
+  "activity_level": "moderate",
+  "fit_goal": "reduce_fat",
+  "is_celiaca": true,
+  "is_diabetica": false,
+  "is_lactosa": false
+}
+```
+
+**Response 200:** perfil completo con `tdee_kcal` y
+`daily_calorie_target` calculados.
+
+**Errores:** `400`, `401`.
+
+---
+
+### GET /api/auth/triggers/
+
+Lista los `UserTrigger` del usuario (ingredientes que le producen
+reacción confirmada).
+
+**Autenticación:** Requerida.
+
+**Response 200:**
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "ingredient_name": "maltodextrina",
+      "condition": "celiac",
+      "confirmed": true,
+      "notes": "",
+      "created_at": "2026-05-13T17:38:26Z"
+    }
+  ],
+  "message": "Triggers retrieved."
+}
+```
+
+---
+
+### POST /api/auth/triggers/
+
+Crea un nuevo trigger. Único por `(user, ingredient_name, condition)`.
+
+**Autenticación:** Requerida.
+
+**Request body:**
+```json
+{
+  "ingredient_name": "maltodextrina",
+  "condition": "celiac",
+  "confirmed": true,
+  "notes": ""
+}
+```
+
+Choices de `condition`: `celiac`, `diabetes`, `lactose`.
+
+**Response 201:** el trigger creado.
+
+**Errores:** `400` (datos inválidos o trigger duplicado), `401`.
+
+---
+
+### DELETE /api/auth/triggers/{pk}/
+
+Borra un trigger del usuario actual.
+
+**Autenticación:** Requerida.
+
+**Response 204:** sin body.
+
+**Errores:** `401`, `404` (no existe o no le pertenece).
+
+---
+
+## `scanner` — `/api/scanner/`
+
+### POST /api/scanner/analyze/
+
+Analiza la etiqueta nutricional de un producto vía Anthropic. Aplica
+overrides de triggers personales del usuario al resultado.
+
+**Autenticación:** Requerida.
+
+**Rate limit:** 10 escaneos / 24 h para usuarios free (`is_pro=false`).
+Sin límite para `is_pro=true`.
+
+**Request body:**
+```json
+{
+  "image_base64": "<base64-encoded image>",
+  "media_type": "image/jpeg",
+  "idempotency_key": "uuid-v4-optional"
+}
+```
+
+`media_type` ∈ `image/jpeg`, `image/png`, `image/webp`. La imagen no
+puede superar 5 MB ni tener magic bytes inválidos.
+
+**Response 201:**
+```json
+{
+  "data": {
+    "id": 1,
+    "product_name": "Galletas",
+    "verdict": "ok",
+    "risk_level": "safe",
+    "cross_contamination_warning": false,
+    "triggered_conditions": [],
+    "hidden_ingredients": [],
+    "analysis_text": "Producto apto. ...",
+    "thumbnail_url": "",
+    "tokens_used": 230,
+    "idempotency_key": "uuid...",
+    "synced_at": "2026-05-13T18:00:00Z",
+    "created_at": "2026-05-13T18:00:00Z"
+  },
+  "message": "Scan analysis created."
+}
+```
+
+`verdict`: `ok` · `caution` · `no` · `unknown`.
+`risk_level`: `safe` · `trace_risk` · `contains` · `unknown`.
+Si Anthropic falla, devuelve `201` con `verdict=unknown` y
+`analysis_text` con mensaje de fallback — nunca `5xx`.
+
+**Errores:** `400` (imagen inválida), `401`, `429` (límite diario),
+`503` (error catastrófico al construir la respuesta).
+
+---
+
+### GET /api/scanner/history/
+
+Lista paginada de los escaneos del usuario.
+
+**Autenticación:** Requerida.
+
+**Query params:** `page` (default 1). Page size: 10.
+
+**Response 200:** respuesta paginada estándar de DRF:
+```json
+{
+  "count": 25,
+  "next": "...?page=2",
+  "previous": null,
+  "results": [ { ... ScanEntry ... } ]
+}
+```
+
+---
+
+### GET /api/scanner/history/{pk}/
+
+Trae un escaneo específico.
+
+**Autenticación:** Requerida.
+
+**Response 200:** envelope con `data: ScanEntry`.
+
+**Errores:** `401`, `403` (no le pertenece), `404`.
+
+---
+
+### DELETE /api/scanner/history/{pk}/
+
+Borra un escaneo.
+
+**Autenticación:** Requerida.
+
+**Response 204.**
+
+**Errores:** `401`, `403`, `404`.
+
+---
+
+## `diary` — `/api/diary/`
+
+### GET /api/diary/
+
+Trae el `DayLog` de una fecha (o crea uno vacío). Incluye todas las
+`MealEntry` del día más totales agregados.
+
+**Autenticación:** Requerida.
+
+**Query params:** `date=YYYY-MM-DD` (default: hoy).
+
+**Response 200:**
+```json
+{
+  "data": {
+    "id": 1,
+    "date": "2026-05-13",
+    "entries": [ { ... MealEntry ... } ],
+    "total_calories": 1850,
+    "total_protein": "120.0",
+    "total_carbs": "180.0",
+    "total_fat": "55.0",
+    "total_fiber": "30.0"
+  },
+  "message": "Day log retrieved."
+}
+```
+
+---
+
+### POST /api/diary/entries/
+
+Crea una `MealEntry`. Si `date` no se pasa, usa hoy.
+
+**Autenticación:** Requerida.
+
+**Request body:**
+```json
+{
+  "date": "2026-05-13",
+  "meal_type": "lunch",
+  "food_name": "Pollo con quinoa",
+  "estimated_calories": 520,
+  "protein_g": "45.0",
+  "carbs_g": "55.0",
+  "fat_g": "12.0",
+  "fiber_g": "8.0",
+  "recipe": 42,
+  "notes": "",
+  "idempotency_key": "uuid-v4-optional"
+}
+```
+
+`meal_type` ∈ `breakfast`, `lunch`, `dinner`, `snack`. Sólo `meal_type` y
+`food_name` son obligatorios; el resto es opcional.
+
+**Response 201:** la entrada creada (envelope).
+
+**Errores:** `400`, `401`.
+
+---
+
+### GET /api/diary/entries/{pk}/
+
+Trae una `MealEntry` por id.
+
+**Errores:** `401`, `403` (no le pertenece), `404`.
+
+---
+
+### PATCH /api/diary/entries/{pk}/
+
+Update parcial. `idempotency_key` se ignora en update (inmutable).
+
+**Errores:** `400`, `401`, `403`, `404`.
+
+---
+
+### DELETE /api/diary/entries/{pk}/
+
+Borra la entrada. **Response 204.**
+
+**Errores:** `401`, `403`, `404`.
+
+---
+
+### GET /api/diary/week/
+
+Resumen agregado de los últimos 7 días (anclados en hoy). Devuelve un
+array de 7 entradas con macros totales por día.
+
+**Autenticación:** Requerida.
+
+**Response 200:**
+```json
+{
+  "data": {
+    "days": [
+      {
+        "date": "2026-05-07",
+        "total_calories": 1850,
+        "total_protein": "120.0",
+        "total_carbs": "180.0",
+        "total_fat": "55.0",
+        "total_fiber": "30.0",
+        "entries_count": 4
+      }
+    ]
+  },
+  "message": "Week summary retrieved."
+}
+```
+
+---
+
+### GET /api/diary/health/
+
+Trae el `DailyHealthLog` de una fecha. Hace `get_or_create`, así que
+siempre devuelve un log (con todos los campos null si no existía).
+
+**Autenticación:** Requerida.
+
+**Query params:** `date=YYYY-MM-DD` (default: hoy).
+
+**Response 200:**
+```json
+{
+  "data": {
+    "id": 1,
+    "date": "2026-05-13",
+    "skin_status": "clear",
+    "glucose_mg_dl": "95.0",
+    "energy_level": 4,
+    "notes": "",
+    "created_at": "...",
+    "updated_at": "..."
+  },
+  "message": "Health log retrieved."
+}
+```
+
+Si el user es `is_diabetica=True`, `glucose_mg_dl` aparece primero en el
+orden de las claves.
+
+**Errores:** `400` (fecha mal formada), `401`.
+
+---
+
+### POST /api/diary/health/
+
+Upsert del `DailyHealthLog` del día. `update_or_create` por `(user, date)`.
+
+**Autenticación:** Requerida.
+
+**Request body:**
+```json
+{
+  "date": "2026-05-13",
+  "skin_status": "mild",
+  "glucose_mg_dl": "95.5",
+  "energy_level": 4,
+  "notes": "..."
+}
+```
+
+`skin_status` ∈ `clear`, `mild`, `moderate`, `severe`.
+`energy_level` ∈ 1..5.
+
+**Response:** `201` si se creó, `200` si se actualizó.
+
+**Errores:** `400`, `401`.
+
+---
+
+### GET /api/diary/health/week/
+
+Última semana de health logs (7 días terminando hoy). Devuelve un objeto
+plano por día. Para diabéticos, agrega `avg_glucose` con el promedio de
+las lecturas no nulas.
+
+**Autenticación:** Requerida.
+
+**Response 200:**
+```json
+{
+  "data": {
+    "days": [
+      {
+        "id": 1,
+        "date": "2026-05-07",
+        "skin_status": "clear",
+        "glucose_mg_dl": null,
+        "energy_level": 4,
+        "notes": "",
+        "created_at": "...",
+        "updated_at": "..."
+      }
+    ],
+    "avg_glucose": 110.0
+  },
+  "message": "Health week retrieved."
+}
+```
+
+`avg_glucose` solo aparece para usuarios `is_diabetica=True`.
+
+---
+
+## `recipes` — `/api/recipes/`
+
+Todas las listas auto-filtran por las condiciones del usuario:
+
+- `is_celiaca=True` → solo `is_sin_tacc=True`
+- `is_lactosa=True` → solo `is_sin_lactosa=True`
+- `is_diabetica=True` → solo `is_sin_azucar=True`
+- `prefer_local_ingredients=True` → excluye recetas con
+  `requires_specialty_ingredients=True`
+
+Esto se aplica antes de cualquier filtro de query param.
+
+### GET /api/recipes/
+
+Lista paginada de recetas. Page size: 12.
+
+**Autenticación:** Requerida.
+
+**Query params (todos opcionales):**
+
+| Param         | Tipo     | Notas                                      |
+| ------------- | -------- | ------------------------------------------ |
+| `meal_type`   | enum     | `breakfast`, `lunch`, `dinner`, `snack`    |
+| `min_protein` | decimal  | proteína mínima en gramos                  |
+| `max_prep`    | int      | tiempo de preparación máximo (min)         |
+| `difficulty`  | enum     | `easy` o `medium`                          |
+| `bajo_ig`     | bool     | solo recetas `is_bajo_ig=True`             |
+| `favorites`   | bool     | solo recetas favoriteadas por el user      |
+| `local_only`  | bool     | excluye specialty (igual que la preferencia del user) |
+
+**Response 200:** paginada DRF (`count` / `next` / `previous` / `results`).
+Para usuarios diabéticos, además agrega header
+`X-Glycemic-Note: Las recetas mostradas son aptas para control glucémico...`.
+
+**Errores:** `400` (filtros mal formados), `401`.
+
+---
+
+### GET /api/recipes/{pk}/
+
+Detalle de una receta. Solo devuelve recetas que pasen el auto-filtro
+del usuario.
+
+**Response 200:** envelope con `data: Recipe`.
+
+**Errores:** `401`, `404`.
+
+---
+
+### POST /api/recipes/{pk}/favorite/
+
+Agrega una receta a favoritos. Idempotente — re-postear es seguro.
+
+**Autenticación:** Requerida.
+
+**Request body (opcional):**
+```json
+{ "idempotency_key": "uuid-v4-optional" }
+```
+
+**Response 201** si se creó, **200** si ya estaba en favoritos.
+```json
+{
+  "data": {
+    "id": 7,
+    "recipe": 42,
+    "idempotency_key": "uuid...",
+    "synced_at": "..."
+  },
+  "message": "Agregado a favoritos."
+}
+```
+
+**Errores:** `401`, `404`.
+
+---
+
+### DELETE /api/recipes/{pk}/favorite/
+
+Saca la receta de favoritos. **Response 204.**
+
+**Errores:** `401`, `404` (no estaba favoriteada).
+
+---
+
+### GET /api/recipes/shopping-list/
+
+Genera shopping list automáticamente: ingredientes de favoritos +
+recetas usadas en `MealEntry` de los últimos 7 días, deduplicados y
+categorizados.
+
+**Autenticación:** Requerida.
+
+**Response 200:**
+```json
+{
+  "data": {
+    "generated_at": "2026-05-13T18:00:00Z",
+    "total_items": 12,
+    "categories": {
+      "proteínas": ["pollo", "huevo"],
+      "verduras": ["espinaca"],
+      "carbohidratos": ["quinoa", "arroz"],
+      "grasas": ["aceite de oliva"],
+      "otros": []
+    }
+  },
+  "message": "Shopping list generated."
+}
+```
+
+---
+
+## `insights` — `/api/insights/`
+
+### GET /api/insights/weekly/
+
+Resumen semanal de nutrición: promedios de macros, días en target,
+streak actual, alertas, skin alert y (para diabéticos) `avg_glucose`.
+
+**Autenticación:** Requerida.
+
+**Response 200:**
+```json
+{
+  "data": {
+    "date_from": "2026-05-07",
+    "date_to": "2026-05-13",
+    "days": [
+      {
+        "date": "2026-05-07",
+        "total_calories": 1850,
+        "total_protein": 120.0,
+        "skin_status": "clear",
+        "glucose_mg_dl": null
+      }
+    ],
+    "avg_calories": 1900.0,
+    "avg_protein": 115.5,
+    "avg_carbs": 180.0,
+    "avg_fat": 55.0,
+    "avg_fiber": 28.5,
+    "days_on_target_calories": 5,
+    "days_on_target_protein": 6,
+    "days_logged": 7,
+    "current_streak": 7,
+    "alerts": ["..."],
+    "skin_alert": null,
+    "avg_glucose": 110.0
+  },
+  "message": "Weekly summary retrieved."
+}
+```
+
+`avg_glucose` solo para diabéticos.
+
+---
+
+### GET /api/insights/streak/
+
+Días consecutivos logueando comidas, contando hacia atrás desde hoy.
+
+**Response 200:**
+```json
+{
+  "data": {
+    "current_streak": 5,
+    "longest_streak": 12,
+    "last_logged": "2026-05-13"
+  },
+  "message": "Streak retrieved."
+}
+```
+
+`last_logged` es `null` si nunca registró.
+
+---
+
+### GET /api/insights/glycemic/
+
+Datos de carga glucémica de los últimos 7 días. **Solo diabéticos.**
+
+**Autenticación:** Requerida + `is_diabetica=True`.
+
+**Response 200:**
+```json
+{
+  "data": {
+    "days": [
+      {
+        "date": "2026-05-07",
+        "estimated_gl": 95.5,
+        "classification": "medium",
+        "total_carbs_g": 150.0,
+        "has_recipe_data": true
+      }
+    ],
+    "weekly_avg_gl": 88.3,
+    "weekly_classification": "medium",
+    "alert": null
+  },
+  "message": "Glycemic data retrieved."
+}
+```
+
+`classification`: `low` (<80), `medium` (80–120), `high` (>120).
+
+**Errores:** `401`, `403` (no diabético).
+
+---
+
+### GET /api/insights/water/
+
+Glasses de agua del día actual. Hace `get_or_create`, así que siempre
+devuelve un log (con `glasses=0` si no existía).
+
+**Response 200:**
+```json
+{
+  "data": {
+    "id": 1,
+    "date": "2026-05-13",
+    "glasses": 5,
+    "goal_reached": false,
+    "percentage": 62
+  },
+  "message": "Water log retrieved."
+}
+```
+
+---
+
+### PATCH /api/insights/water/
+
+Actualiza el contador de vasos de hoy. Máximo 8.
+
+**Request body:**
+```json
+{ "glasses": 6 }
+```
+
+**Response 200:** el log actualizado.
+
+**Errores:** `400` (`glasses > 8`), `401`.
+
+---
+
+### GET /api/insights/shopping-list/
+
+Variante simple de shopping list (lista plana ordenada de strings, no
+categorizada). La versión categorizada está en
+`/api/recipes/shopping-list/`.
+
+**Response 200:**
+```json
+{
+  "data": {
+    "recipes_included": [{ "id": 42, "name": "Pollo con quinoa" }],
+    "ingredients": ["arroz", "espinaca", "pollo"]
+  },
+  "message": "Shopping list retrieved."
+}
+```
+
+---
+
+## `sync` — `/api/sync/`
+
+### POST /api/sync/batch/
+
+Drena la cola offline del PWA. Procesa operaciones FIFO. Idempotente
+por `idempotency_key` — replays devuelven la entidad original sin
+duplicar.
+
+**Autenticación:** Requerida. Un JWT expirado devuelve `401` y obliga
+al usuario a re-autenticarse — la sync no extiende lifetimes.
+
+**Request body:**
 ```json
 {
   "operations": [
@@ -67,55 +878,36 @@ Content-Type: application/json
         "food_name": "Pollo con quinoa",
         "estimated_calories": 520
       },
-      "idempotency_key": "8b6d6e6e-2eb5-4f5c-9b9b-1f3b3a3a3a3a"
+      "idempotency_key": "uuid-v4"
     },
     {
       "type": "favorite",
       "endpoint": "/api/recipes/42/favorite/",
       "payload": { "recipe_id": 42 },
-      "idempotency_key": "f0c3d7b1-3a6f-4e51-8a40-9c2c12345678"
+      "idempotency_key": "uuid-v4"
     }
   ]
 }
 ```
 
-**Operation envelope**
+`type` ∈ `scan`, `meal`, `favorite`. Máximo 100 operaciones por batch.
 
-| Field             | Type     | Required | Notes                                                       |
-| ----------------- | -------- | -------- | ----------------------------------------------------------- |
-| `type`            | string   | yes      | `scan`, `meal`, or `favorite`                               |
-| `endpoint`        | string   | no       | Original target path; stored on `PendingOperation` for logs |
-| `payload`         | object   | yes      | What the equivalent online POST body would carry            |
-| `idempotency_key` | UUID v4  | yes      | Client-generated, unique per logical operation              |
-
-A batch may contain up to **100** operations. Larger queues should be
-chunked client-side.
-
-**Response (`200 OK`)**
-
+**Response 200:**
 ```json
 {
   "data": {
     "synced": [
       {
         "index": 0,
-        "idempotency_key": "8b6d6e6e-2eb5-4f5c-9b9b-1f3b3a3a3a3a",
+        "idempotency_key": "uuid...",
         "type": "meal",
-        "result": {
-          "id": 17,
-          "date": "2026-05-13",
-          "meal_type": "lunch",
-          "food_name": "Pollo con quinoa",
-          "estimated_calories": 520,
-          "idempotency_key": "8b6d6e6e-2eb5-4f5c-9b9b-1f3b3a3a3a3a",
-          "synced_at": "2026-05-13T13:42:11Z"
-        }
+        "result": { ... entidad serializada ... }
       }
     ],
     "failed": [
       {
         "index": 1,
-        "idempotency_key": "f0c3d7b1-3a6f-4e51-8a40-9c2c12345678",
+        "idempotency_key": "uuid...",
         "error": "Recipe 42 not found or not available."
       }
     ]
@@ -124,68 +916,10 @@ chunked client-side.
 }
 ```
 
-`synced[].result` contains the full serialized entity (same shape as the
-direct GET endpoint), so the client can reconcile its local state without a
-follow-up request.
+Si una operación falla, las demás se procesan igual. La envolvente
+siempre es `200` cuando el body es válido.
 
-### Error model
+**Errores:** `400` (envelope inválido, operations vacío, payload no
+es un objeto), `401`.
 
-| Failure mode                         | HTTP   | Behaviour                                                 |
-| ------------------------------------ | ------ | --------------------------------------------------------- |
-| Missing / invalid JWT                | `401`  | Client must re-authenticate via `/api/auth/login/`        |
-| Refresh token expired                | `401`  | Same — refresh lifetime is 7 days, not extended for sync  |
-| Envelope shape invalid               | `400`  | Top-level validation; nothing is processed                |
-| Single op invalid                    | `200`  | Reported in `failed[]`, other ops continue                |
-| Anthropic / DB transient error       | `200`  | Reported in `failed[]` with a generic message             |
-
-The endpoint always returns `200` once the envelope is valid — per-op
-results live in the `synced` / `failed` arrays.
-
-### Retry & expiry semantics
-
-- **Retries live on the client.** The server does not re-queue failed
-  operations. The client should retry the `failed` items on its next sync
-  attempt (typically with exponential backoff).
-- **JWT lifetimes are unchanged.** Access tokens last 60 minutes, refresh
-  tokens 7 days, both rotating on use. We intentionally do not extend
-  these for offline use — a stale device must re-authenticate so the user
-  isn't operating under a token they couldn't otherwise refresh.
-- **Idempotent replays are always safe.** Posting the same
-  `idempotency_key` returns the original entity. The client can replay a
-  batch after a partial failure without worrying about duplication.
-
-### Logging
-
-Every operation processed through the batch endpoint writes a row to
-`PendingOperation` (one per `idempotency_key`):
-
-| Column           | Notes                                                              |
-| ---------------- | ------------------------------------------------------------------ |
-| `user`           | The authenticated user                                             |
-| `idempotency_key`| Unique key (replays update the existing row, they don't insert)    |
-| `operation_type` | `scan`, `meal`, `favorite`                                         |
-| `endpoint`       | The path the client labelled the op with                           |
-| `status`         | `synced` or `failed`                                               |
-| `result_id`      | PK of the created entity (when `synced`)                           |
-| `error`          | Free-text error message (when `failed`)                            |
-| `created_at`     | Auto                                                               |
-| `synced_at`      | Set when `status = synced`                                         |
-
-Logs are written at INFO (`sync.batch.start` / `sync.batch.done`) and
-WARNING (`sync.batch.op_failed`) levels.
-
-### cURL example
-
-```bash
-curl -X POST https://root.up.railway.app/api/sync/batch/ \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "operations": [{
-      "type": "meal",
-      "endpoint": "/api/diary/entries/",
-      "payload": {"meal_type": "snack", "food_name": "Banana"},
-      "idempotency_key": "11111111-2222-3333-4444-555555555555"
-    }]
-  }'
-```
+Más detalles arquitectónicos en `CLAUDE.md` § "Offline-first sync".
