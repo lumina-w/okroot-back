@@ -7,8 +7,6 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 
-from apps.users.views import InitView
-
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
@@ -22,7 +20,6 @@ urlpatterns = [
         SpectacularRedocView.as_view(url_name="schema"),
         name="redoc",
     ),
-    path("api/init/", InitView.as_view(), name="init"),
     path("api/auth/", include("apps.users.urls")),
     path("api/scanner/", include("apps.scanner.urls")),
     path("api/diary/", include("apps.diary.urls")),

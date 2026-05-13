@@ -144,7 +144,3 @@ CORS_ALLOWED_ORIGINS = [o for o in env.list("CORS_ALLOWED_ORIGINS", default=[]) 
 
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 CLOUDINARY_URL = env("CLOUDINARY_URL", default="")
-
-# Temporary bootstrap secret for /api/init/. Leave empty to disable the endpoint
-# (default). Set in Railway dashboard only while bootstrapping, then unset.
-INIT_TOKEN = env("INIT_TOKEN", default="")

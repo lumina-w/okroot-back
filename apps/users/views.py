@@ -1,15 +1,10 @@
-import io
-
-from django.conf import settings
 from django.contrib.auth import authenticate
-from django.core.management import call_command
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import (  # noqa: F401 — re-exported for urls
@@ -189,47 +184,6 @@ class UserTriggerDeleteView(APIView):
         trigger = get_object_or_404(UserTrigger, pk=pk, user=request.user)
         trigger.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
-
-
-class InitView(APIView):
-    """Temporary bootstrap endpoint. Runs migrate + collectstatic in-process.
-
-    Gated by a shared secret in the `X-Init-Token` header, compared against the
-    `INIT_TOKEN` env var. Disabled (returns 404) if `INIT_TOKEN` is unset or empty.
-    Remove this view, its URL, and the env var after the first successful prod
-    deploy.
-    """
-
-    permission_classes = [AllowAny]
-    authentication_classes = []
-    throttle_classes = [AnonRateThrottle]
-
-    def post(self, request):
-        expected = getattr(settings, "INIT_TOKEN", "") or ""
-        if not expected:
-            return Response(
-                {"error": "Not found", "detail": "Init endpoint disabled."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        provided = request.headers.get("X-Init-Token", "")
-        if not provided or provided != expected:
-            return Response(
-                {"error": "Unauthorized", "detail": "Invalid or missing init token."},
-                status=status.HTTP_401_UNAUTHORIZED,
-            )
-        out = io.StringIO()
-        try:
-            call_command("migrate", "--noinput", stdout=out, stderr=out)
-            call_command("collectstatic", "--noinput", stdout=out, stderr=out)
-        except Exception as exc:  # noqa: BLE001 — surface any management-command error
-            return Response(
-                {"error": "Init failed", "detail": str(exc), "log": out.getvalue()},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
-        return Response(
-            {"status": "migrations completed", "log": out.getvalue()},
-            status=status.HTTP_200_OK,
-        )
 
 
 class OnboardingView(APIView):
