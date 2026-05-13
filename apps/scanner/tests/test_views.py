@@ -58,6 +58,7 @@ def mock_analyze(**kwargs):
             analysis_text=MOCK_ENTRY_DATA["analysis_text"],
             idempotency_key=idempotency_key,
         )
+
     return _inner
 
 
@@ -85,7 +86,9 @@ class ScannerViewTest(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["message"], "Scan analysis created.")
-        self.assertEqual(response.data["data"]["product_name"], MOCK_ENTRY_DATA["product_name"])
+        self.assertEqual(
+            response.data["data"]["product_name"], MOCK_ENTRY_DATA["product_name"]
+        )
         self.assertEqual(ScanEntry.objects.count(), 1)
         self.assertEqual(ScanEntry.objects.first().user, self.user)
 
@@ -101,8 +104,12 @@ class ScannerViewTest(APITestCase):
             name="Other Scan User",
             password="testpass123",
         )
-        older_scan = make_entry(self.user, product_name="Older Product", verdict=ScanEntry.VERDICT_OK)
-        newer_scan = make_entry(self.user, product_name="Newer Product", verdict=ScanEntry.VERDICT_CAUTION)
+        older_scan = make_entry(
+            self.user, product_name="Older Product", verdict=ScanEntry.VERDICT_OK
+        )
+        newer_scan = make_entry(
+            self.user, product_name="Newer Product", verdict=ScanEntry.VERDICT_CAUTION
+        )
         make_entry(other_user, product_name="Other Product")
         self.client.force_authenticate(user=self.user)
 
@@ -167,7 +174,9 @@ class AnalyzeValidationTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_missing_image_base64_returns_400(self):
-        response = self.client.post(ANALYZE_URL, {"media_type": "image/jpeg"}, format="json")
+        response = self.client.post(
+            ANALYZE_URL, {"media_type": "image/jpeg"}, format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     @patch(PATCH_TARGET, side_effect=Exception("API down"))
@@ -193,6 +202,7 @@ class HistoryPaginationTests(APITestCase):
         response = self.client.get(HISTORY_URL)
         # client is authenticated in setUp — use a fresh client
         from rest_framework.test import APIClient
+
         anon = APIClient()
         response = anon.get(HISTORY_URL)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
@@ -246,6 +256,7 @@ def mock_analyze_with_risk(**kwargs):
             analysis_text="Puede contener trazas de gluten por contaminación cruzada.",
             idempotency_key=idempotency_key,
         )
+
     return _inner
 
 
@@ -300,6 +311,7 @@ class RiskLevelTests(APITestCase):
 
     def test_parser_extracts_all_fields_from_raw_text(self):
         from unittest.mock import MagicMock
+
         raw = (
             "NOMBRE: Yogurt Natural\n"
             "VEREDICTO: trace_risk\n"
@@ -315,8 +327,11 @@ class RiskLevelTests(APITestCase):
         mock_client = MagicMock()
         mock_client.messages.create.return_value = mock_message
 
-        with patch("apps.scanner.services.anthropic.Anthropic", return_value=mock_client):
+        with patch(
+            "apps.scanner.services.anthropic.Anthropic", return_value=mock_client
+        ):
             from apps.scanner.services import analyze_scan_image
+
             entry = analyze_scan_image(
                 user=self.user,
                 image_base64=VALID_JPEG_B64,
@@ -343,6 +358,7 @@ class TriggerIntegrationTests(APITestCase):
 
     def setUp(self):
         from apps.users.models import UserTrigger
+
         self.user = make_user("triggerint@test.com")
         UserTrigger.objects.create(
             user=self.user, ingredient_name="maltodextrina", condition="celiac"
@@ -351,6 +367,7 @@ class TriggerIntegrationTests(APITestCase):
 
     def _mock_anthropic(self, raw_text):
         from unittest.mock import MagicMock
+
         msg = MagicMock()
         msg.content = [MagicMock(text=raw_text)]
         msg.usage.input_tokens = 100
@@ -368,8 +385,12 @@ class TriggerIntegrationTests(APITestCase):
             "INGREDIENTES_PROBLEMA: ninguno\n"
             "RAZON: Producto con maltodextrina pero parece apto."
         )
-        with patch("apps.scanner.services.anthropic.Anthropic", return_value=self._mock_anthropic(raw)):
+        with patch(
+            "apps.scanner.services.anthropic.Anthropic",
+            return_value=self._mock_anthropic(raw),
+        ):
             from apps.scanner.services import analyze_scan_image
+
             entry = analyze_scan_image(user=self.user, image_base64=VALID_JPEG_B64)
 
         self.assertEqual(entry.risk_level, ScanEntry.RISK_CONTAINS)
@@ -384,8 +405,12 @@ class TriggerIntegrationTests(APITestCase):
             "INGREDIENTES_PROBLEMA: ninguno\n"
             "RAZON: Contiene maltodextrina de maíz."
         )
-        with patch("apps.scanner.services.anthropic.Anthropic", return_value=self._mock_anthropic(raw)):
+        with patch(
+            "apps.scanner.services.anthropic.Anthropic",
+            return_value=self._mock_anthropic(raw),
+        ):
             from apps.scanner.services import analyze_scan_image
+
             entry = analyze_scan_image(user=self.user, image_base64=VALID_JPEG_B64)
 
         self.assertIn("maltodextrina", entry.hidden_ingredients)
@@ -399,8 +424,12 @@ class TriggerIntegrationTests(APITestCase):
             "INGREDIENTES_PROBLEMA: ninguno\n"
             "RAZON: Solo contiene agua."
         )
-        with patch("apps.scanner.services.anthropic.Anthropic", return_value=self._mock_anthropic(raw)):
+        with patch(
+            "apps.scanner.services.anthropic.Anthropic",
+            return_value=self._mock_anthropic(raw),
+        ):
             from apps.scanner.services import analyze_scan_image
+
             entry = analyze_scan_image(user=self.user, image_base64=VALID_JPEG_B64)
 
         self.assertEqual(entry.risk_level, ScanEntry.RISK_SAFE)
@@ -410,6 +439,7 @@ class TriggerIntegrationTests(APITestCase):
 # ---------------------------------------------------------------------------
 # Image validation tests
 # ---------------------------------------------------------------------------
+
 
 class ImageValidationTests(APITestCase):
     def setUp(self):
@@ -479,6 +509,7 @@ class ImageValidationTests(APITestCase):
 # Anthropic fallback tests
 # ---------------------------------------------------------------------------
 
+
 class AnthropicFallbackTests(APITestCase):
     """When Anthropic raises any exception, service returns verdict=unknown — never 500."""
 
@@ -495,7 +526,9 @@ class AnthropicFallbackTests(APITestCase):
 
     def test_anthropic_timeout_returns_201_with_unknown_verdict(self):
         with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
-            mock_cls.return_value.messages.create.side_effect = Exception("Read timeout")
+            mock_cls.return_value.messages.create.side_effect = Exception(
+                "Read timeout"
+            )
             response = self._post_valid_image()
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -503,7 +536,9 @@ class AnthropicFallbackTests(APITestCase):
 
     def test_anthropic_error_analysis_text_is_fallback_message(self):
         with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
-            mock_cls.return_value.messages.create.side_effect = Exception("API unavailable")
+            mock_cls.return_value.messages.create.side_effect = Exception(
+                "API unavailable"
+            )
             response = self._post_valid_image()
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -511,7 +546,9 @@ class AnthropicFallbackTests(APITestCase):
 
     def test_anthropic_error_creates_scan_entry_in_db(self):
         with patch("apps.scanner.services.anthropic.Anthropic") as mock_cls:
-            mock_cls.return_value.messages.create.side_effect = Exception("Network error")
+            mock_cls.return_value.messages.create.side_effect = Exception(
+                "Network error"
+            )
             self._post_valid_image()
 
         entry = ScanEntry.objects.filter(user=self.user).first()

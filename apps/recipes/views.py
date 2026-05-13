@@ -86,7 +86,9 @@ class RecipeDetailView(RecipesAPIView):
         summary="Get recipe detail",
     )
     def get(self, request, pk):
-        recipe = get_object_or_404(get_available_recipes_for_user(user=request.user), pk=pk)
+        recipe = get_object_or_404(
+            get_available_recipes_for_user(user=request.user), pk=pk
+        )
         serializer = RecipeSerializer(
             recipe,
             context={
@@ -99,7 +101,9 @@ class RecipeDetailView(RecipesAPIView):
 
 class RecipeFavoriteView(RecipesAPIView):
     def _get_recipe(self, request, pk):
-        return get_object_or_404(get_available_recipes_for_user(user=request.user), pk=pk)
+        return get_object_or_404(
+            get_available_recipes_for_user(user=request.user), pk=pk
+        )
 
     @extend_schema(
         request=RecipeFavoriteCreateSerializer,
@@ -129,10 +133,15 @@ class RecipeFavoriteView(RecipesAPIView):
     @extend_schema(summary="Remove recipe from favorites")
     def delete(self, request, pk):
         recipe = self._get_recipe(request, pk)
-        deleted, _ = RecipeFavorite.objects.filter(user=request.user, recipe=recipe).delete()
+        deleted, _ = RecipeFavorite.objects.filter(
+            user=request.user, recipe=recipe
+        ).delete()
         if not deleted:
             return Response(
-                {"error": "No encontrado.", "detail": "Esta receta no está en tus favoritos."},
+                {
+                    "error": "No encontrado.",
+                    "detail": "Esta receta no está en tus favoritos.",
+                },
                 status=status.HTTP_404_NOT_FOUND,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)

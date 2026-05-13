@@ -70,7 +70,9 @@ class DayLogViewTests(APITestCase):
         self.assertEqual(response.data["data"]["date"], "2026-05-01")
         self.assertEqual(response.data["data"]["entries"], [])
         self.assertEqual(response.data["data"]["total_calories"], 0)
-        self.assertTrue(DayLog.objects.filter(user=self.user, date=date(2026, 5, 1)).exists())
+        self.assertTrue(
+            DayLog.objects.filter(user=self.user, date=date(2026, 5, 1)).exists()
+        )
 
     def test_invalid_date_returns_400(self):
         self.client.force_authenticate(user=self.user)
@@ -83,7 +85,9 @@ class MealEntryCreateTests(APITestCase):
         self.user = make_user("create@test.com")
 
     def test_unauthenticated_returns_401(self):
-        response = self.client.post(ENTRIES_URL, {"food_name": "Test", "meal_type": "snack"})
+        response = self.client.post(
+            ENTRIES_URL, {"food_name": "Test", "meal_type": "snack"}
+        )
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_create_with_food_name_and_meal_type(self):
@@ -115,7 +119,9 @@ class MealEntryCreateTests(APITestCase):
             {"date": "2026-03-10", "meal_type": "dinner", "food_name": "Pasta"},
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertTrue(DayLog.objects.filter(user=self.user, date=date(2026, 3, 10)).exists())
+        self.assertTrue(
+            DayLog.objects.filter(user=self.user, date=date(2026, 3, 10)).exists()
+        )
 
     def test_create_without_date_uses_today(self):
         self.client.force_authenticate(user=self.user)
@@ -155,7 +161,12 @@ class MealEntryCreateTests(APITestCase):
         self.client.force_authenticate(user=self.user)
         response = self.client.post(
             ENTRIES_URL,
-            {"date": "not-a-date", "meal_type": "brunch", "food_name": " ", "estimated_calories": -1},
+            {
+                "date": "not-a-date",
+                "meal_type": "brunch",
+                "food_name": " ",
+                "estimated_calories": -1,
+            },
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
@@ -180,7 +191,9 @@ class MealEntryDetailTests(APITestCase):
 
     def test_patch_partial_updates_field(self):
         self.client.force_authenticate(user=self.user)
-        response = self.client.patch(entry_url(self.entry.pk), {"food_name": "Green apple"})
+        response = self.client.patch(
+            entry_url(self.entry.pk), {"food_name": "Green apple"}
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.food_name, "Green apple")
@@ -230,7 +243,13 @@ class WeekSummaryTests(APITestCase):
     def test_days_with_entries_show_correct_totals(self):
         today = timezone.localdate()
         log = DayLog.objects.create(user=self.user, date=today - timedelta(days=2))
-        make_entry(log, meal_type="lunch", food_name="Chicken", estimated_calories=430, protein_g="35.0")
+        make_entry(
+            log,
+            meal_type="lunch",
+            food_name="Chicken",
+            estimated_calories=430,
+            protein_g="35.0",
+        )
         self.client.force_authenticate(user=self.user)
         response = self.client.get(WEEK_URL)
         days = response.data["data"]["days"]
@@ -292,9 +311,7 @@ class DailyHealthLogViewTests(APITestCase):
         self.assertEqual(DailyHealthLog.objects.filter(user=self.user).count(), 1)
 
     def test_post_updates_existing_log_returns_200(self):
-        DailyHealthLog.objects.create(
-            user=self.user, date="2024-06-01", energy_level=2
-        )
+        DailyHealthLog.objects.create(user=self.user, date="2024-06-01", energy_level=2)
         self.client.force_authenticate(user=self.user)
         response = self.client.post(
             HEALTH_URL,
@@ -307,9 +324,7 @@ class DailyHealthLogViewTests(APITestCase):
 
     def test_post_invalid_energy_level_returns_400(self):
         self.client.force_authenticate(user=self.user)
-        response = self.client.post(
-            HEALTH_URL, {"energy_level": 7}, format="json"
-        )
+        response = self.client.post(HEALTH_URL, {"energy_level": 7}, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_post_invalid_negative_glucose_returns_400(self):

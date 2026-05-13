@@ -57,9 +57,7 @@ class WaterLogView(InsightsAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         serializer.save()
-        return Response(
-            {"data": serializer.data, "message": "Water log updated."}
-        )
+        return Response({"data": serializer.data, "message": "Water log updated."})
 
 
 class ShoppingListView(InsightsAPIView):

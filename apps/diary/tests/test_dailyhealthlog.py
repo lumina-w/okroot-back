@@ -179,9 +179,7 @@ class WeeklyHealthViewTest(APITestCase):
     def test_seven_days_with_gaps(self):
         # The week view is anchored on today (no end_date query param).
         today = timezone.now().date()
-        DailyHealthLog.objects.create(
-            user=self.user, date=today, skin_status="clear"
-        )
+        DailyHealthLog.objects.create(user=self.user, date=today, skin_status="clear")
         DailyHealthLog.objects.create(
             user=self.user,
             date=today - timedelta(days=3),

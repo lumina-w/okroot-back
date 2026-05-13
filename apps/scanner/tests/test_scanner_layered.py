@@ -175,9 +175,7 @@ class ScannerLayeredPipelineTest(APITestCase):
 
         scan = ScanEntry.objects.latest("created_at")
         self.assertEqual(scan.triggered_conditions, ["celiac", "lactose"])
-        self.assertEqual(
-            scan.hidden_ingredients, ["suero lácteo", "maltodextrina"]
-        )
+        self.assertEqual(scan.hidden_ingredients, ["suero lácteo", "maltodextrina"])
         self.assertEqual(
             response.data["data"]["triggered_conditions"],
             ["celiac", "lactose"],
@@ -206,6 +204,4 @@ class ScannerLayeredPipelineTest(APITestCase):
         scan = ScanEntry.objects.latest("created_at")
         self.assertEqual(scan.triggered_conditions, ["lactose"])
         # Only one "leche" entry — the post-process should not duplicate it.
-        self.assertEqual(
-            [h.lower() for h in scan.hidden_ingredients].count("leche"), 1
-        )
+        self.assertEqual([h.lower() for h in scan.hidden_ingredients].count("leche"), 1)

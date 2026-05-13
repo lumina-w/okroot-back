@@ -46,8 +46,8 @@ def _coerce_uuid(value: Any) -> uuid.UUID:
         return value
     try:
         return uuid.UUID(str(value))
-    except (ValueError, TypeError, AttributeError):
-        raise _OperationError("idempotency_key must be a valid UUID.")
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise _OperationError("idempotency_key must be a valid UUID.") from exc
 
 
 def _handle_scan(*, user, payload: dict, idempotency_key: uuid.UUID):
@@ -64,7 +64,7 @@ def _handle_scan(*, user, payload: dict, idempotency_key: uuid.UUID):
             idempotency_key=idempotency_key,
         )
     except ValueError as exc:
-        raise _OperationError(str(exc))
+        raise _OperationError(str(exc)) from exc
     from apps.scanner.serializers import ScanEntrySerializer
 
     return entry.pk, ScanEntrySerializer(entry).data
@@ -97,8 +97,10 @@ def _handle_favorite(*, user, payload: dict, idempotency_key: uuid.UUID):
         recipe = get_object_or_404(
             get_available_recipes_for_user(user=user), pk=recipe_id
         )
-    except Http404:
-        raise _OperationError(f"Recipe {recipe_id} not found or not available.")
+    except Http404 as exc:
+        raise _OperationError(
+            f"Recipe {recipe_id} not found or not available."
+        ) from exc
     favorite, _ = favorite_recipe_for_user(
         user=user, recipe=recipe, idempotency_key=idempotency_key
     )
@@ -291,9 +293,7 @@ def _record(
                 "result_id": result_id,
                 "error": error,
                 "synced_at": (
-                    timezone.now()
-                    if status == PendingOperation.STATUS_SYNCED
-                    else None
+                    timezone.now() if status == PendingOperation.STATUS_SYNCED else None
                 ),
             },
         )

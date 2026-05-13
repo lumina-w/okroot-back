@@ -7,8 +7,6 @@ from django.utils import timezone
 from apps.diary.models import DailyHealthLog, DayLog, MealEntry
 from apps.recipes.models import RecipeFavorite
 
-from .models import WaterLog
-
 ZERO = Decimal("0.0")
 
 
@@ -50,27 +48,29 @@ def get_weekly_summary(user):
             n_entries = 0
 
         glucose = (
-            float(hl.glucose_mg_dl)
-            if hl and hl.glucose_mg_dl is not None
-            else None
+            float(hl.glucose_mg_dl) if hl and hl.glucose_mg_dl is not None else None
         )
         skin = hl.skin_status if hl else None
 
-        days.append({
-            "date": current_date,
-            "total_calories": calories,
-            "total_protein": protein,
-            "skin_status": skin,
-            "glucose_mg_dl": glucose,
-        })
-        _internal.append({
-            "calories": calories,
-            "protein": protein,
-            "carbs": carbs,
-            "fat": fat,
-            "fiber": fiber,
-            "n_entries": n_entries,
-        })
+        days.append(
+            {
+                "date": current_date,
+                "total_calories": calories,
+                "total_protein": protein,
+                "skin_status": skin,
+                "glucose_mg_dl": glucose,
+            }
+        )
+        _internal.append(
+            {
+                "calories": calories,
+                "protein": protein,
+                "carbs": carbs,
+                "fat": fat,
+                "fiber": fiber,
+                "n_entries": n_entries,
+            }
+        )
 
     avg_calories = sum(d["calories"] for d in _internal) / 7
     avg_protein = sum(d["protein"] for d in _internal) / 7
@@ -85,7 +85,9 @@ def get_weekly_summary(user):
     days_on_target_protein = sum(1 for d in _internal if d["protein"] >= 80)
     days_logged = sum(1 for d in _internal if d["n_entries"] > 0)
 
-    glucose_values = [d["glucose_mg_dl"] for d in days if d["glucose_mg_dl"] is not None]
+    glucose_values = [
+        d["glucose_mg_dl"] for d in days if d["glucose_mg_dl"] is not None
+    ]
     avg_glucose = (
         round(sum(glucose_values) / len(glucose_values), 1) if glucose_values else None
     )
@@ -105,7 +107,9 @@ def get_weekly_summary(user):
             "te da mejor visión de tu progreso."
         )
     if avg_calories < calorie_target * 0.70:
-        alerts.append("Tu ingesta calórica estuvo muy por debajo de tu meta esta semana.")
+        alerts.append(
+            "Tu ingesta calórica estuvo muy por debajo de tu meta esta semana."
+        )
     elif avg_calories > calorie_target * 1.20:
         alerts.append("Tu ingesta calórica superó tu meta en más del 20% esta semana.")
     if user.is_diabetica:

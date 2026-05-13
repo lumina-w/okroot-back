@@ -42,7 +42,9 @@ class DayLogView(DiaryAPIView):
     def get(self, request):
         date = get_requested_date(request)
         day_log, _ = DayLog.objects.get_or_create(user=request.user, date=date)
-        return Response({"data": DayLogSerializer(day_log).data, "message": "Day log retrieved."})
+        return Response(
+            {"data": DayLogSerializer(day_log).data, "message": "Day log retrieved."}
+        )
 
 
 class MealEntryCreateView(DiaryAPIView):
@@ -93,7 +95,12 @@ class MealEntryDetailView(DiaryAPIView):
         entry, error = self._get_entry(request, pk)
         if error:
             return error
-        return Response({"data": MealEntrySerializer(entry).data, "message": "Meal entry retrieved."})
+        return Response(
+            {
+                "data": MealEntrySerializer(entry).data,
+                "message": "Meal entry retrieved.",
+            }
+        )
 
     @extend_schema(
         request=MealEntryWriteSerializer,
@@ -112,7 +119,9 @@ class MealEntryDetailView(DiaryAPIView):
             )
         serializer.save()
         entry.refresh_from_db()
-        return Response({"data": MealEntrySerializer(entry).data, "message": "Meal entry updated."})
+        return Response(
+            {"data": MealEntrySerializer(entry).data, "message": "Meal entry updated."}
+        )
 
     @extend_schema(
         responses={204: None},
@@ -144,7 +153,9 @@ class DailyHealthLogView(DiaryAPIView):
         return Response({"data": serializer.data, "message": "Health log retrieved."})
 
     def post(self, request):
-        serializer = DailyHealthLogSerializer(data=request.data, context={"request": request})
+        serializer = DailyHealthLogSerializer(
+            data=request.data, context={"request": request}
+        )
         if not serializer.is_valid():
             return Response(
                 {"error": "Invalid data", "detail": serializer.errors},
@@ -199,6 +210,7 @@ class DailyHealthLogWeekView(DiaryAPIView):
                 }
                 if request.user.is_diabetica:
                     from collections import OrderedDict
+
                     reordered = OrderedDict()
                     reordered["glucose_mg_dl"] = None
                     for k, v in entry.items():

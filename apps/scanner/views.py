@@ -96,7 +96,12 @@ class ScanEntryDetailView(APIView):
                 {"error": "No autorizado.", "detail": "Este registro no te pertenece."},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        return Response({"data": ScanEntrySerializer(entry).data, "message": "Scan entry retrieved."})
+        return Response(
+            {
+                "data": ScanEntrySerializer(entry).data,
+                "message": "Scan entry retrieved.",
+            }
+        )
 
     def delete(self, request, pk):
         entry = get_object_or_404(ScanEntry, pk=pk)

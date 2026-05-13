@@ -1,19 +1,39 @@
-[tool.black]
+[tool.ruff]
+target-version = "py312"
 line-length = 88
-target-version = ["py312"]
-extend-exclude = '''
-(
-  /(
-      \.git
-    | \.venv
-    | staticfiles
-    | media
-  )/
-)
-'''
+exclude = [
+    ".git",
+    "__pycache__",
+    "*/migrations/*",
+    ".venv",
+]
 
-[tool.isort]
-profile = "black"
-line_length = 88
-py_version = 312
-skip = [".git", ".venv", "staticfiles", "media"]
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+]
+ignore = [
+    "E501",  # line too long — manejado por formatter
+    "B008",  # do not perform function calls in default arguments (Django patterns)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"*/migrations/*" = ["ALL"]
+"*/tests/*" = ["B"]
+# Django settings idioms: `from .base import *` legitimately re-exports
+# symbols (F405), and `development.py` deliberately reads `.env` before
+# importing base so env vars are available when base.py runs (E402).
+"config/settings/*.py" = ["F403", "F405", "E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

@@ -1,5 +1,4 @@
 from datetime import timedelta
-from decimal import Decimal
 
 from django.db import IntegrityError
 from django.test import TestCase
@@ -19,6 +18,7 @@ SHOPPING_LIST_URL = "/api/recipes/shopping-list/"
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def make_user(email, **kwargs):
     return User.objects.create_user(
@@ -51,7 +51,11 @@ def make_recipe(**overrides):
         "is_published": True,
     }
     base.update(overrides)
-    if base.get("is_sin_tacc", True) is False or base.get("is_sin_lactosa", True) is False or base.get("is_sin_azucar", True) is False:
+    if (
+        base.get("is_sin_tacc", True) is False
+        or base.get("is_sin_lactosa", True) is False
+        or base.get("is_sin_azucar", True) is False
+    ):
         # Bypass full_clean for recipes that would fail business rule validation
         obj = Recipe(**base)
         Recipe.objects.bulk_create([obj])
@@ -63,22 +67,29 @@ def make_recipe(**overrides):
 # Model tests
 # ---------------------------------------------------------------------------
 
+
 class IngredientAvailabilityTests(TestCase):
     def test_specialty_list_is_nonempty(self):
         from apps.recipes.ingredient_availability import SPECIALTY_INGREDIENTS
+
         self.assertTrue(len(SPECIALTY_INGREDIENTS) > 0)
 
     def test_salmon_is_specialty(self):
         from apps.recipes.ingredient_availability import SPECIALTY_INGREDIENTS
+
         self.assertIn("salmón", SPECIALTY_INGREDIENTS)
 
     def test_seed_command_marks_salmon_recipe_as_specialty(self):
         from apps.recipes.management.commands.seed_recipes import _has_specialty
+
         self.assertTrue(_has_specialty(["200g salmón fresco", "150g camote"]))
 
     def test_seed_command_marks_common_recipe_as_local(self):
         from apps.recipes.management.commands.seed_recipes import _has_specialty
-        self.assertFalse(_has_specialty(["300g pechuga de pollo", "arroz", "espinacas"]))
+
+        self.assertFalse(
+            _has_specialty(["300g pechuga de pollo", "arroz", "espinacas"])
+        )
 
 
 class RecipeModelTests(TestCase):
@@ -106,6 +117,7 @@ class RecipeModelTests(TestCase):
 # List endpoint tests
 # ---------------------------------------------------------------------------
 
+
 class RecipeListTests(APITestCase):
     def setUp(self):
         self.user = make_user("list@test.com")
@@ -129,11 +141,23 @@ class RecipeListTests(APITestCase):
         self.user.save()
         make_recipe(name="Sin TACC")
         gluten = Recipe(
-            name="Con Gluten", description="test", meal_type="lunch", prep_time_min=20,
-            difficulty="easy", calories=500, protein_g="40.0", carbs_g="45.0",
-            fat_g="15.0", fiber_g="8.0", is_sin_tacc=False, is_sin_lactosa=True,
-            is_sin_azucar=True, is_bajo_ig=True,
-            ingredients=["trigo"], steps=["Cocinar."], is_published=True,
+            name="Con Gluten",
+            description="test",
+            meal_type="lunch",
+            prep_time_min=20,
+            difficulty="easy",
+            calories=500,
+            protein_g="40.0",
+            carbs_g="45.0",
+            fat_g="15.0",
+            fiber_g="8.0",
+            is_sin_tacc=False,
+            is_sin_lactosa=True,
+            is_sin_azucar=True,
+            is_bajo_ig=True,
+            ingredients=["trigo"],
+            steps=["Cocinar."],
+            is_published=True,
         )
         Recipe.objects.bulk_create([gluten])
         self.client.force_authenticate(user=self.user)
@@ -143,7 +167,13 @@ class RecipeListTests(APITestCase):
         self.assertIn("Sin TACC", names)
 
     def test_meal_type_filter(self):
-        make_recipe(name="Desayuno", meal_type="breakfast", protein_g="22.0", fiber_g="3.0", calories=350)
+        make_recipe(
+            name="Desayuno",
+            meal_type="breakfast",
+            protein_g="22.0",
+            fiber_g="3.0",
+            calories=350,
+        )
         make_recipe(name="Almuerzo", meal_type="lunch")
         self.client.force_authenticate(user=self.user)
         response = self.client.get(LIST_URL, {"meal_type": "breakfast"})
@@ -154,7 +184,13 @@ class RecipeListTests(APITestCase):
 
     def test_min_protein_filter(self):
         make_recipe(name="Alta Proteína", protein_g="45.0")
-        make_recipe(name="Baja Proteína", protein_g="20.0", meal_type="breakfast", fiber_g="3.0", calories=350)
+        make_recipe(
+            name="Baja Proteína",
+            protein_g="20.0",
+            meal_type="breakfast",
+            fiber_g="3.0",
+            calories=350,
+        )
         self.client.force_authenticate(user=self.user)
         response = self.client.get(LIST_URL, {"min_protein": "40"})
         names = [r["name"] for r in response.data["results"]]
@@ -201,6 +237,7 @@ class RecipeListTests(APITestCase):
 # Detail endpoint tests
 # ---------------------------------------------------------------------------
 
+
 class RecipeDetailTests(APITestCase):
     def setUp(self):
         self.user = make_user("detail@test.com")
@@ -231,6 +268,7 @@ class RecipeDetailTests(APITestCase):
 # ---------------------------------------------------------------------------
 # Favorite endpoint tests
 # ---------------------------------------------------------------------------
+
 
 class RecipeFavoriteTests(APITestCase):
     def setUp(self):
@@ -275,13 +313,16 @@ class RecipeFavoriteTests(APITestCase):
 # Shopping list endpoint tests
 # ---------------------------------------------------------------------------
 
+
 def make_day_log(user, date=None):
     from apps.diary.models import DayLog
+
     return DayLog.objects.create(user=user, date=date or timezone.localdate())
 
 
 def make_meal_entry(day_log, recipe):
     from apps.diary.models import MealEntry
+
     return MealEntry.objects.create(
         day_log=day_log,
         meal_type="lunch",
@@ -297,6 +338,7 @@ class ShoppingListTests(APITestCase):
 
     def test_unauthenticated_returns_401(self):
         from rest_framework.test import APIClient
+
         anon = APIClient()
         response = anon.get(SHOPPING_LIST_URL)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
@@ -354,7 +396,12 @@ class ShoppingListTests(APITestCase):
     def test_categorization_places_items_correctly(self):
         recipe = make_recipe(
             name="Multi-Cat",
-            ingredients=["pechuga de pollo", "brócoli", "arroz integral", "aceite de oliva"],
+            ingredients=[
+                "pechuga de pollo",
+                "brócoli",
+                "arroz integral",
+                "aceite de oliva",
+            ],
         )
         RecipeFavorite.objects.create(user=self.user, recipe=recipe)
         response = self.client.get(SHOPPING_LIST_URL)
@@ -393,6 +440,7 @@ class ShoppingListTests(APITestCase):
 # ---------------------------------------------------------------------------
 # local_only filter and prefer_local_ingredients tests
 # ---------------------------------------------------------------------------
+
 
 class LocalOnlyFilterTests(APITestCase):
     def setUp(self):
@@ -433,7 +481,9 @@ class LocalOnlyFilterTests(APITestCase):
         response = self.client.get(LIST_URL)
         results = {r["name"]: r for r in response.data["results"]}
         self.assertFalse(results["Receta Local"]["requires_specialty_ingredients"])
-        self.assertTrue(results["Receta Especialidad"]["requires_specialty_ingredients"])
+        self.assertTrue(
+            results["Receta Especialidad"]["requires_specialty_ingredients"]
+        )
 
     def test_prefer_local_ingredients_silently_excludes_specialty(self):
         self.user.prefer_local_ingredients = True

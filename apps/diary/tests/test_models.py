@@ -25,14 +25,22 @@ class DiaryModelTest(TestCase):
 
     def test_total_calories_sums_entries(self):
         log = self._make_log()
-        MealEntry.objects.create(day_log=log, meal_type="breakfast", food_name="Eggs", estimated_calories=200)
-        MealEntry.objects.create(day_log=log, meal_type="lunch", food_name="Rice", estimated_calories=350)
+        MealEntry.objects.create(
+            day_log=log, meal_type="breakfast", food_name="Eggs", estimated_calories=200
+        )
+        MealEntry.objects.create(
+            day_log=log, meal_type="lunch", food_name="Rice", estimated_calories=350
+        )
         self.assertEqual(log.total_calories, 550)
 
     def test_total_protein_sums_entries(self):
         log = self._make_log()
-        MealEntry.objects.create(day_log=log, meal_type="breakfast", food_name="Eggs", protein_g="12.5")
-        MealEntry.objects.create(day_log=log, meal_type="lunch", food_name="Chicken", protein_g="30.0")
+        MealEntry.objects.create(
+            day_log=log, meal_type="breakfast", food_name="Eggs", protein_g="12.5"
+        )
+        MealEntry.objects.create(
+            day_log=log, meal_type="lunch", food_name="Chicken", protein_g="30.0"
+        )
         self.assertAlmostEqual(float(log.total_protein), 42.5, places=1)
 
     def test_null_macros_return_zero_totals(self):
