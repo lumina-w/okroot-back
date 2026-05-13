@@ -4,8 +4,8 @@
     "builder": "NIXPACKS"
   },
   "deploy": {
-    "preDeployCommand": "python manage.py migrate --noinput && python manage.py collectstatic --noinput",
-    "startCommand": "gunicorn config.wsgi:application --workers 2 --bind 0.0.0.0:$PORT",
+    "preDeployCommand": "python manage.py migrate --noinput",
+    "startCommand": "python manage.py collectstatic --noinput && gunicorn config.wsgi:application --workers 2 --bind 0.0.0.0:$PORT",
     "healthcheckPath": "/api/schema/",
     "healthcheckTimeout": 100,
     "restartPolicyType": "ON_FAILURE",
