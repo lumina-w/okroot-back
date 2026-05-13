@@ -131,19 +131,19 @@ class WeeklySummaryTests(APITestCase):
             "days_on_target_calories", "days_on_target_protein",
             "days_logged", "current_streak", "alerts",
         ]:
-            self.assertIn(field, response.data)
+            self.assertIn(field, response.data["data"])
 
     def test_avg_protein_calculated_correctly(self):
         self.client.force_authenticate(user=self.user)
         response = self.client.get(WEEKLY_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertAlmostEqual(response.data["avg_protein"], 90.0, places=0)
+        self.assertAlmostEqual(response.data["data"]["avg_protein"], 90.0, places=0)
 
     def test_days_on_target_protein(self):
         self.client.force_authenticate(user=self.user)
         response = self.client.get(WEEKLY_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["days_on_target_protein"], 7)
+        self.assertEqual(response.data["data"]["days_on_target_protein"], 7)
 
     def test_protein_alert_when_below_80(self):
         user_low = make_user(
@@ -160,7 +160,7 @@ class WeeklySummaryTests(APITestCase):
         self.client.force_authenticate(user=user_low)
         response = self.client.get(WEEKLY_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        alerts = response.data["alerts"]
+        alerts = response.data["data"]["alerts"]
         self.assertTrue(any("proteína" in a.lower() for a in alerts))
 
 
@@ -180,7 +180,7 @@ class StreakTests(APITestCase):
         self.client.force_authenticate(user=self.user)
         response = self.client.get(STREAK_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["current_streak"], 0)
+        self.assertEqual(response.data["data"]["current_streak"], 0)
 
     def test_three_consecutive_days_streak(self):
         today = timezone.localdate()
@@ -193,7 +193,7 @@ class StreakTests(APITestCase):
         self.client.force_authenticate(user=self.user)
         response = self.client.get(STREAK_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["current_streak"], 3)
+        self.assertEqual(response.data["data"]["current_streak"], 3)
 
     def test_gap_breaks_streak(self):
         today = timezone.localdate()
@@ -202,7 +202,7 @@ class StreakTests(APITestCase):
         self.client.force_authenticate(user=self.user)
         response = self.client.get(STREAK_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["current_streak"], 1)
+        self.assertEqual(response.data["data"]["current_streak"], 1)
 
 
 # ---------------------------------------------------------------------------
@@ -229,7 +229,7 @@ class GlycemicTests(APITestCase):
         self.client.force_authenticate(user=self.diabetic_user)
         response = self.client.get(GLYCEMIC_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data["days"]), 7)
+        self.assertEqual(len(response.data["data"]["days"]), 7)
 
     def test_weekly_avg_gl_formula(self):
         recipe = make_recipe(is_bajo_ig=True)  # IG=40
@@ -244,7 +244,7 @@ class GlycemicTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         # GL for today = (40 * 100) / 100 = 40.0; avg over 7 days = 40/7 ≈ 5.71
         expected_avg = round(40.0 / 7, 2)
-        self.assertAlmostEqual(response.data["weekly_avg_gl"], expected_avg, places=1)
+        self.assertAlmostEqual(response.data["data"]["weekly_avg_gl"], expected_avg, places=1)
 
 
 # ---------------------------------------------------------------------------
@@ -263,14 +263,14 @@ class WaterLogTests(APITestCase):
         self.client.force_authenticate(user=self.user)
         response = self.client.get(WATER_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["glasses"], 0)
+        self.assertEqual(response.data["data"]["glasses"], 0)
         self.assertEqual(WaterLog.objects.filter(user=self.user).count(), 1)
 
     def test_patch_updates_glasses(self):
         self.client.force_authenticate(user=self.user)
         response = self.client.patch(WATER_URL, {"glasses": 5}, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["glasses"], 5)
+        self.assertEqual(response.data["data"]["glasses"], 5)
 
     def test_patch_nine_glasses_returns_400(self):
         self.client.force_authenticate(user=self.user)
@@ -300,7 +300,7 @@ class ShoppingListTests(APITestCase):
         self.client.force_authenticate(user=self.user)
         response = self.client.get(SHOPPING_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["ingredients"], [])
+        self.assertEqual(response.data["data"]["ingredients"], [])
 
     def test_favorites_ingredients_sorted(self):
         r1 = make_recipe(
@@ -316,11 +316,11 @@ class ShoppingListTests(APITestCase):
         self.client.force_authenticate(user=self.user)
         response = self.client.get(SHOPPING_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        ingredients = response.data["ingredients"]
+        ingredients = response.data["data"]["ingredients"]
         self.assertIn("zanahoria", ingredients)
         self.assertIn("brócoli", ingredients)
         self.assertEqual(ingredients, sorted(set(ingredients)))
-        self.assertEqual(len(response.data["recipes_included"]), 2)
+        self.assertEqual(len(response.data["data"]["recipes_included"]), 2)
 
 
 # ---------------------------------------------------------------------------
@@ -344,26 +344,26 @@ class WeeklyHealthCrossTests(APITestCase):
     def test_days_array_has_seven_items(self):
         response = self.client.get(WEEKLY_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIn("days", response.data)
-        self.assertEqual(len(response.data["days"]), 7)
+        self.assertIn("days", response.data["data"])
+        self.assertEqual(len(response.data["data"]["days"]), 7)
 
     def test_days_include_required_fields(self):
         make_day_log(self.user, self.today, entries=[default_entry()])
         response = self.client.get(WEEKLY_URL)
-        day = response.data["days"][-1]
+        day = response.data["data"]["days"][-1]
         for field in ["date", "total_calories", "total_protein", "skin_status", "glucose_mg_dl"]:
             self.assertIn(field, day)
 
     def test_days_without_log_have_null_health_fields(self):
         response = self.client.get(WEEKLY_URL)
-        for day in response.data["days"]:
+        for day in response.data["data"]["days"]:
             self.assertIsNone(day["skin_status"])
             self.assertIsNone(day["glucose_mg_dl"])
 
     def test_health_log_data_appears_in_day(self):
         self._make_health_log(skin_status="moderate", glucose_mg_dl="95.5")
         response = self.client.get(WEEKLY_URL)
-        today_day = response.data["days"][-1]
+        today_day = response.data["data"]["days"][-1]
         self.assertEqual(today_day["skin_status"], "moderate")
         self.assertAlmostEqual(float(today_day["glucose_mg_dl"]), 95.5, places=1)
 
@@ -373,41 +373,41 @@ class WeeklyHealthCrossTests(APITestCase):
             entries=[default_entry(estimated_calories=600, protein_g=Decimal("45.0"))],
         )
         response = self.client.get(WEEKLY_URL)
-        today_day = response.data["days"][-1]
+        today_day = response.data["data"]["days"][-1]
         self.assertEqual(today_day["total_calories"], 600)
         self.assertAlmostEqual(float(today_day["total_protein"]), 45.0, places=1)
 
     def test_user_with_no_data_returns_200_and_zeros(self):
         response = self.client.get(WEEKLY_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["avg_calories"], 0.0)
-        self.assertIsNone(response.data["skin_alert"])
-        self.assertEqual(response.data["days_logged"], 0)
+        self.assertEqual(response.data["data"]["avg_calories"], 0.0)
+        self.assertIsNone(response.data["data"]["skin_alert"])
+        self.assertEqual(response.data["data"]["days_logged"], 0)
 
     def test_avg_glucose_present_for_diabetic_user(self):
         diab = make_user("diab_cross@test.com", is_diabetica=True, daily_calorie_target=2000)
         self._make_health_log(user=diab, glucose_mg_dl="110.0")
         self.client.force_authenticate(user=diab)
         response = self.client.get(WEEKLY_URL)
-        self.assertIn("avg_glucose", response.data)
-        self.assertAlmostEqual(float(response.data["avg_glucose"]), 110.0, places=1)
+        self.assertIn("avg_glucose", response.data["data"])
+        self.assertAlmostEqual(float(response.data["data"]["avg_glucose"]), 110.0, places=1)
 
     def test_avg_glucose_absent_for_non_diabetic_user(self):
         response = self.client.get(WEEKLY_URL)
-        self.assertNotIn("avg_glucose", response.data)
+        self.assertNotIn("avg_glucose", response.data["data"])
 
     def test_avg_glucose_none_when_diabetic_but_no_readings(self):
         diab = make_user("diab_no_gl@test.com", is_diabetica=True, daily_calorie_target=2000)
         self.client.force_authenticate(user=diab)
         response = self.client.get(WEEKLY_URL)
-        self.assertIn("avg_glucose", response.data)
-        self.assertIsNone(response.data["avg_glucose"])
+        self.assertIn("avg_glucose", response.data["data"])
+        self.assertIsNone(response.data["data"]["avg_glucose"])
 
     def test_skin_alert_none_when_fewer_than_three_bad_days(self):
         for i in range(2):
             self._make_health_log(date=self.today - timedelta(days=i), skin_status="moderate")
         response = self.client.get(WEEKLY_URL)
-        self.assertIsNone(response.data["skin_alert"])
+        self.assertIsNone(response.data["data"]["skin_alert"])
 
     def test_skin_alert_fires_when_three_bad_days(self):
         for i in range(3):
@@ -418,7 +418,7 @@ class WeeklyHealthCrossTests(APITestCase):
                 entries=[default_entry(food_name="pollo"), default_entry(food_name="arroz")],
             )
         response = self.client.get(WEEKLY_URL)
-        skin_alert = response.data["skin_alert"]
+        skin_alert = response.data["data"]["skin_alert"]
         self.assertIsNotNone(skin_alert)
         self.assertEqual(skin_alert["days_count"], 3)
         self.assertIn("top_foods", skin_alert)
@@ -438,7 +438,7 @@ class WeeklyHealthCrossTests(APITestCase):
                 ],
             )
         response = self.client.get(WEEKLY_URL)
-        top_foods = response.data["skin_alert"]["top_foods"]
+        top_foods = response.data["data"]["skin_alert"]["top_foods"]
         self.assertEqual(top_foods[0], "pollo")
         self.assertLessEqual(len(top_foods), 3)
 
@@ -446,7 +446,7 @@ class WeeklyHealthCrossTests(APITestCase):
         for i in range(3):
             self._make_health_log(date=self.today - timedelta(days=i), skin_status="severe")
         response = self.client.get(WEEKLY_URL)
-        self.assertIsNotNone(response.data["skin_alert"])
+        self.assertIsNotNone(response.data["data"]["skin_alert"])
 
     def test_skin_alert_ignores_clear_and_mild_days(self):
         for i in range(3):
@@ -454,13 +454,13 @@ class WeeklyHealthCrossTests(APITestCase):
         for i in range(3, 6):
             self._make_health_log(date=self.today - timedelta(days=i), skin_status="mild")
         response = self.client.get(WEEKLY_URL)
-        self.assertIsNone(response.data["skin_alert"])
+        self.assertIsNone(response.data["data"]["skin_alert"])
 
     def test_skin_alert_message_appended_to_alerts_list(self):
         for i in range(3):
             self._make_health_log(date=self.today - timedelta(days=i), skin_status="moderate")
         response = self.client.get(WEEKLY_URL)
-        alerts = response.data["alerts"]
+        alerts = response.data["data"]["alerts"]
         self.assertTrue(any("piel" in a.lower() for a in alerts))
 
     def test_unauthenticated_returns_401(self):
@@ -483,20 +483,20 @@ class StreakStructureTests(APITestCase):
         response = self.client.get(STREAK_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         for key in ["current_streak", "longest_streak", "last_logged"]:
-            self.assertIn(key, response.data)
+            self.assertIn(key, response.data["data"])
 
     def test_user_with_no_data_streak_zero_and_null_last_logged(self):
         response = self.client.get(STREAK_URL)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["current_streak"], 0)
-        self.assertEqual(response.data["longest_streak"], 0)
-        self.assertIsNone(response.data["last_logged"])
+        self.assertEqual(response.data["data"]["current_streak"], 0)
+        self.assertEqual(response.data["data"]["longest_streak"], 0)
+        self.assertIsNone(response.data["data"]["last_logged"])
 
     def test_single_entry_today_streak_one(self):
         make_day_log(self.user, timezone.localdate(), entries=[default_entry()])
         response = self.client.get(STREAK_URL)
-        self.assertEqual(response.data["current_streak"], 1)
-        self.assertEqual(response.data["last_logged"], timezone.localdate())
+        self.assertEqual(response.data["data"]["current_streak"], 1)
+        self.assertEqual(response.data["data"]["last_logged"], timezone.localdate())
 
     def test_longest_streak_computed_correctly(self):
         today = timezone.localdate()
@@ -506,5 +506,5 @@ class StreakStructureTests(APITestCase):
         make_day_log(self.user, today, entries=[default_entry()])
         response = self.client.get(STREAK_URL)
         # current streak = 5 (today + 4 consecutive days before)
-        self.assertEqual(response.data["current_streak"], 5)
-        self.assertEqual(response.data["longest_streak"], 5)
+        self.assertEqual(response.data["data"]["current_streak"], 5)
+        self.assertEqual(response.data["data"]["longest_streak"], 5)
