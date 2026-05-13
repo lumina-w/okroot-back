@@ -59,9 +59,12 @@ class MealEntryCreateView(DiaryAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        validated_data = dict(serializer.validated_data)
+        idempotency_key = validated_data.pop("idempotency_key", None)
         meal_entry = create_meal_entry_for_user(
             user=request.user,
-            validated_data=serializer.validated_data,
+            validated_data=validated_data,
+            idempotency_key=idempotency_key,
         )
         return Response(
             {

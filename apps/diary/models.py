@@ -75,6 +75,8 @@ class MealEntry(models.Model):
         related_name="meal_entries",
     )
     notes = models.TextField(blank=True)
+    idempotency_key = models.UUIDField(null=True, blank=True, unique=True)
+    synced_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["meal_type"]

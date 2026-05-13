@@ -23,6 +23,8 @@ class ScanEntrySerializer(serializers.ModelSerializer):
             "analysis_text",
             "thumbnail_url",
             "tokens_used",
+            "idempotency_key",
+            "synced_at",
             "created_at",
         ]
         read_only_fields = fields
@@ -34,6 +36,7 @@ class ScanEntryCreateSerializer(serializers.Serializer):
         choices=MEDIA_TYPE_CHOICES,
         default="image/jpeg",
     )
+    idempotency_key = serializers.UUIDField(required=False, allow_null=True)
 
     def validate_image_base64(self, value):
         if not value.strip():

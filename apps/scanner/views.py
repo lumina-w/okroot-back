@@ -53,6 +53,7 @@ class ScanAnalyzeView(APIView):
                 user=request.user,
                 image_base64=serializer.validated_data["image_base64"],
                 media_type=serializer.validated_data["media_type"],
+                idempotency_key=serializer.validated_data.get("idempotency_key"),
             )
         except ValueError as exc:
             return Response(

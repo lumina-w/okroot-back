@@ -31,7 +31,8 @@ apps/
 ├── scanner/    # Food label scanning via Anthropic API (Phase 1)
 ├── diary/      # Daily food log by meal type (Phase 1)
 ├── recipes/    # Curated recipe library (Phase 1)
-└── insights/   # Weekly analytics (Phase 3 — placeholder)
+├── insights/   # Weekly analytics (Phase 3 — placeholder)
+└── sync/       # Offline-first batch sync + idempotency log
 ```
 
 ## Settings structure
@@ -120,3 +121,35 @@ never inline the formula anywhere else.
 - Environment variables set in Railway dashboard — never in code
 - `Procfile`: `web: gunicorn config.wsgi:application --workers 2 --bind 0.0.0.0:$PORT`
 - Static files: WhiteNoise
+
+## Offline-first sync
+
+The PWA frontend buffers create operations while offline (scans, diary
+entries, recipe favorites) and drains them through `POST /api/sync/batch/`
+when the device reconnects. Decisions worth knowing before touching this
+code:
+
+- **Idempotency lives in `services.py`, not views.** Every offline-capable
+  create endpoint accepts an optional `idempotency_key` (UUID v4) and
+  forwards it to its service. The service checks
+  `(user, idempotency_key)` first and returns the existing row on a hit —
+  same return shape, no duplicate insert. Don't replicate this logic in
+  views or serializers.
+- **Two fields on each affected model.** `ScanEntry`, `MealEntry`, and
+  `RecipeFavorite` carry `idempotency_key` (UUID, unique, nullable) and
+  `synced_at` (DateTime, nullable). Online posts leave both NULL; sync'd
+  rows are stamped on creation. `idempotency_key` is immutable once set.
+- **`PendingOperation` is an audit log, not state.** The batch endpoint
+  writes one row per `idempotency_key` with `status = synced | failed`.
+  The actual entity lives in its own app. No payload contents are stored
+  in `PendingOperation` (the client keeps them until acked).
+- **No server-side retry.** A per-op failure goes into the response's
+  `failed[]` list and that's the end of the server's responsibility. The
+  client retries on its next sync.
+- **JWT lifetimes are unchanged.** 60 min access / 7 day refresh,
+  rotating. Sync does not relax these — a 401 from `/api/sync/batch/`
+  means the user must re-authenticate.
+- **Logging.** Use the `apps.sync.services` logger
+  (`sync.batch.{start,op_failed,done}`) — don't add per-app sync logs.
+
+See `docs/API.md` for the public endpoint contract.

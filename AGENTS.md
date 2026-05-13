@@ -54,6 +54,9 @@ All apps are inside `apps/`.
 - diary — placeholder
 - recipes — placeholder
 - insights — placeholder
+- sync — offline-first batch sync (`/api/sync/batch/`) + per-model
+  `idempotency_key`. Idempotency lives in `apps/<app>/services.py`; the
+  `sync` app only dispatches and audits. See `CLAUDE.md` for details.
 
 ## Objective
 

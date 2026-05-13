@@ -4,6 +4,7 @@ import re
 
 import anthropic
 from django.conf import settings
+from django.utils import timezone
 
 from .models import ScanEntry
 
@@ -116,8 +117,21 @@ def build_system_prompt(user, personal_triggers=None) -> str:
     return "\n".join(lines)
 
 
-def analyze_scan_image(*, user, image_base64: str, media_type: str = "image/jpeg") -> ScanEntry:
+def analyze_scan_image(
+    *,
+    user,
+    image_base64: str,
+    media_type: str = "image/jpeg",
+    idempotency_key=None,
+) -> ScanEntry:
     from apps.users.models import UserTrigger
+
+    if idempotency_key is not None:
+        existing = ScanEntry.objects.filter(
+            user=user, idempotency_key=idempotency_key
+        ).first()
+        if existing is not None:
+            return existing
 
     # Raises ValueError for bad input — view catches this as 400
     _validate_image(image_base64, media_type)
@@ -168,6 +182,8 @@ def analyze_scan_image(*, user, image_base64: str, media_type: str = "image/jpeg
             hidden_ingredients=[],
             analysis_text=_FALLBACK_ANALYSIS_TEXT,
             tokens_used=None,
+            idempotency_key=idempotency_key,
+            synced_at=timezone.now() if idempotency_key is not None else None,
         )
 
     tokens_used = response.usage.input_tokens + response.usage.output_tokens
@@ -251,4 +267,6 @@ def analyze_scan_image(*, user, image_base64: str, media_type: str = "image/jpeg
         hidden_ingredients=hidden_ingredients,
         analysis_text=analysis_text,
         tokens_used=tokens_used,
+        idempotency_key=idempotency_key,
+        synced_at=timezone.now() if idempotency_key is not None else None,
     )

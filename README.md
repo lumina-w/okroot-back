@@ -282,6 +282,27 @@ All responses follow a consistent envelope:
 
 ---
 
+### Offline Sync — `/api/sync/`
+
+The frontend buffers create operations (scans, diary entries, recipe favorites)
+while offline. When connectivity returns, it drains its queue through the
+batch endpoint below. Each operation carries a client-generated
+`idempotency_key` (UUID v4) so replays return the original entity instead of
+duplicating writes.
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/sync/batch/` | Yes | Drain offline queue (FIFO, idempotent). Returns `synced` + `failed` lists. |
+
+The same `idempotency_key` is accepted directly on `POST /api/scanner/analyze/`,
+`POST /api/diary/entries/`, and `POST /api/recipes/{id}/favorite/`, so the
+client can choose between one-at-a-time online posts and a batch drain.
+
+See [`docs/API.md`](docs/API.md#offline-sync) for request/response examples
+and [`CLAUDE.md`](CLAUDE.md#offline-first-sync) for architecture notes.
+
+---
+
 ### Insights — `/api/insights/`
 
 | Method | Path | Auth | Description |
