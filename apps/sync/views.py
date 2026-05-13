@@ -3,7 +3,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import BatchSyncRequestSerializer
+from .serializers import BatchSyncRequestSerializer, BatchSyncResponseSerializer
 from .services import process_batch
 
 
@@ -17,8 +17,11 @@ class BatchSyncView(APIView):
     handler runs, returning 401 so the client can re-authenticate.
     """
 
+    serializer_class = BatchSyncRequestSerializer
+
     @extend_schema(
         request=BatchSyncRequestSerializer,
+        responses={200: BatchSyncResponseSerializer, 400: None, 401: None},
         summary="Drain offline operation queue (idempotent, FIFO).",
     )
     def post(self, request):

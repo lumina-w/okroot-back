@@ -89,6 +89,12 @@ class ScanHistoryView(APIView):
 
 
 class ScanEntryDetailView(APIView):
+    serializer_class = ScanEntrySerializer
+
+    @extend_schema(
+        responses={200: ScanEntrySerializer, 403: None, 404: None},
+        summary="Get a scan entry detail",
+    )
     def get(self, request, pk):
         entry = get_object_or_404(ScanEntry, pk=pk)
         if entry.user != request.user:
@@ -98,6 +104,10 @@ class ScanEntryDetailView(APIView):
             )
         return Response({"data": ScanEntrySerializer(entry).data, "message": "Scan entry retrieved."})
 
+    @extend_schema(
+        responses={204: None, 403: None, 404: None},
+        summary="Delete a scan entry",
+    )
     def delete(self, request, pk):
         entry = get_object_or_404(ScanEntry, pk=pk)
         if entry.user != request.user:

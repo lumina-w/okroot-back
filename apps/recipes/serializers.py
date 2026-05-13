@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import Recipe, RecipeFavorite
@@ -43,7 +46,8 @@ class RecipeSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
-    def get_is_favorited(self, obj):
+    @extend_schema_field(serializers.BooleanField())
+    def get_is_favorited(self, obj: Recipe) -> bool:
         request = self.context.get("request")
         if request and request.user.is_authenticated:
             favorite_ids = self.context.get("favorite_recipe_ids")
@@ -51,6 +55,27 @@ class RecipeSerializer(serializers.ModelSerializer):
                 return obj.id in favorite_ids
             return RecipeFavorite.objects.filter(user=request.user, recipe=obj).exists()
         return False
+
+
+class RecipeFavoriteResponseSerializer(serializers.Serializer):
+    data = RecipeFavoriteSerializer()
+    message = serializers.CharField()
+
+
+class RecipeShoppingListItemSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    quantity = serializers.CharField(required=False, allow_blank=True)
+    source = serializers.CharField(required=False, allow_blank=True)
+
+
+class RecipeShoppingListDataSerializer(serializers.Serializer):
+    ingredients = serializers.ListField(child=serializers.CharField())
+    recipes_included = serializers.ListField(child=serializers.DictField())
+
+
+class RecipeShoppingListResponseSerializer(serializers.Serializer):
+    data = RecipeShoppingListDataSerializer()
+    message = serializers.CharField()
 
 
 class RecipeFilterSerializer(serializers.Serializer):
@@ -61,7 +86,7 @@ class RecipeFilterSerializer(serializers.Serializer):
     min_protein = serializers.DecimalField(
         max_digits=6,
         decimal_places=1,
-        min_value=0,
+        min_value=Decimal("0"),
         required=False,
     )
     max_prep = serializers.IntegerField(min_value=1, required=False)

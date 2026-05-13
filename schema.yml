@@ -1,0 +1,2346 @@
+openapi: 3.0.3
+info:
+  title: Root API
+  version: 0.1.0
+  description: Django REST API for Root, a nutrition PWA for people with celiac disease,
+    diabetes, and/or lactose intolerance.
+paths:
+  /api/auth/login/:
+    post:
+      operationId: auth_login_create
+      summary: Log in with email and password
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Login'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Login'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      summary: Log out and blacklist refresh token
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Logout'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Logout'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Logout'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyDataResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/me/:
+    get:
+      operationId: auth_me_retrieve
+      summary: Get current user profile
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/onboarding/:
+    post:
+      operationId: auth_onboarding_create
+      summary: Complete nutritional onboarding
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Onboarding'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Onboarding'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Onboarding'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/profile/:
+    patch:
+      operationId: auth_profile_partial_update
+      summary: Update current user profile
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/refresh/:
+    post:
+      operationId: auth_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/auth/register/:
+    post:
+      operationId: auth_register_create
+      summary: Register a new user
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Register'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Register'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Register'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/triggers/:
+    get:
+      operationId: auth_triggers_retrieve
+      summary: List current user triggers
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserTriggerListResponse'
+          description: ''
+    post:
+      operationId: auth_triggers_create
+      summary: Create a user trigger
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserTrigger'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserTrigger'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserTrigger'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserTriggerResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/triggers/{id}/:
+    delete:
+      operationId: auth_triggers_destroy
+      summary: Delete a user trigger
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/diary/:
+    get:
+      operationId: diary_retrieve
+      summary: Get or create day log for a date
+      tags:
+      - diary
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayLog'
+          description: ''
+  /api/diary/entries/:
+    post:
+      operationId: diary_entries_create
+      summary: Create diary meal entry
+      tags:
+      - diary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MealEntryWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MealEntryWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MealEntryWrite'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealEntry'
+          description: ''
+  /api/diary/entries/{id}/:
+    get:
+      operationId: diary_entries_retrieve
+      summary: Get diary meal entry
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - diary
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealEntry'
+          description: ''
+    patch:
+      operationId: diary_entries_partial_update
+      summary: Update diary meal entry
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - diary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMealEntryWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMealEntryWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMealEntryWrite'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealEntry'
+          description: ''
+    delete:
+      operationId: diary_entries_destroy
+      summary: Delete diary meal entry
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - diary
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/diary/health/:
+    get:
+      operationId: diary_health_retrieve
+      summary: Get daily health log for a date
+      tags:
+      - diary
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyHealthLogResponse'
+          description: ''
+    post:
+      operationId: diary_health_create
+      summary: Create or update daily health log
+      tags:
+      - diary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DailyHealthLog'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DailyHealthLog'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DailyHealthLog'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyHealthLogResponse'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyHealthLogResponse'
+          description: ''
+  /api/diary/health/week/:
+    get:
+      operationId: diary_health_week_retrieve
+      summary: Get last 7 days health logs
+      tags:
+      - diary
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyHealthLogWeekResponse'
+          description: ''
+  /api/diary/week/:
+    get:
+      operationId: diary_week_retrieve
+      summary: Get last 7 days diary summary
+      tags:
+      - diary
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeekSummary'
+          description: ''
+  /api/insights/glycemic/:
+    get:
+      operationId: insights_glycemic_retrieve
+      summary: Weekly glycemic load (diabetic users only)
+      tags:
+      - insights
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlycemicResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlycemicError'
+          description: ''
+  /api/insights/shopping-list/:
+    get:
+      operationId: insights_shopping_list_retrieve
+      summary: Shopping list from favorite recipes
+      tags:
+      - insights
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingListResponse'
+          description: ''
+  /api/insights/streak/:
+    get:
+      operationId: insights_streak_retrieve
+      summary: Current and longest logging streak
+      tags:
+      - insights
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreakResponse'
+          description: ''
+  /api/insights/water/:
+    get:
+      operationId: insights_water_retrieve
+      summary: Get today's water log
+      tags:
+      - insights
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaterLog'
+          description: ''
+    patch:
+      operationId: insights_water_partial_update
+      summary: Update today's water log
+      tags:
+      - insights
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedWaterLog'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedWaterLog'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedWaterLog'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaterLog'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaterLog'
+          description: ''
+  /api/insights/weekly/:
+    get:
+      operationId: insights_weekly_retrieve
+      summary: Weekly nutrition summary for current user
+      tags:
+      - insights
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklySummaryResponse'
+          description: ''
+  /api/recipes/:
+    get:
+      operationId: recipes_list
+      summary: List available recipes
+      parameters:
+      - in: query
+        name: bajo_ig
+        schema:
+          type: boolean
+      - in: query
+        name: difficulty
+        schema:
+          enum:
+          - easy
+          - medium
+          type: string
+          minLength: 1
+        description: |-
+          * `easy` - easy
+          * `medium` - medium
+      - in: query
+        name: favorites
+        schema:
+          type: boolean
+      - in: query
+        name: local_only
+        schema:
+          type: boolean
+      - in: query
+        name: max_prep
+        schema:
+          type: integer
+          minimum: 1
+      - in: query
+        name: meal_type
+        schema:
+          enum:
+          - breakfast
+          - lunch
+          - dinner
+          - snack
+          type: string
+          minLength: 1
+        description: |-
+          * `breakfast` - breakfast
+          * `lunch` - lunch
+          * `dinner` - dinner
+          * `snack` - snack
+      - in: query
+        name: min_protein
+        schema:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+      tags:
+      - recipes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Recipe'
+          description: ''
+  /api/recipes/{id}/:
+    get:
+      operationId: recipes_retrieve
+      summary: Get recipe detail
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - recipes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+          description: ''
+  /api/recipes/{id}/favorite/:
+    post:
+      operationId: recipes_favorite_create
+      summary: Add recipe to favorites
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - recipes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeFavoriteCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RecipeFavoriteCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RecipeFavoriteCreate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeFavoriteResponse'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeFavoriteResponse'
+          description: ''
+    delete:
+      operationId: recipes_favorite_destroy
+      summary: Remove recipe from favorites
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - recipes
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '404':
+          description: No response body
+  /api/recipes/shopping-list/:
+    get:
+      operationId: recipes_shopping_list_retrieve
+      summary: Get shopping list from favorites and recent diary entries
+      tags:
+      - recipes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeShoppingListResponse'
+          description: ''
+  /api/scanner/analyze/:
+    post:
+      operationId: scanner_analyze_create
+      summary: Analyze a food label image
+      tags:
+      - scanner
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanEntryCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ScanEntryCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScanEntryCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanEntry'
+          description: ''
+  /api/scanner/history/:
+    get:
+      operationId: scanner_history_list
+      summary: List current user's scan history
+      tags:
+      - scanner
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScanEntry'
+          description: ''
+  /api/scanner/history/{id}/:
+    get:
+      operationId: scanner_history_retrieve
+      summary: Get a scan entry detail
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - scanner
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanEntry'
+          description: ''
+        '403':
+          description: No response body
+        '404':
+          description: No response body
+    delete:
+      operationId: scanner_history_destroy
+      summary: Delete a scan entry
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - scanner
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '403':
+          description: No response body
+        '404':
+          description: No response body
+  /api/schema/:
+    get:
+      operationId: schema_retrieve
+      description: |-
+        OpenApi3 schema for this API. Format can be selected via content negotiation.
+
+        - YAML: application/vnd.oai.openapi
+        - JSON: application/vnd.oai.openapi+json
+      parameters:
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - json
+          - yaml
+      - in: query
+        name: lang
+        schema:
+          type: string
+          enum:
+          - af
+          - ar
+          - ar-dz
+          - ast
+          - az
+          - be
+          - bg
+          - bn
+          - br
+          - bs
+          - ca
+          - ckb
+          - cs
+          - cy
+          - da
+          - de
+          - dsb
+          - el
+          - en
+          - en-au
+          - en-gb
+          - eo
+          - es
+          - es-ar
+          - es-co
+          - es-mx
+          - es-ni
+          - es-ve
+          - et
+          - eu
+          - fa
+          - fi
+          - fr
+          - fy
+          - ga
+          - gd
+          - gl
+          - he
+          - hi
+          - hr
+          - hsb
+          - hu
+          - hy
+          - ia
+          - id
+          - ig
+          - io
+          - is
+          - it
+          - ja
+          - ka
+          - kab
+          - kk
+          - km
+          - kn
+          - ko
+          - ky
+          - lb
+          - lt
+          - lv
+          - mk
+          - ml
+          - mn
+          - mr
+          - ms
+          - my
+          - nb
+          - ne
+          - nl
+          - nn
+          - os
+          - pa
+          - pl
+          - pt
+          - pt-br
+          - ro
+          - ru
+          - sk
+          - sl
+          - sq
+          - sr
+          - sr-latn
+          - sv
+          - sw
+          - ta
+          - te
+          - tg
+          - th
+          - tk
+          - tr
+          - tt
+          - udm
+          - ug
+          - uk
+          - ur
+          - uz
+          - vi
+          - zh-hans
+          - zh-hant
+      tags:
+      - schema
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/vnd.oai.openapi:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/yaml:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/vnd.oai.openapi+json:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/sync/batch/:
+    post:
+      operationId: sync_batch_create
+      description: |-
+        POST /api/sync/batch/
+
+        Drain the frontend's offline operation queue. Each entry is keyed by a
+        client-generated UUID (``idempotency_key``); replays return the original
+        entity instead of duplicating. JWT failures short-circuit before the
+        handler runs, returning 401 so the client can re-authenticate.
+      summary: Drain offline operation queue (idempotent, FIFO).
+      tags:
+      - sync
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchSyncRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BatchSyncRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BatchSyncRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchSyncResponse'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          description: No response body
+components:
+  schemas:
+    ActivityLevelEnum:
+      enum:
+      - sedentary
+      - light
+      - moderate
+      - active
+      - very_active
+      type: string
+      description: |-
+        * `sedentary` - Sedentary
+        * `light` - Light (1–3x/week)
+        * `moderate` - Moderate (3–5x/week)
+        * `active` - Active (6–7x/week)
+        * `very_active` - Very active (2x/day)
+    BatchFailedItem:
+      type: object
+      properties:
+        idempotency_key:
+          type: string
+          format: uuid
+        type:
+          type: string
+        error:
+          type: string
+      required:
+      - error
+      - idempotency_key
+      - type
+    BatchSyncRequest:
+      type: object
+      properties:
+        operations:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingOperationInput'
+      required:
+      - operations
+    BatchSyncResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BatchSyncResult'
+        message:
+          type: string
+      required:
+      - data
+      - message
+    BatchSyncResult:
+      type: object
+      properties:
+        synced:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchSyncedItem'
+        failed:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchFailedItem'
+      required:
+      - failed
+      - synced
+    BatchSyncedItem:
+      type: object
+      properties:
+        idempotency_key:
+          type: string
+          format: uuid
+        type:
+          type: string
+        entity_id:
+          type: integer
+          nullable: true
+      required:
+      - idempotency_key
+      - type
+    BlankEnum:
+      enum:
+      - ''
+    ConditionEnum:
+      enum:
+      - celiac
+      - diabetes
+      - lactose
+      - da
+      type: string
+      description: |-
+        * `celiac` - Celiaquía
+        * `diabetes` - Diabetes
+        * `lactose` - Intolerancia a la lactosa
+        * `da` - Dermatitis atópica
+    DailyHealthLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        date:
+          type: string
+          format: date
+        skin_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SkinStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        glucose_mg_dl:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          nullable: true
+        energy_level:
+          type: integer
+          maximum: 5
+          minimum: 1
+          nullable: true
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - updated_at
+    DailyHealthLogResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DailyHealthLog'
+        message:
+          type: string
+      required:
+      - data
+      - message
+    DailyHealthLogWeekData:
+      type: object
+      properties:
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyHealthLog'
+        avg_glucose:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - days
+    DailyHealthLogWeekResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DailyHealthLogWeekData'
+        message:
+          type: string
+      required:
+      - data
+      - message
+    DayLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/MealEntry'
+          readOnly: true
+        total_calories:
+          type: integer
+          readOnly: true
+        total_protein:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,1})?$
+          readOnly: true
+        total_carbs:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,1})?$
+          readOnly: true
+        total_fat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,1})?$
+          readOnly: true
+        total_fiber:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,1})?$
+          readOnly: true
+      required:
+      - date
+      - entries
+      - id
+      - total_calories
+      - total_carbs
+      - total_fat
+      - total_fiber
+      - total_protein
+    DifficultyEnum:
+      enum:
+      - easy
+      - medium
+      type: string
+      description: |-
+        * `easy` - Fácil
+        * `medium` - Media
+    EmptyDataResponse:
+      type: object
+      properties:
+        data:
+          nullable: true
+        message:
+          type: string
+      required:
+      - data
+      - message
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        detail: {}
+      required:
+      - detail
+      - error
+    FitGoalEnum:
+      enum:
+      - none
+      - reduce_fat
+      - build_muscle
+      - maintain
+      type: string
+      description: |-
+        * `none` - No specific goal
+        * `reduce_fat` - Reduce body fat
+        * `build_muscle` - Build muscle
+        * `maintain` - Maintain weight
+    GlycemicClassificationEnum:
+      enum:
+      - low
+      - medium
+      - high
+      type: string
+      description: |-
+        * `low` - low
+        * `medium` - medium
+        * `high` - high
+    GlycemicDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+          readOnly: true
+        estimated_gl:
+          type: number
+          format: double
+          readOnly: true
+        classification:
+          allOf:
+          - $ref: '#/components/schemas/GlycemicClassificationEnum'
+          readOnly: true
+        total_carbs_g:
+          type: number
+          format: double
+          readOnly: true
+        has_recipe_data:
+          type: boolean
+          readOnly: true
+      required:
+      - classification
+      - date
+      - estimated_gl
+      - has_recipe_data
+      - total_carbs_g
+    GlycemicError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+      - error
+    GlycemicResponse:
+      type: object
+      properties:
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/GlycemicDay'
+        weekly_avg_gl:
+          type: number
+          format: double
+        weekly_classification:
+          $ref: '#/components/schemas/GlycemicClassificationEnum'
+        alert:
+          type: string
+          nullable: true
+      required:
+      - alert
+      - days
+      - weekly_avg_gl
+      - weekly_classification
+    Login:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+      required:
+      - email
+      - password
+    Logout:
+      type: object
+      properties:
+        refresh:
+          type: string
+      required:
+      - refresh
+    MealEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        meal_type:
+          allOf:
+          - $ref: '#/components/schemas/MealTypeEnum'
+          readOnly: true
+        food_name:
+          type: string
+          readOnly: true
+        estimated_calories:
+          type: integer
+          readOnly: true
+          nullable: true
+        protein_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+          nullable: true
+        carbs_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+          nullable: true
+        fat_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+          nullable: true
+        fiber_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+          nullable: true
+        recipe:
+          type: integer
+          readOnly: true
+          nullable: true
+        notes:
+          type: string
+          readOnly: true
+        idempotency_key:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        synced_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - carbs_g
+      - date
+      - estimated_calories
+      - fat_g
+      - fiber_g
+      - food_name
+      - id
+      - idempotency_key
+      - meal_type
+      - notes
+      - protein_g
+      - recipe
+      - synced_at
+    MealEntryWrite:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        meal_type:
+          $ref: '#/components/schemas/MealTypeEnum'
+        food_name:
+          type: string
+          maxLength: 255
+        estimated_calories:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        protein_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        carbs_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        fat_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        fiber_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        recipe:
+          type: integer
+          nullable: true
+        notes:
+          type: string
+        idempotency_key:
+          type: string
+          format: uuid
+          nullable: true
+    MealTypeEnum:
+      enum:
+      - breakfast
+      - lunch
+      - dinner
+      - snack
+      type: string
+      description: |-
+        * `breakfast` - Desayuno
+        * `lunch` - Almuerzo
+        * `dinner` - Cena
+        * `snack` - Snack
+    MediaTypeEnum:
+      enum:
+      - image/jpeg
+      - image/png
+      - image/webp
+      type: string
+      description: |-
+        * `image/jpeg` - JPEG
+        * `image/png` - PNG
+        * `image/webp` - WebP
+    NullEnum:
+      enum:
+      - null
+    Onboarding:
+      type: object
+      properties:
+        weight_kg:
+          type: number
+          format: double
+          minimum: 1
+        height_cm:
+          type: number
+          format: double
+          minimum: 1
+        age:
+          type: integer
+          minimum: 1
+        activity_level:
+          $ref: '#/components/schemas/OnboardingActivityLevelEnum'
+        fit_goal:
+          $ref: '#/components/schemas/OnboardingFitGoalEnum'
+        is_celiaca:
+          type: boolean
+          default: false
+        is_diabetica:
+          type: boolean
+          default: false
+        is_lactosa:
+          type: boolean
+          default: false
+      required:
+      - activity_level
+      - age
+      - fit_goal
+      - height_cm
+      - weight_kg
+    OnboardingActivityLevelEnum:
+      enum:
+      - sedentary
+      - light
+      - moderate
+      - active
+      - very_active
+      type: string
+      description: |-
+        * `sedentary` - sedentary
+        * `light` - light
+        * `moderate` - moderate
+        * `active` - active
+        * `very_active` - very_active
+    OnboardingFitGoalEnum:
+      enum:
+      - none
+      - reduce_fat
+      - build_muscle
+      - maintain
+      type: string
+      description: |-
+        * `none` - none
+        * `reduce_fat` - reduce_fat
+        * `build_muscle` - build_muscle
+        * `maintain` - maintain
+    PatchedMealEntryWrite:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        meal_type:
+          $ref: '#/components/schemas/MealTypeEnum'
+        food_name:
+          type: string
+          maxLength: 255
+        estimated_calories:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        protein_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        carbs_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        fat_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        fiber_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        recipe:
+          type: integer
+          nullable: true
+        notes:
+          type: string
+        idempotency_key:
+          type: string
+          format: uuid
+          nullable: true
+    PatchedProfileUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 150
+        weight_kg:
+          type: number
+          format: double
+          minimum: 1
+        height_cm:
+          type: number
+          format: double
+          minimum: 1
+        age:
+          type: integer
+          minimum: 1
+        activity_level:
+          $ref: '#/components/schemas/ActivityLevelEnum'
+        fit_goal:
+          $ref: '#/components/schemas/FitGoalEnum'
+        is_celiaca:
+          type: boolean
+        is_diabetica:
+          type: boolean
+        is_lactosa:
+          type: boolean
+        prefer_local_ingredients:
+          type: boolean
+    PatchedWaterLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        glasses:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        goal_reached:
+          type: boolean
+          readOnly: true
+        percentage:
+          type: integer
+          readOnly: true
+    PendingOperationInput:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        endpoint:
+          type: string
+          maxLength: 255
+        payload:
+          type: object
+          additionalProperties: {}
+        idempotency_key:
+          type: string
+          format: uuid
+      required:
+      - idempotency_key
+      - type
+    Recipe:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        meal_type:
+          allOf:
+          - $ref: '#/components/schemas/MealTypeEnum'
+          readOnly: true
+        prep_time_min:
+          type: integer
+          readOnly: true
+        difficulty:
+          allOf:
+          - $ref: '#/components/schemas/DifficultyEnum'
+          readOnly: true
+        calories:
+          type: integer
+          readOnly: true
+        protein_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+        carbs_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+        fat_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+        fiber_g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+        is_sin_tacc:
+          type: boolean
+          readOnly: true
+        is_sin_lactosa:
+          type: boolean
+          readOnly: true
+        is_sin_azucar:
+          type: boolean
+          readOnly: true
+        is_bajo_ig:
+          type: boolean
+          readOnly: true
+        ingredients:
+          readOnly: true
+        steps:
+          readOnly: true
+        image_url:
+          type: string
+          format: uri
+          readOnly: true
+          nullable: true
+        requires_specialty_ingredients:
+          type: boolean
+          readOnly: true
+        is_favorited:
+          type: boolean
+          readOnly: true
+      required:
+      - calories
+      - carbs_g
+      - description
+      - difficulty
+      - fat_g
+      - fiber_g
+      - id
+      - image_url
+      - ingredients
+      - is_bajo_ig
+      - is_favorited
+      - is_sin_azucar
+      - is_sin_lactosa
+      - is_sin_tacc
+      - meal_type
+      - name
+      - prep_time_min
+      - protein_g
+      - requires_specialty_ingredients
+      - steps
+    RecipeFavorite:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        recipe:
+          type: integer
+          readOnly: true
+        idempotency_key:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        synced_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - id
+      - idempotency_key
+      - recipe
+      - synced_at
+    RecipeFavoriteCreate:
+      type: object
+      properties:
+        idempotency_key:
+          type: string
+          format: uuid
+          nullable: true
+    RecipeFavoriteResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/RecipeFavorite'
+        message:
+          type: string
+      required:
+      - data
+      - message
+    RecipeShoppingListData:
+      type: object
+      properties:
+        ingredients:
+          type: array
+          items:
+            type: string
+        recipes_included:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - ingredients
+      - recipes_included
+    RecipeShoppingListResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/RecipeShoppingListData'
+        message:
+          type: string
+      required:
+      - data
+      - message
+    Register:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        name:
+          type: string
+          maxLength: 150
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - email
+      - name
+      - password
+    RiskLevelEnum:
+      enum:
+      - safe
+      - trace_risk
+      - contains
+      - unknown
+      type: string
+      description: |-
+        * `safe` - Seguro
+        * `trace_risk` - Riesgo de trazas
+        * `contains` - Contiene
+        * `unknown` - No determinado
+    ScanEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product_name:
+          type: string
+          readOnly: true
+        verdict:
+          allOf:
+          - $ref: '#/components/schemas/VerdictEnum'
+          readOnly: true
+        risk_level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevelEnum'
+          readOnly: true
+        cross_contamination_warning:
+          type: boolean
+          readOnly: true
+        triggered_conditions:
+          readOnly: true
+        hidden_ingredients:
+          readOnly: true
+        analysis_text:
+          type: string
+          readOnly: true
+        thumbnail_url:
+          type: string
+          format: uri
+          readOnly: true
+        tokens_used:
+          type: integer
+          readOnly: true
+          nullable: true
+        idempotency_key:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        synced_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - analysis_text
+      - created_at
+      - cross_contamination_warning
+      - hidden_ingredients
+      - id
+      - idempotency_key
+      - product_name
+      - risk_level
+      - synced_at
+      - thumbnail_url
+      - tokens_used
+      - triggered_conditions
+      - verdict
+    ScanEntryCreate:
+      type: object
+      properties:
+        image_base64:
+          type: string
+          writeOnly: true
+        media_type:
+          allOf:
+          - $ref: '#/components/schemas/MediaTypeEnum'
+          default: image/jpeg
+        idempotency_key:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - image_base64
+    ShoppingListRecipe:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+      required:
+      - id
+      - name
+    ShoppingListResponse:
+      type: object
+      properties:
+        recipes_included:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShoppingListRecipe'
+        ingredients:
+          type: array
+          items:
+            type: string
+      required:
+      - ingredients
+      - recipes_included
+    SkinAlert:
+      type: object
+      properties:
+        days_count:
+          type: integer
+        top_foods:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
+      required:
+      - days_count
+      - message
+      - top_foods
+    SkinStatusEnum:
+      enum:
+      - clear
+      - mild
+      - moderate
+      - severe
+      type: string
+      description: |-
+        * `clear` - Limpia
+        * `mild` - Leve
+        * `moderate` - Moderada
+        * `severe` - Severa
+    StreakResponse:
+      type: object
+      properties:
+        current_streak:
+          type: integer
+        longest_streak:
+          type: integer
+        last_logged:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - current_streak
+      - last_logged
+      - longest_streak
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    TokenResponse:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+        user:
+          $ref: '#/components/schemas/UserProfile'
+      required:
+      - access
+      - refresh
+      - user
+    TypeEnum:
+      enum:
+      - scan
+      - meal
+      - favorite
+      type: string
+      description: |-
+        * `scan` - scan
+        * `meal` - meal
+        * `favorite` - favorite
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        name:
+          type: string
+          maxLength: 150
+        is_celiaca:
+          type: boolean
+        is_diabetica:
+          type: boolean
+        is_lactosa:
+          type: boolean
+        fit_goal:
+          $ref: '#/components/schemas/FitGoalEnum'
+        weight_kg:
+          type: number
+          format: double
+          nullable: true
+        height_cm:
+          type: number
+          format: double
+          nullable: true
+        age:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          nullable: true
+        activity_level:
+          $ref: '#/components/schemas/ActivityLevelEnum'
+        tdee_kcal:
+          type: integer
+          readOnly: true
+          nullable: true
+        daily_calorie_target:
+          type: integer
+          readOnly: true
+          nullable: true
+        is_pro:
+          type: boolean
+          readOnly: true
+        prefer_local_ingredients:
+          type: boolean
+        onboarding_complete:
+          type: boolean
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - daily_calorie_target
+      - date_joined
+      - email
+      - id
+      - is_pro
+      - name
+      - tdee_kcal
+    UserProfileResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/UserProfile'
+        message:
+          type: string
+      required:
+      - data
+      - message
+    UserTrigger:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        ingredient_name:
+          type: string
+          maxLength: 200
+        condition:
+          $ref: '#/components/schemas/ConditionEnum'
+        confirmed:
+          type: boolean
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - condition
+      - created_at
+      - id
+      - ingredient_name
+    UserTriggerListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserTrigger'
+        message:
+          type: string
+      required:
+      - data
+      - message
+    UserTriggerResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/UserTrigger'
+        message:
+          type: string
+      required:
+      - data
+      - message
+    VerdictEnum:
+      enum:
+      - ok
+      - caution
+      - 'no'
+      - unknown
+      type: string
+      description: |-
+        * `ok` - OK
+        * `caution` - Caution
+        * `no` - No
+        * `unknown` - Unknown
+    WaterLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        glasses:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        goal_reached:
+          type: boolean
+          readOnly: true
+        percentage:
+          type: integer
+          readOnly: true
+      required:
+      - date
+      - goal_reached
+      - id
+      - percentage
+    WeekDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        total_calories:
+          type: integer
+        total_protein:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,1})?$
+        total_carbs:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,1})?$
+        total_fat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,1})?$
+        total_fiber:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,1})?$
+        entries_count:
+          type: integer
+      required:
+      - date
+      - entries_count
+      - total_calories
+      - total_carbs
+      - total_fat
+      - total_fiber
+      - total_protein
+    WeekSummary:
+      type: object
+      properties:
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekDay'
+      required:
+      - days
+    WeeklySummaryDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        total_calories:
+          type: integer
+        total_protein:
+          type: number
+          format: double
+        skin_status:
+          type: string
+          nullable: true
+        glucose_mg_dl:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - date
+      - glucose_mg_dl
+      - skin_status
+      - total_calories
+      - total_protein
+    WeeklySummaryResponse:
+      type: object
+      properties:
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklySummaryDay'
+        avg_calories:
+          type: number
+          format: double
+        avg_protein:
+          type: number
+          format: double
+        avg_carbs:
+          type: number
+          format: double
+        avg_fat:
+          type: number
+          format: double
+        avg_fiber:
+          type: number
+          format: double
+        days_on_target_calories:
+          type: integer
+        days_on_target_protein:
+          type: integer
+        days_logged:
+          type: integer
+        current_streak:
+          type: integer
+        alerts:
+          type: array
+          items:
+            type: string
+        skin_alert:
+          allOf:
+          - $ref: '#/components/schemas/SkinAlert'
+          nullable: true
+        avg_glucose:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - alerts
+      - avg_calories
+      - avg_carbs
+      - avg_fat
+      - avg_fiber
+      - avg_protein
+      - current_streak
+      - date_from
+      - date_to
+      - days
+      - days_logged
+      - days_on_target_calories
+      - days_on_target_protein
+      - skin_alert
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
