@@ -9,10 +9,22 @@ from .models import DayLog, MealEntry
 ZERO_DECIMAL = Decimal("0.0")
 
 
-def create_meal_entry_for_user(*, user, validated_data):
+def create_meal_entry_for_user(*, user, validated_data, idempotency_key=None):
+    if idempotency_key is not None:
+        existing = MealEntry.objects.filter(
+            day_log__user=user, idempotency_key=idempotency_key
+        ).first()
+        if existing is not None:
+            return existing
+
     date = validated_data.pop("date", timezone.localdate())
     day_log, _ = DayLog.objects.get_or_create(user=user, date=date)
-    return MealEntry.objects.create(day_log=day_log, **validated_data)
+    return MealEntry.objects.create(
+        day_log=day_log,
+        idempotency_key=idempotency_key,
+        synced_at=timezone.now() if idempotency_key is not None else None,
+        **validated_data,
+    )
 
 
 def get_meal_entries_for_user(*, user):

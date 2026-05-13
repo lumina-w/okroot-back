@@ -54,6 +54,8 @@ class ScanEntry(models.Model):
     triggered_conditions = models.JSONField(default=list)
     hidden_ingredients = models.JSONField(default=list)
     tokens_used = models.IntegerField(null=True, blank=True)
+    idempotency_key = models.UUIDField(null=True, blank=True, unique=True)
+    synced_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

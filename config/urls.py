@@ -25,6 +25,7 @@ urlpatterns = [
     path("api/diary/", include("apps.diary.urls")),
     path("api/recipes/", include("apps.recipes.urls")),
     path("api/insights/", include("apps.insights.urls")),
+    path("api/sync/", include("apps.sync.urls")),
 ]
 
 if settings.DEBUG:

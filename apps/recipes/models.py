@@ -96,6 +96,8 @@ class RecipeFavorite(models.Model):
         on_delete=models.CASCADE,
         related_name="favorited_by",
     )
+    idempotency_key = models.UUIDField(null=True, blank=True, unique=True)
+    synced_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = ["user", "recipe"]

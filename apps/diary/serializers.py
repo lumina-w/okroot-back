@@ -25,6 +25,8 @@ class MealEntrySerializer(serializers.ModelSerializer):
             "fiber_g",
             "recipe",
             "notes",
+            "idempotency_key",
+            "synced_at",
         ]
         read_only_fields = fields
 
@@ -36,6 +38,7 @@ class MealEntryWriteSerializer(serializers.ModelSerializer):
         allow_null=True,
         required=False,
     )
+    idempotency_key = serializers.UUIDField(required=False, allow_null=True)
 
     class Meta:
         model = MealEntry
@@ -50,6 +53,7 @@ class MealEntryWriteSerializer(serializers.ModelSerializer):
             "fiber_g",
             "recipe",
             "notes",
+            "idempotency_key",
         ]
         extra_kwargs = {
             "meal_type": {"required": False},
@@ -84,6 +88,8 @@ class MealEntryWriteSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         date = validated_data.pop("date", None)
+        # idempotency_key is immutable once set — only meaningful at create time.
+        validated_data.pop("idempotency_key", None)
         if date is not None:
             day_log, _ = DayLog.objects.get_or_create(
                 user=instance.day_log.user,

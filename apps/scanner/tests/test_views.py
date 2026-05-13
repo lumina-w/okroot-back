@@ -50,12 +50,13 @@ def make_entry(user, **kwargs):
 
 
 def mock_analyze(**kwargs):
-    def _inner(*, user, image_base64, media_type="image/jpeg"):
+    def _inner(*, user, image_base64, media_type="image/jpeg", idempotency_key=None):
         return ScanEntry.objects.create(
             user=user,
             product_name=MOCK_ENTRY_DATA["product_name"],
             verdict=MOCK_ENTRY_DATA["verdict"],
             analysis_text=MOCK_ENTRY_DATA["analysis_text"],
+            idempotency_key=idempotency_key,
         )
     return _inner
 
@@ -233,7 +234,7 @@ class DetailTests(APITestCase):
 
 
 def mock_analyze_with_risk(**kwargs):
-    def _inner(*, user, image_base64, media_type="image/jpeg"):
+    def _inner(*, user, image_base64, media_type="image/jpeg", idempotency_key=None):
         return ScanEntry.objects.create(
             user=user,
             product_name="Galletitas Sin TACC",
@@ -243,6 +244,7 @@ def mock_analyze_with_risk(**kwargs):
             triggered_conditions=["celiac"],
             hidden_ingredients=["maltodextrina"],
             analysis_text="Puede contener trazas de gluten por contaminación cruzada.",
+            idempotency_key=idempotency_key,
         )
     return _inner
 

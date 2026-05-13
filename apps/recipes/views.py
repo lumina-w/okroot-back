@@ -5,9 +5,15 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Recipe, RecipeFavorite
-from .serializers import RecipeFilterSerializer, RecipeSerializer
+from .models import RecipeFavorite
+from .serializers import (
+    RecipeFavoriteCreateSerializer,
+    RecipeFavoriteSerializer,
+    RecipeFilterSerializer,
+    RecipeSerializer,
+)
 from .services import (
+    favorite_recipe_for_user,
     filter_recipes,
     get_available_recipes_for_user,
     get_favorite_recipe_ids,
@@ -95,13 +101,30 @@ class RecipeFavoriteView(RecipesAPIView):
     def _get_recipe(self, request, pk):
         return get_object_or_404(get_available_recipes_for_user(user=request.user), pk=pk)
 
-    @extend_schema(summary="Add recipe to favorites")
+    @extend_schema(
+        request=RecipeFavoriteCreateSerializer,
+        responses={201: RecipeFavoriteSerializer},
+        summary="Add recipe to favorites",
+    )
     def post(self, request, pk):
         recipe = self._get_recipe(request, pk)
-        _, created = RecipeFavorite.objects.get_or_create(user=request.user, recipe=recipe)
+        in_serializer = RecipeFavoriteCreateSerializer(data=request.data or {})
+        in_serializer.is_valid(raise_exception=True)
+        favorite, created = favorite_recipe_for_user(
+            user=request.user,
+            recipe=recipe,
+            idempotency_key=in_serializer.validated_data.get("idempotency_key"),
+        )
+        data = RecipeFavoriteSerializer(favorite).data
         if created:
-            return Response({"detail": "Agregado a favoritos."}, status=status.HTTP_201_CREATED)
-        return Response({"detail": "Ya está en favoritos."}, status=status.HTTP_200_OK)
+            return Response(
+                {"data": data, "message": "Agregado a favoritos."},
+                status=status.HTTP_201_CREATED,
+            )
+        return Response(
+            {"data": data, "message": "Ya está en favoritos."},
+            status=status.HTTP_200_OK,
+        )
 
     @extend_schema(summary="Remove recipe from favorites")
     def delete(self, request, pk):

@@ -3,6 +3,17 @@ from rest_framework import serializers
 from .models import Recipe, RecipeFavorite
 
 
+class RecipeFavoriteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RecipeFavorite
+        fields = ["id", "recipe", "idempotency_key", "synced_at"]
+        read_only_fields = fields
+
+
+class RecipeFavoriteCreateSerializer(serializers.Serializer):
+    idempotency_key = serializers.UUIDField(required=False, allow_null=True)
+
+
 class RecipeSerializer(serializers.ModelSerializer):
     is_favorited = serializers.SerializerMethodField()
 

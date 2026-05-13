@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.db import transaction
 from django.utils import timezone
 
 from .models import Recipe, RecipeFavorite
@@ -89,6 +90,35 @@ def get_favorite_recipe_ids(*, user):
     return set(
         RecipeFavorite.objects.filter(user=user).values_list("recipe_id", flat=True)
     )
+
+
+def favorite_recipe_for_user(*, user, recipe, idempotency_key=None):
+    """
+    Mark a recipe as favorite. Idempotent on (user, idempotency_key) or
+    (user, recipe). Returns (favorite, created).
+    """
+    if idempotency_key is not None:
+        existing = RecipeFavorite.objects.filter(
+            user=user, idempotency_key=idempotency_key
+        ).first()
+        if existing is not None:
+            return existing, False
+
+    with transaction.atomic():
+        favorite, created = RecipeFavorite.objects.get_or_create(
+            user=user,
+            recipe=recipe,
+            defaults={
+                "idempotency_key": idempotency_key,
+                "synced_at": timezone.now() if idempotency_key is not None else None,
+            },
+        )
+        if not created and idempotency_key is not None and favorite.idempotency_key is None:
+            favorite.idempotency_key = idempotency_key
+            favorite.synced_at = timezone.now()
+            favorite.save(update_fields=["idempotency_key", "synced_at"])
+
+    return favorite, created
 
 
 def get_available_recipes_for_user(*, user):
