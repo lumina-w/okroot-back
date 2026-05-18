@@ -6,24 +6,28 @@ class ScanEntry(models.Model):
     VERDICT_OK = "ok"
     VERDICT_CAUTION = "caution"
     VERDICT_NO = "no"
+    VERDICT_NEEDS_COMPLEMENT = "needs_complement"
     VERDICT_UNKNOWN = "unknown"
 
     VERDICT_CHOICES = [
         (VERDICT_OK, "OK"),
         (VERDICT_CAUTION, "Caution"),
         (VERDICT_NO, "No"),
+        (VERDICT_NEEDS_COMPLEMENT, "Needs complement"),
         (VERDICT_UNKNOWN, "Unknown"),
     ]
 
     RISK_SAFE = "safe"
     RISK_TRACE = "trace_risk"
     RISK_CONTAINS = "contains"
+    RISK_NEEDS_COMPLEMENT = "needs_complement"
     RISK_UNKNOWN = "unknown"
 
     RISK_CHOICES = [
         (RISK_SAFE, "Seguro"),
         (RISK_TRACE, "Riesgo de trazas"),
         (RISK_CONTAINS, "Contiene"),
+        (RISK_NEEDS_COMPLEMENT, "Requiere complemento"),
         (RISK_UNKNOWN, "No determinado"),
     ]
 
@@ -31,6 +35,7 @@ class ScanEntry(models.Model):
         RISK_SAFE: VERDICT_OK,
         RISK_TRACE: VERDICT_CAUTION,
         RISK_CONTAINS: VERDICT_NO,
+        RISK_NEEDS_COMPLEMENT: VERDICT_NEEDS_COMPLEMENT,
         RISK_UNKNOWN: VERDICT_UNKNOWN,
     }
 
@@ -48,11 +53,12 @@ class ScanEntry(models.Model):
     analysis_text = models.TextField()
     thumbnail_url = models.URLField(blank=True)
     risk_level = models.CharField(
-        max_length=15, choices=RISK_CHOICES, default=RISK_UNKNOWN
+        max_length=20, choices=RISK_CHOICES, default=RISK_UNKNOWN
     )
     cross_contamination_warning = models.BooleanField(default=False)
     triggered_conditions = models.JSONField(default=list)
     hidden_ingredients = models.JSONField(default=list)
+    suggested_complements = models.JSONField(default=list, blank=True)
     tokens_used = models.IntegerField(null=True, blank=True)
     idempotency_key = models.UUIDField(null=True, blank=True, unique=True)
     synced_at = models.DateTimeField(null=True, blank=True)
