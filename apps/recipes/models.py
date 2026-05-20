@@ -58,7 +58,9 @@ class Recipe(models.Model):
 
         if self.meal_type in {self.MEAL_LUNCH, self.MEAL_DINNER}:
             if self.protein_g < 35:
-                errors["protein_g"] = "Lunch and dinner recipes need at least 35g protein."
+                errors["protein_g"] = (
+                    "Lunch and dinner recipes need at least 35g protein."
+                )
             if self.fiber_g < 5:
                 errors["fiber_g"] = "Lunch and dinner recipes need at least 5g fiber."
         elif self.meal_type == self.MEAL_BREAKFAST and self.protein_g < 20:

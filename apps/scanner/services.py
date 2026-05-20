@@ -26,8 +26,8 @@ def _validate_image(image_base64: str, media_type: str) -> None:
     """Decode and validate image bytes. Raises ValueError on any failure."""
     try:
         data = base64.b64decode(image_base64, validate=True)
-    except Exception:
-        raise ValueError("El contenido no es base64 válido.")
+    except Exception as exc:
+        raise ValueError("El contenido no es base64 válido.") from exc
 
     if len(data) > _MAX_IMAGE_BYTES:
         raise ValueError("La imagen supera el límite de 5MB.")

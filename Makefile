@@ -1,4 +1,4 @@
-.PHONY: install run migrate makemigrations shell superuser test
+.PHONY: install run migrate makemigrations shell superuser test lint format lint-fix
 
 install:
 	pip install -r requirements/development.txt
@@ -20,3 +20,13 @@ superuser:
 
 test:
 	python manage.py test apps/
+
+lint:
+	ruff check .
+
+format:
+	ruff format .
+
+lint-fix:
+	ruff check . --fix
+	ruff format .

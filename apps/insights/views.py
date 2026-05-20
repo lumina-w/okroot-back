@@ -1,4 +1,5 @@
-from drf_spectacular.utils import extend_schema
+from django.utils import timezone
+from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -28,7 +29,7 @@ class WeeklySummaryView(InsightsAPIView):
     )
     def get(self, request):
         data = services.get_weekly_summary(request.user)
-        return Response(data)
+        return Response({"data": data, "message": "Weekly summary retrieved."})
 
 
 class StreakView(InsightsAPIView):
@@ -40,7 +41,7 @@ class StreakView(InsightsAPIView):
     )
     def get(self, request):
         data = services.get_streak(request.user)
-        return Response(data)
+        return Response({"data": data, "message": "Streak retrieved."})
 
 
 class GlycemicView(InsightsAPIView):
@@ -56,11 +57,14 @@ class GlycemicView(InsightsAPIView):
     def get(self, request):
         if not request.user.is_diabetica:
             return Response(
-                {"error": "Este módulo es exclusivo para usuarios con diabetes."},
-                status=403,
+                {
+                    "error": "No autorizado.",
+                    "detail": "Este módulo es exclusivo para usuarios con diabetes.",
+                },
+                status=status.HTTP_403_FORBIDDEN,
             )
         data = services.get_glycemic_data(request.user)
-        return Response(data)
+        return Response({"data": data, "message": "Glycemic data retrieved."})
 
 
 class WaterLogView(InsightsAPIView):
@@ -71,10 +75,11 @@ class WaterLogView(InsightsAPIView):
         summary="Get today's water log",
     )
     def get(self, request):
-        from django.utils import timezone
         today = timezone.localdate()
         log, _ = WaterLog.objects.get_or_create(user=request.user, date=today)
-        return Response(WaterLogSerializer(log).data)
+        return Response(
+            {"data": WaterLogSerializer(log).data, "message": "Water log retrieved."}
+        )
 
     @extend_schema(
         request=WaterLogSerializer,
@@ -82,14 +87,16 @@ class WaterLogView(InsightsAPIView):
         summary="Update today's water log",
     )
     def patch(self, request):
-        from django.utils import timezone
         today = timezone.localdate()
         log, _ = WaterLog.objects.get_or_create(user=request.user, date=today)
         serializer = WaterLogSerializer(log, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data)
-        return Response(serializer.errors, status=400)
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid data", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer.save()
+        return Response({"data": serializer.data, "message": "Water log updated."})
 
 
 class ShoppingListView(InsightsAPIView):
@@ -101,4 +108,4 @@ class ShoppingListView(InsightsAPIView):
     )
     def get(self, request):
         data = services.get_shopping_list(request.user)
-        return Response(data)
+        return Response({"data": data, "message": "Shopping list retrieved."})

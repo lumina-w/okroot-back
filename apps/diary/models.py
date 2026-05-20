@@ -63,7 +63,9 @@ class MealEntry(models.Model):
     meal_type = models.CharField(max_length=10, choices=MEAL_TYPES)
     food_name = models.CharField(max_length=255)
     estimated_calories = models.PositiveIntegerField(null=True, blank=True)
-    protein_g = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)
+    protein_g = models.DecimalField(
+        max_digits=6, decimal_places=1, null=True, blank=True
+    )
     carbs_g = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)
     fat_g = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)
     fiber_g = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)

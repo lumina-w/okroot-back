@@ -59,11 +59,31 @@ class MealEntryWriteSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "meal_type": {"required": False},
             "food_name": {"required": False},
-            "estimated_calories": {"required": False, "allow_null": True, "min_value": 0},
-            "protein_g": {"required": False, "allow_null": True, "min_value": Decimal("0.0")},
-            "carbs_g": {"required": False, "allow_null": True, "min_value": Decimal("0.0")},
-            "fat_g": {"required": False, "allow_null": True, "min_value": Decimal("0.0")},
-            "fiber_g": {"required": False, "allow_null": True, "min_value": Decimal("0.0")},
+            "estimated_calories": {
+                "required": False,
+                "allow_null": True,
+                "min_value": 0,
+            },
+            "protein_g": {
+                "required": False,
+                "allow_null": True,
+                "min_value": Decimal("0.0"),
+            },
+            "carbs_g": {
+                "required": False,
+                "allow_null": True,
+                "min_value": Decimal("0.0"),
+            },
+            "fat_g": {
+                "required": False,
+                "allow_null": True,
+                "min_value": Decimal("0.0"),
+            },
+            "fiber_g": {
+                "required": False,
+                "allow_null": True,
+                "min_value": Decimal("0.0"),
+            },
             "notes": {"required": False, "allow_blank": True},
         }
 
@@ -83,7 +103,7 @@ class MealEntryWriteSerializer(serializers.ModelSerializer):
             ]
             if missing_fields:
                 raise serializers.ValidationError(
-                    {field: "This field is required." for field in missing_fields}
+                    dict.fromkeys(missing_fields, "This field is required.")
                 )
         return attrs
 
@@ -194,6 +214,7 @@ class DailyHealthLogSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         if request and getattr(request.user, "is_diabetica", False):
             from collections import OrderedDict
+
             reordered = OrderedDict()
             reordered["glucose_mg_dl"] = data.get("glucose_mg_dl")
             for key, value in data.items():

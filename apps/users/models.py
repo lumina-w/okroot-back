@@ -83,13 +83,11 @@ class UserTrigger(models.Model):
     CONDITION_CELIAC = "celiac"
     CONDITION_DIABETES = "diabetes"
     CONDITION_LACTOSE = "lactose"
-    CONDITION_DA = "da"
 
     CONDITION_CHOICES = [
         (CONDITION_CELIAC, "Celiaquía"),
         (CONDITION_DIABETES, "Diabetes"),
         (CONDITION_LACTOSE, "Intolerancia a la lactosa"),
-        (CONDITION_DA, "Dermatitis atópica"),
     ]
 
     user = models.ForeignKey(

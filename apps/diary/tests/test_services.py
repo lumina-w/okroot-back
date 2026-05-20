@@ -1,122 +1,152 @@
 from datetime import date, timedelta
+from decimal import Decimal
 
 from django.test import TestCase
 
-from apps.diary.models import MealEntry
-from apps.diary.services import get_daily_summary, get_weekly_summary
+from apps.diary.models import DayLog, MealEntry
+from apps.diary.services import (
+    create_meal_entry_for_user,
+    get_meal_entries_for_user,
+    get_week_summary_for_user,
+)
 from apps.users.models import User
 
 
-class DailySummaryTest(TestCase):
+def make_user(email, **kwargs):
+    return User.objects.create_user(
+        email=email,
+        name=kwargs.pop("name", "Test"),
+        password="testpass123",
+        **kwargs,
+    )
+
+
+def add_meal(*, user, day, meal_type, food_name, **macros):
+    day_log, _ = DayLog.objects.get_or_create(user=user, date=day)
+    return MealEntry.objects.create(
+        day_log=day_log,
+        meal_type=meal_type,
+        food_name=food_name,
+        **macros,
+    )
+
+
+class CreateMealEntryTest(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            email="daily@example.com",
-            name="Daily",
-            password="testpass123",
-        )
-        self.user.daily_calorie_target = 2000
-        self.user.save()
+        self.user = make_user("create@example.com")
 
-    def test_empty(self):
-        summary = get_daily_summary(self.user, date(2026, 5, 12))
-        self.assertEqual(summary["totals"]["kcal"], 0)
-        self.assertEqual(summary["daily_calorie_target"], 2000)
-        self.assertEqual(summary["by_meal_type"], {})
-
-    def test_aggregates_macros(self):
-        MealEntry.objects.create(
+    def test_creates_day_log_if_missing(self):
+        entry = create_meal_entry_for_user(
             user=self.user,
-            name="Eggs",
-            meal_type="breakfast",
-            date=date(2026, 5, 12),
-            kcal=200,
-            protein_g=15,
-            carbs_g=2,
-            fat_g=14,
-            fiber_g=0,
-            sugar_g=0,
+            validated_data={
+                "date": date(2026, 5, 12),
+                "meal_type": "breakfast",
+                "food_name": "Avena",
+                "estimated_calories": 300,
+            },
         )
-        MealEntry.objects.create(
+        self.assertEqual(entry.day_log.user, self.user)
+        self.assertEqual(entry.day_log.date, date(2026, 5, 12))
+        self.assertEqual(entry.estimated_calories, 300)
+        self.assertEqual(DayLog.objects.count(), 1)
+
+    def test_reuses_existing_day_log(self):
+        DayLog.objects.create(user=self.user, date=date(2026, 5, 12))
+        create_meal_entry_for_user(
             user=self.user,
-            name="Apple",
-            meal_type="snack",
-            date=date(2026, 5, 12),
-            kcal=80,
-            protein_g=0,
-            carbs_g=22,
-            fat_g=0,
-            fiber_g=4,
-            sugar_g=18,
+            validated_data={
+                "date": date(2026, 5, 12),
+                "meal_type": "lunch",
+                "food_name": "Pollo",
+            },
         )
-        # Other day, should not be included.
-        MealEntry.objects.create(
-            user=self.user,
-            name="Toast",
-            meal_type="breakfast",
-            date=date(2026, 5, 11),
-            kcal=150,
-        )
-        summary = get_daily_summary(self.user, date(2026, 5, 12))
-        self.assertEqual(summary["totals"]["kcal"], 280)
-        self.assertEqual(summary["totals"]["protein_g"], 15)
-        self.assertEqual(summary["totals"]["sugar_g"], 18)
-        self.assertEqual(len(summary["by_meal_type"]["breakfast"]), 1)
-        self.assertEqual(len(summary["by_meal_type"]["snack"]), 1)
-
-    def test_only_includes_own_user(self):
-        other = User.objects.create_user(
-            email="other@example.com",
-            name="Other",
-            password="testpass123",
-        )
-        MealEntry.objects.create(
-            user=other,
-            name="Theirs",
-            meal_type="lunch",
-            date=date(2026, 5, 12),
-            kcal=999,
-        )
-        summary = get_daily_summary(self.user, date(2026, 5, 12))
-        self.assertEqual(summary["totals"]["kcal"], 0)
+        self.assertEqual(DayLog.objects.count(), 1)
 
 
-class WeeklySummaryTest(TestCase):
+class GetMealEntriesForUserTest(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            email="week@example.com",
-            name="Week",
-            password="testpass123",
-        )
+        self.user = make_user("entries@example.com")
+        self.other = make_user("other-entries@example.com")
 
-    def test_seven_day_window(self):
+    def test_returns_only_caller_entries(self):
+        add_meal(
+            user=self.user,
+            day=date(2026, 5, 12),
+            meal_type="breakfast",
+            food_name="Mine",
+        )
+        add_meal(
+            user=self.other,
+            day=date(2026, 5, 12),
+            meal_type="breakfast",
+            food_name="Theirs",
+        )
+        qs = get_meal_entries_for_user(user=self.user)
+        self.assertEqual(qs.count(), 1)
+        self.assertEqual(qs.first().food_name, "Mine")
+
+
+class WeekSummaryTest(TestCase):
+    def setUp(self):
+        self.user = make_user("week@example.com")
+
+    def test_returns_seven_days_anchored_on_end_date(self):
         end = date(2026, 5, 12)
-        MealEntry.objects.create(
-            user=self.user,
-            name="A",
-            meal_type="breakfast",
-            date=end,
-            kcal=300,
-        )
-        MealEntry.objects.create(
-            user=self.user,
-            name="B",
-            meal_type="lunch",
-            date=end - timedelta(days=3),
-            kcal=500,
-        )
-        # Outside window (8 days before).
-        MealEntry.objects.create(
-            user=self.user,
-            name="C",
-            meal_type="dinner",
-            date=end - timedelta(days=7),
-            kcal=999,
-        )
-        summary = get_weekly_summary(self.user, end_date=end)
-        self.assertEqual(summary["start_date"], end - timedelta(days=6))
-        self.assertEqual(summary["end_date"], end)
-        self.assertEqual(summary["totals"]["kcal"], 800)
+        summary = get_week_summary_for_user(user=self.user, end_date=end)
         self.assertEqual(len(summary["days"]), 7)
+        self.assertEqual(summary["days"][0]["date"], end - timedelta(days=6))
+        self.assertEqual(summary["days"][-1]["date"], end)
+
+    def test_aggregates_macros_per_day_inside_window(self):
+        end = date(2026, 5, 12)
+        add_meal(
+            user=self.user,
+            day=end,
+            meal_type="breakfast",
+            food_name="A",
+            estimated_calories=300,
+            protein_g=Decimal("20.0"),
+            carbs_g=Decimal("30.0"),
+            fat_g=Decimal("10.0"),
+            fiber_g=Decimal("5.0"),
+        )
+        add_meal(
+            user=self.user,
+            day=end - timedelta(days=3),
+            meal_type="lunch",
+            food_name="B",
+            estimated_calories=500,
+            protein_g=Decimal("40.0"),
+        )
+        summary = get_week_summary_for_user(user=self.user, end_date=end)
         last_day = summary["days"][-1]
         self.assertEqual(last_day["date"], end)
-        self.assertEqual(last_day["totals"]["kcal"], 300)
+        self.assertEqual(last_day["total_calories"], 300)
+        self.assertEqual(last_day["total_protein"], Decimal("20.0"))
+        self.assertEqual(last_day["entries_count"], 1)
+
+        mid_day = summary["days"][3]  # 6 days back -> 3 days back
+        self.assertEqual(mid_day["date"], end - timedelta(days=3))
+        self.assertEqual(mid_day["total_calories"], 500)
+        self.assertEqual(mid_day["entries_count"], 1)
+
+    def test_entries_outside_window_are_ignored(self):
+        end = date(2026, 5, 12)
+        # 7 days back is outside the 7-day window (start is end - 6 days).
+        add_meal(
+            user=self.user,
+            day=end - timedelta(days=7),
+            meal_type="dinner",
+            food_name="Old",
+            estimated_calories=999,
+        )
+        summary = get_week_summary_for_user(user=self.user, end_date=end)
+        totals = sum(day["total_calories"] for day in summary["days"])
+        self.assertEqual(totals, 0)
+
+    def test_empty_days_return_zero_totals(self):
+        end = date(2026, 5, 12)
+        summary = get_week_summary_for_user(user=self.user, end_date=end)
+        for day in summary["days"]:
+            self.assertEqual(day["total_calories"], 0)
+            self.assertEqual(day["entries_count"], 0)

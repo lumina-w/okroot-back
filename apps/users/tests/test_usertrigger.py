@@ -21,7 +21,7 @@ class UserTriggerModelTest(TestCase):
             condition="lactose",
         )
         self.assertTrue(trigger.confirmed)
-        self.assertEqual(str(trigger), "t@example.com → leche (lactose)")
+        self.assertEqual(str(trigger), "t@example.com — leche (lactose)")
 
     def test_unique_together(self):
         UserTrigger.objects.create(
@@ -150,7 +150,7 @@ class UserTriggerDetailViewTest(APITestCase):
     def test_delete_own(self):
         self.client.force_authenticate(user=self.user)
         response = self.client.delete(f"/api/auth/triggers/{self.own.pk}/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(UserTrigger.objects.filter(pk=self.own.pk).exists())
 
     def test_delete_others_returns_404(self):

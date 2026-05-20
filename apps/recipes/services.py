@@ -7,24 +7,76 @@ from .models import Recipe, RecipeFavorite
 
 _CATEGORY_MAP = {
     "proteínas": [
-        "pollo", "huevo", "clara", "atún", "salmón", "trucha", "pavo",
-        "res", "cerdo", "tofu", "carne", "filete", "pechuga", "lomo",
-        "bife", "mero", "calamar", "langostino", "sardina",
+        "pollo",
+        "huevo",
+        "clara",
+        "atún",
+        "salmón",
+        "trucha",
+        "pavo",
+        "res",
+        "cerdo",
+        "tofu",
+        "carne",
+        "filete",
+        "pechuga",
+        "lomo",
+        "bife",
+        "mero",
+        "calamar",
+        "langostino",
+        "sardina",
     ],
     "verduras": [
-        "espinaca", "brócoli", "zanahoria", "tomate", "cebolla", "ajo",
-        "calabacín", "zucchini", "col", "coliflor", "champiñón",
-        "espárrago", "choclo", "boniato", "pimiento", "pepino",
-        "lechuga", "rúcula", "apio", "remolacha",
+        "espinaca",
+        "brócoli",
+        "zanahoria",
+        "tomate",
+        "cebolla",
+        "ajo",
+        "calabacín",
+        "zucchini",
+        "col",
+        "coliflor",
+        "champiñón",
+        "espárrago",
+        "choclo",
+        "boniato",
+        "pimiento",
+        "pepino",
+        "lechuga",
+        "rúcula",
+        "apio",
+        "remolacha",
     ],
     "carbohidratos": [
-        "quinua", "quinoa", "arroz", "batata", "camote", "papa",
-        "avena", "lenteja", "pan", "pasta", "harina", "garbanzo",
-        "poroto", "chaucha",
+        "quinua",
+        "quinoa",
+        "arroz",
+        "batata",
+        "camote",
+        "papa",
+        "avena",
+        "lenteja",
+        "pan",
+        "pasta",
+        "harina",
+        "garbanzo",
+        "poroto",
+        "chaucha",
     ],
     "grasas": [
-        "aguacate", "palta", "aceite", "ghee", "almendra", "nuez",
-        "mantequilla", "manteca", "tahini", "maní", "semilla",
+        "aguacate",
+        "palta",
+        "aceite",
+        "ghee",
+        "almendra",
+        "nuez",
+        "mantequilla",
+        "manteca",
+        "tahini",
+        "maní",
+        "semilla",
     ],
 }
 _CATEGORY_ORDER = ["proteínas", "verduras", "carbohidratos", "grasas", "otros"]
@@ -42,9 +94,7 @@ def get_shopping_list_for_user(*, user) -> dict:
     from apps.diary.models import MealEntry
 
     # 1. Ingredients from favorites
-    favorites = list(
-        RecipeFavorite.objects.filter(user=user).select_related("recipe")
-    )
+    favorites = list(RecipeFavorite.objects.filter(user=user).select_related("recipe"))
     raw = []
     for fav in favorites:
         raw.extend(fav.recipe.ingredients or [])
@@ -113,7 +163,11 @@ def favorite_recipe_for_user(*, user, recipe, idempotency_key=None):
                 "synced_at": timezone.now() if idempotency_key is not None else None,
             },
         )
-        if not created and idempotency_key is not None and favorite.idempotency_key is None:
+        if (
+            not created
+            and idempotency_key is not None
+            and favorite.idempotency_key is None
+        ):
             favorite.idempotency_key = idempotency_key
             favorite.synced_at = timezone.now()
             favorite.save(update_fields=["idempotency_key", "synced_at"])

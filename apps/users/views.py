@@ -168,10 +168,14 @@ class UserTriggerListCreateView(APIView):
     )
     def get(self, request):
         triggers = UserTrigger.objects.filter(user=request.user)
-        return Response({
-            "data": UserTriggerSerializer(triggers, many=True, context={"request": request}).data,
-            "message": "Triggers retrieved.",
-        })
+        return Response(
+            {
+                "data": UserTriggerSerializer(
+                    triggers, many=True, context={"request": request}
+                ).data,
+                "message": "Triggers retrieved.",
+            }
+        )
 
     @extend_schema(
         request=UserTriggerSerializer,
@@ -182,7 +186,9 @@ class UserTriggerListCreateView(APIView):
         summary="Create a user trigger",
     )
     def post(self, request):
-        serializer = UserTriggerSerializer(data=request.data, context={"request": request})
+        serializer = UserTriggerSerializer(
+            data=request.data, context={"request": request}
+        )
         if not serializer.is_valid():
             return Response(
                 {"error": "Invalid data", "detail": serializer.errors},

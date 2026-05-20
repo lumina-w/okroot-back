@@ -27,12 +27,12 @@ All apps live inside `apps/`. Never create apps at the root level.
 
 ```
 apps/
-├── users/      # Auth + user profile + TDEE calculation
-├── scanner/    # Food label scanning via Anthropic API (Phase 1)
-├── diary/      # Daily food log by meal type (Phase 1)
-├── recipes/    # Curated recipe library (Phase 1)
-├── insights/   # Weekly analytics (Phase 3 — placeholder)
-└── sync/       # Offline-first batch sync + idempotency log
+├── users/      # Auth + user profile + TDEE calculation        — implemented
+├── scanner/    # Food label scanning via Anthropic API         — implemented
+├── diary/      # Daily food log + macros + health log          — implemented
+├── recipes/    # Curated recipe library + favorites + shopping — implemented
+├── insights/   # Weekly summary, streak, glycemic, water       — implemented
+└── sync/       # Offline-first batch sync + idempotency log    — implemented
 ```
 
 ## Settings structure
@@ -42,17 +42,97 @@ apps/
 - `config/settings/production.py` — prod overrides (strict, no fallbacks)
 - Default: `DJANGO_SETTINGS_MODULE=config.settings.development`
 
-## Code conventions
+## Convenciones del proyecto
 
-- Views: use `APIView` for simple endpoints, `ModelViewSet` only when full CRUD is needed
-- Never put business logic in views — use service functions or model methods
-- Serializers validate. Views orchestrate. Models store.
-- All endpoints return consistent JSON:
-  - Success: `{"data": ..., "message": "..."}`
-  - Error: `{"error": "...", "detail": "..."}` with appropriate HTTP status
-- Use `get_object_or_404` — never let 500s happen where 404s belong
-- All endpoints require authentication unless explicitly noted as public
+### Estructura de una app Django
+
+Cada app en `apps/` sigue esta estructura obligatoria:
+
+- `models.py` — modelos y lógica de base de datos
+- `services.py` — TODA la lógica de negocio va aquí
+- `views.py` — solo orquesta: llama services, devuelve `Response`
+- `serializers.py` — validación y serialización
+- `urls.py` — rutas de la app
+- `admin.py` — registro de modelos para el admin de Django
+- `tests/` — carpeta con archivos `test_models.py`, `test_services.py`, `test_views.py`
+
+### Regla services vs views
+
+- Las views NO contienen lógica de negocio
+- Las views NO llaman directamente a la Anthropic API
+- Las views NO hacen queries ORM complejas
+- Todo eso va en `services.py`
+
+### Formato de respuesta HTTP
+
+Todas las respuestas exitosas usan el envelope:
+
+```json
+{"data": ..., "message": "..."}
+```
+
+Los errores usan:
+
+```json
+{"error": "...", "detail": "..."}
+```
+
+con el HTTP status code apropiado. Usá `get_object_or_404` en lugar
+de dejar que un `DoesNotExist` se convierta en 500.
+
+### Autenticación por defecto
+
+Todos los endpoints requieren JWT salvo que se diga explícitamente
+lo contrario. Public endpoints (no auth):
+`POST /api/auth/register/`, `POST /api/auth/login/`, `POST /api/auth/refresh/`.
+
+### Migraciones
+
+- Nunca edites una migración ya aplicada
+- Siempre corré `makemigrations --dry-run` antes de `makemigrations`
+- Nombrá las migraciones descriptivamente si Django genera un nombre genérico
+- Las migraciones van commiteadas — nunca en `.gitignore`
+
+### Tests
+
+- Cada app tiene su carpeta `tests/`
+- Un archivo por capa: `test_models.py`, `test_services.py`, `test_views.py`
+- Los tests de services mockean la Anthropic API — nunca llaman a la API real
+- Always test: happy path, unauthenticated (401), invalid data (400)
+- Corré `python manage.py test apps/` antes de cualquier commit importante
+
+### Linting y formato
+
+- Herramienta: **Ruff** (reemplaza black + isort + flake8)
+- Configuración en `pyproject.toml` ([tool.ruff])
+- `make lint` — chequea
+- `make format` — aplica formato
+- `make lint-fix` — corrige automáticamente lo que puede
+- Las migraciones están excluidas del linting
+- Los tests tienen `flake8-bugbear` (`B`) desactivado por su naturaleza
+
+### Naming
+
+- Models: PascalCase singular (`ScanEntry`, `MealEntry`, `Recipe`)
+- Serializers: `ModelNameSerializer`, `ModelNameCreateSerializer` if input differs
+- Views: `ModelNameListView`, `ModelNameDetailView`, `ModelNameViewSet`
+- URLs: kebab-case (`/api/scanner/history/`, `/api/diary/entries/`)
+- Archivos: snake_case
+- Constantes: UPPER_SNAKE_CASE, al tope del archivo o en `apps/appname/constants.py`
+
+### Agregar una nueva app
+
+1. `python manage.py startapp nombre` dentro de `apps/`
+2. Moverla manualmente a `apps/nombre/` si fuera necesario
+3. Crear la carpeta `tests/` con `__init__.py`
+4. Registrarla en `config/settings/base.py` como `"apps.nombre"`
+5. Crear `apps/nombre/urls.py` e incluirla en `config/urls.py`
+6. Nunca crear apps en la raíz del proyecto
+
+### Reglas duras
+
 - Never hardcode API keys — always read from environment via `django-environ`
+- Never let 500s happen where 404s belong — use `get_object_or_404`
 
 ## Authentication
 
@@ -79,23 +159,6 @@ Uses Mifflin-St Jeor equation.
 Always call `calculate_tdee()` and `calculate_calorie_target()` from utils —
 never inline the formula anywhere else.
 
-## Naming conventions
-
-- Models: PascalCase singular (`ScanEntry`, `MealEntry`, `Recipe`)
-- Serializers: `ModelNameSerializer`, `ModelNameCreateSerializer` if input differs
-- Views: `ModelNameListView`, `ModelNameDetailView`, or `ModelNameViewSet`
-- URLs: kebab-case (`/api/scanner/history/`, `/api/diary/entries/`)
-- Files: snake_case
-- Constants: UPPER_SNAKE_CASE, at top of file or in `apps/appname/constants.py`
-
-## Testing
-
-- Tests live in `apps/<appname>/tests/` as a package
-- Files: `test_models.py`, `test_views.py`, `test_utils.py`
-- Use `APIClient` from DRF for endpoint tests
-- Always test: happy path, unauthenticated request (expect 401), invalid data (expect 400)
-- Run all tests: `python manage.py test apps/`
-
 ## Do not
 
 - Do NOT use `django-rest-auth` or `dj-rest-auth`
@@ -109,11 +172,17 @@ never inline the formula anywhere else.
 
 ## Phase status
 
-- Phase 0 🔄 — Project setup, custom User model, JWT auth, TDEE calculation
-- Phase 1 ⏳ — Scanner, Diary, Recipes
-- Phase 2 ⏳ — Recipe curation, "what's in my fridge" feature
-- Phase 3 ⏳ — Insights dashboard, glycemic index, water tracker
-- Phase 4 ⏳ — Monetization, MercadoPago, Stripe
+- Phase 0 ✅ — Project setup, custom User model, JWT auth, TDEE calculation,
+  django-axes brute-force protection, DRF throttling, OpenAPI schema.
+- Phase 1 ✅ — Scanner (Anthropic + risk levels + trigger overrides),
+  Diary (DayLog + MealEntry + DailyHealthLog + week summary),
+  Recipes (curated library + auto-filter by condition + favorites +
+  shopping list), Insights (weekly summary + streak + glycemic +
+  water tracker), Sync (offline-first batch + idempotency).
+- Phase 2 ⏳ — "What's in my fridge" matcher (planned, not yet
+  implemented; the placeholder tests were removed in `08b010d`).
+- Phase 3 ⏳ — Monetización (MercadoPago, Stripe), frontend deploy
+  integration.
 
 ## Deployment target
 

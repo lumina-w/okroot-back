@@ -1,132 +1,143 @@
 # AGENTS.md — Root Backend
 
+Quick reference for AI agents (Codex, Claude Code, etc.) working in this
+repo. For longer-form architectural notes, see `CLAUDE.md`. For the
+public API contract, see `docs/API.md`.
+
 ## What this project is
 
-Root is a nutrition PWA backend built with Django + DRF + PostgreSQL.
-Target users: people with celiac disease, diabetes, and/or lactose intolerance.
-This repo is the API only. Frontend lives in `wavival/root-web`.
-
-Your role: extend the MVP without breaking the current system.
+Root is a nutrition PWA backend (Django 5 + DRF + PostgreSQL) for users
+with celiac disease, diabetes, and/or lactose intolerance. This repo is
+the API only; frontend lives in `wavival/root-web`.
 
 ## Stack
 
-- Python 3.12
-- Django 5.1 + Django REST Framework
-- PostgreSQL (SQLite in dev)
-- SimpleJWT
-- django-environ
-- django-cors-headers
-- Gunicorn + WhiteNoise
-- Railway
+- Python 3.12, Django 5.1, Django REST Framework 3.15
+- PostgreSQL in prod; SQLite fallback in dev
+- SimpleJWT (60 min access / 7 day rotating refresh, blacklist-on-rotate)
+- Anthropic SDK for label scanning (`anthropic.Anthropic`)
+- Cloudinary for image storage
+- WhiteNoise + Gunicorn on Railway
+- django-axes (5 fails / 10 min IP lockout on `/api/auth/login/`)
+- DRF throttling: 20/h anon, 200/h user
+- Ruff for lint + format (no black / isort / flake8)
 
-Planned:
-- Anthropic API (scanner)
-- Cloudinary (images)
+## Apps and their state
 
-## Current state
+All apps live in `apps/` — never create one at the root.
 
-Already implemented and stable:
+| App        | What it does                                           | State |
+| ---------- | ------------------------------------------------------ | ----- |
+| `users`    | Custom user (email login), JWT auth, TDEE, onboarding, UserTrigger | implemented |
+| `scanner`  | Anthropic-powered food-label analysis, 10/day free-tier rate limit | implemented |
+| `diary`    | DayLog + MealEntry (4 meal types) + DailyHealthLog + week summary | implemented |
+| `recipes`  | Recipe library auto-filtered by user conditions, favorites, shopping list, seed command | implemented |
+| `insights` | Weekly nutrition summary, streak, glycemic data (diabetic-gated), water log | implemented |
+| `sync`     | `POST /api/sync/batch/` offline-queue drain + `PendingOperation` audit log | implemented |
 
-- Custom User model (email login)
-- Register
-- Login (JWT)
-- Refresh token
-- Logout (blacklist)
-- `/me` endpoint
-- Profile update
-- Nutritional onboarding
-- Conditions (celiac, diabetes, lactose)
-- Physical data (weight, height, age, activity)
-- Fitness goals
-- TDEE calculation
-- Calorie target calculation
-- Django admin
-- Base tests
+No "placeholder" apps remain. The "what's in my fridge" feature (Phase 2)
+is not implemented; its placeholder tests were removed.
 
-Do not break any of this.
+## Commands
 
-## Existing apps
+```bash
+# Setup
+make install                 # pip install -r requirements/development.txt
 
-All apps are inside `apps/`.
+# Run / migrate
+make run                     # python manage.py runserver
+make migrate                 # apply migrations
+make makemigrations          # generate migrations from model changes
+make shell                   # shell_plus from django-extensions
+make superuser               # createsuperuser
 
-- users — implemented
-- scanner — placeholder
-- diary — placeholder
-- recipes — placeholder
-- insights — placeholder
-- sync — offline-first batch sync (`/api/sync/batch/`) + per-model
-  `idempotency_key`. Idempotency lives in `apps/<app>/services.py`; the
-  `sync` app only dispatches and audits. See `CLAUDE.md` for details.
+# Tests
+make test                    # python manage.py test apps/
 
-## Objective
+# Lint / format (Ruff)
+make lint                    # ruff check .
+make format                  # ruff format .
+make lint-fix                # ruff check . --fix && ruff format .
 
-Build missing features in phases.
+# Recipes seed
+python manage.py seed_recipes
+```
 
-### Phase 1 (priority)
+When debugging migrations: run `python manage.py makemigrations --dry-run`
+before `makemigrations` and read the output. Don't blindly accept new
+migrations — investigate drift.
 
-1. diary
-- meal/food model
-- relation to user
-- CRUD endpoints
+## Architectural rules (do not violate)
 
-2. scanner (base)
-- endpoint to receive input (image or text)
-- prepare structure for AI integration
+- **Services own business logic.** Views are thin orchestrators that
+  validate input via serializers, call a service, and wrap the result in
+  the response envelope. Never put ORM queries beyond a single `.get` /
+  `.filter` in a view.
+- **Anthropic calls go in `services.py`.** Never in views, never in
+  serializers, never in models.
+- **Response envelope.** Success: `{"data": ..., "message": "..."}`.
+  Error: `{"error": "...", "detail": "..."}` with HTTP status. Apply this
+  uniformly — the `insights` envelope migration in `08b010d` was a
+  consequence of this rule being violated.
+- **JWT lifetimes are fixed.** 60 min access / 7 day rotating refresh.
+  Sync does not relax these. Do not externalise these without good
+  reason — they're hardcoded in `config/settings/base.py` on purpose.
+- **Idempotency in services, not views.** Every offline-capable POST
+  accepts `idempotency_key` (UUID v4) and forwards it to the service.
+  The service checks `(user, idempotency_key)` first.
+- **TDEE only in `apps/users/utils.py`.** Call `calculate_tdee()` /
+  `calculate_calorie_target()` — never inline the Mifflin-St Jeor
+  formula anywhere else.
+- **All endpoints require auth** unless explicitly public. The three
+  public endpoints are `register`, `login`, `refresh`.
+- **Errors from the Anthropic API never bubble as 500.** The scanner
+  service returns a `ScanEntry` with `verdict=unknown` and a fallback
+  message instead.
 
-### Phase 2
+## Files NOT to touch without an explicit instruction
 
-- recipes
-- API improvements
+- `apps/*/migrations/*.py` already committed — never edit. Generate a
+  new migration if you need a schema change.
+- `config/settings/production.py` — production hardening lives here. Do
+  not lower SSL/HSTS settings or relax CORS without explicit ask.
+- `CLAUDE.md` and `AGENTS.md` themselves — only update when the user
+  asks for a doc pass or when architectural state genuinely changes.
+- `.env` — never commit. `.env.example` is the canonical template.
+- `db.sqlite3` — local dev artefact. Don't add it to git.
+- `apps/users/models.py::User` — don't add fields without first reading
+  `CLAUDE.md` and checking with the user.
 
-### Phase 3
+## Prohibited patterns
 
-- insights (analytics)
+- Lógica de negocio en views (queries complejas, llamadas a Anthropic,
+  agregaciones manuales)
+- Llamadas directas a `anthropic.Anthropic(...).messages.create(...)`
+  fuera de `apps/scanner/services.py`
+- System prompts hardcodeados en views — viven en
+  `apps/scanner/services.build_system_prompt`
+- Crear archivos `.py` en la raíz del proyecto fuera de `manage.py`
+- Importar `from django.conf.settings.production import *` desde
+  development o tests
+- Tocar `AUTH_USER_MODEL` después de la migración inicial
+- Usar `pipenv` / `poetry` — el proyecto usa `pip` + `requirements/`
+- Agregar migraciones a `.gitignore`
+- Bypass de hooks pre-commit / pre-push con `--no-verify`
 
-## Rules
+## Conventions reminder
 
-- Do not break existing endpoints
-- Do not change auth system
-- Do not remove tests
-- Do not overengineer
-- Keep code simple and consistent with Django + DRF
-- Use services or utils for logic, not views
+- **Models**: PascalCase singular (`ScanEntry`, `MealEntry`)
+- **Serializers**: `ModelNameSerializer`, `ModelNameCreateSerializer` if input differs
+- **Views**: `ModelNameListView`, `ModelNameDetailView`, `ModelNameViewSet`
+- **URLs**: kebab-case (`/api/scanner/history/`)
+- **Files**: snake_case
+- **Constants**: UPPER_SNAKE_CASE at top of file or in `apps/appname/constants.py`
 
-## Workflow
+## When you're done
 
-Always:
-
-1. Analyze the repo
-2. Explain the plan before coding
-3. Implement one feature at a time
-4. Add or update tests
-5. Verify nothing breaks
-
-## Do not
-
-- Do not implement everything at once
-- Do not invent features outside scope
-- Do not refactor the whole project
-- Do not add unnecessary dependencies
-
-## Execution style
-
-Example:
-
-"I will implement the diary model with user relation and CRUD endpoints"
-
-Then:
-- models
-- migrations
-- serializers
-- views
-- urls
-
-## Priority
-
-1. Correct backend functionality
-2. Then improvements
-
-## Start point
-
-Start with:
-diary
+1. `make lint` and `make format` — both must exit 0
+2. `make test` — 293 OK is the current baseline (2 ambient
+   `cryptography` pyo3 failures are pre-existing on this host and
+   should disappear in CI)
+3. `python manage.py makemigrations --dry-run` — should report
+   "No changes detected"
+4. Commit with a descriptive message; never `--no-verify`

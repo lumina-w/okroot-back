@@ -102,7 +102,12 @@ class ScanEntryDetailView(APIView):
                 {"error": "No autorizado.", "detail": "Este registro no te pertenece."},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        return Response({"data": ScanEntrySerializer(entry).data, "message": "Scan entry retrieved."})
+        return Response(
+            {
+                "data": ScanEntrySerializer(entry).data,
+                "message": "Scan entry retrieved.",
+            }
+        )
 
     @extend_schema(
         responses={204: None, 403: None, 404: None},

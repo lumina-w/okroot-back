@@ -104,7 +104,15 @@ class UserTriggerSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = UserTrigger
-        fields = ["id", "user", "ingredient_name", "condition", "confirmed", "notes", "created_at"]
+        fields = [
+            "id",
+            "user",
+            "ingredient_name",
+            "condition",
+            "confirmed",
+            "notes",
+            "created_at",
+        ]
         read_only_fields = ["id", "created_at"]
         validators = [
             UniqueTogetherValidator(

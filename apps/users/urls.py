@@ -12,5 +12,9 @@ urlpatterns = [
     path("profile/", views.ProfileUpdateView.as_view(), name="auth-profile"),
     path("onboarding/", views.OnboardingView.as_view(), name="auth-onboarding"),
     path("triggers/", views.UserTriggerListCreateView.as_view(), name="user-triggers"),
-    path("triggers/<int:pk>/", views.UserTriggerDeleteView.as_view(), name="user-trigger-detail"),
+    path(
+        "triggers/<int:pk>/",
+        views.UserTriggerDeleteView.as_view(),
+        name="user-trigger-detail",
+    ),
 ]
