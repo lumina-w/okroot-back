@@ -20,6 +20,7 @@ class ScanEntrySerializer(serializers.ModelSerializer):
             "cross_contamination_warning",
             "triggered_conditions",
             "hidden_ingredients",
+            "suggested_complements",
             "analysis_text",
             "thumbnail_url",
             "tokens_used",
