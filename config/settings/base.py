@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     "apps.diary",
     "apps.recipes",
     "apps.insights",
+    "apps.market",
     "apps.sync",
     "axes",
 ]
