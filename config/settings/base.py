@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     "apps.diary",
     "apps.recipes",
     "apps.insights",
+    "apps.market",
     "apps.sync",
     "axes",
 ]
@@ -128,6 +129,7 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "ActivityLevelEnum": "apps.users.models.User.ACTIVITY_CHOICES",
         "FitGoalEnum": "apps.users.models.User.FIT_GOAL_CHOICES",
+        "GlycemicClassificationEnum": ["low", "medium", "high"],
     },
 }
 

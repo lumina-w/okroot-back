@@ -8,9 +8,11 @@ from rest_framework.views import APIView
 from .models import RecipeFavorite
 from .serializers import (
     RecipeFavoriteCreateSerializer,
+    RecipeFavoriteResponseSerializer,
     RecipeFavoriteSerializer,
     RecipeFilterSerializer,
     RecipeSerializer,
+    RecipeShoppingListResponseSerializer,
 )
 from .services import (
     favorite_recipe_for_user,
@@ -100,6 +102,8 @@ class RecipeDetailView(RecipesAPIView):
 
 
 class RecipeFavoriteView(RecipesAPIView):
+    serializer_class = RecipeFavoriteSerializer
+
     def _get_recipe(self, request, pk):
         return get_object_or_404(
             get_available_recipes_for_user(user=request.user), pk=pk
@@ -107,7 +111,10 @@ class RecipeFavoriteView(RecipesAPIView):
 
     @extend_schema(
         request=RecipeFavoriteCreateSerializer,
-        responses={201: RecipeFavoriteSerializer},
+        responses={
+            200: RecipeFavoriteResponseSerializer,
+            201: RecipeFavoriteResponseSerializer,
+        },
         summary="Add recipe to favorites",
     )
     def post(self, request, pk):
@@ -130,7 +137,10 @@ class RecipeFavoriteView(RecipesAPIView):
             status=status.HTTP_200_OK,
         )
 
-    @extend_schema(summary="Remove recipe from favorites")
+    @extend_schema(
+        responses={204: None, 404: None},
+        summary="Remove recipe from favorites",
+    )
     def delete(self, request, pk):
         recipe = self._get_recipe(request, pk)
         deleted, _ = RecipeFavorite.objects.filter(
@@ -148,7 +158,12 @@ class RecipeFavoriteView(RecipesAPIView):
 
 
 class RecipeShoppingListView(RecipesAPIView):
-    @extend_schema(summary="Get shopping list from favorites and recent diary entries")
+    serializer_class = RecipeShoppingListResponseSerializer
+
+    @extend_schema(
+        responses={200: RecipeShoppingListResponseSerializer},
+        summary="Get shopping list from favorites and recent diary entries",
+    )
     def get(self, request):
         data = get_shopping_list_for_user(user=request.user)
         return Response({"data": data, "message": "Shopping list generated."})

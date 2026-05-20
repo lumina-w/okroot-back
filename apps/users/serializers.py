@@ -123,6 +123,16 @@ class UserTriggerSerializer(serializers.ModelSerializer):
         ]
 
 
+class UserTriggerListResponseSerializer(serializers.Serializer):
+    data = UserTriggerSerializer(many=True)
+    message = serializers.CharField()
+
+
+class UserTriggerResponseSerializer(serializers.Serializer):
+    data = UserTriggerSerializer()
+    message = serializers.CharField()
+
+
 class ProfileUpdateSerializer(serializers.ModelSerializer):
     weight_kg = serializers.FloatField(required=False, min_value=1)
     height_cm = serializers.FloatField(required=False, min_value=1)

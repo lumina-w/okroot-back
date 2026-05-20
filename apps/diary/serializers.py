@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.recipes.models import Recipe
@@ -146,19 +147,24 @@ class DayLogSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
-    def get_total_calories(self, obj):
+    @extend_schema_field(serializers.IntegerField())
+    def get_total_calories(self, obj: DayLog) -> int:
         return obj.total_calories
 
-    def get_total_protein(self, obj):
+    @extend_schema_field(serializers.DecimalField(max_digits=8, decimal_places=1))
+    def get_total_protein(self, obj: DayLog):
         return obj.total_protein
 
-    def get_total_carbs(self, obj):
+    @extend_schema_field(serializers.DecimalField(max_digits=8, decimal_places=1))
+    def get_total_carbs(self, obj: DayLog):
         return obj.total_carbs
 
-    def get_total_fat(self, obj):
+    @extend_schema_field(serializers.DecimalField(max_digits=8, decimal_places=1))
+    def get_total_fat(self, obj: DayLog):
         return obj.total_fat
 
-    def get_total_fiber(self, obj):
+    @extend_schema_field(serializers.DecimalField(max_digits=8, decimal_places=1))
+    def get_total_fiber(self, obj: DayLog):
         return obj.total_fiber
 
 
@@ -226,3 +232,18 @@ def get_requested_date(request):
     serializer = DateQuerySerializer(data=request.query_params)
     serializer.is_valid(raise_exception=True)
     return serializer.validated_data.get("date", timezone.localdate())
+
+
+class DailyHealthLogWeekDataSerializer(serializers.Serializer):
+    days = DailyHealthLogSerializer(many=True)
+    avg_glucose = serializers.FloatField(required=False, allow_null=True)
+
+
+class DailyHealthLogWeekResponseSerializer(serializers.Serializer):
+    data = DailyHealthLogWeekDataSerializer()
+    message = serializers.CharField()
+
+
+class DailyHealthLogResponseSerializer(serializers.Serializer):
+    data = DailyHealthLogSerializer()
+    message = serializers.CharField()

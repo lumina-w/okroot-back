@@ -7,7 +7,9 @@ from rest_framework.views import APIView
 
 from .models import DailyHealthLog, DayLog, MealEntry
 from .serializers import (
+    DailyHealthLogResponseSerializer,
     DailyHealthLogSerializer,
+    DailyHealthLogWeekResponseSerializer,
     DayLogSerializer,
     MealEntrySerializer,
     MealEntryWriteSerializer,
@@ -146,12 +148,26 @@ class WeekSummaryView(DiaryAPIView):
 
 
 class DailyHealthLogView(DiaryAPIView):
+    serializer_class = DailyHealthLogSerializer
+
+    @extend_schema(
+        responses={200: DailyHealthLogResponseSerializer},
+        summary="Get daily health log for a date",
+    )
     def get(self, request):
         date = get_requested_date(request)
         log, _ = DailyHealthLog.objects.get_or_create(user=request.user, date=date)
         serializer = DailyHealthLogSerializer(log, context={"request": request})
         return Response({"data": serializer.data, "message": "Health log retrieved."})
 
+    @extend_schema(
+        request=DailyHealthLogSerializer,
+        responses={
+            200: DailyHealthLogResponseSerializer,
+            201: DailyHealthLogResponseSerializer,
+        },
+        summary="Create or update daily health log",
+    )
     def post(self, request):
         serializer = DailyHealthLogSerializer(
             data=request.data, context={"request": request}
@@ -175,6 +191,12 @@ class DailyHealthLogView(DiaryAPIView):
 
 
 class DailyHealthLogWeekView(DiaryAPIView):
+    serializer_class = DailyHealthLogSerializer
+
+    @extend_schema(
+        responses={200: DailyHealthLogWeekResponseSerializer},
+        summary="Get last 7 days health logs",
+    )
     def get(self, request):
         from datetime import timedelta
 

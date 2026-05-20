@@ -22,7 +22,7 @@ class DayLog(models.Model):
         return f"{self.user.email} — {self.date}"
 
     @property
-    def total_calories(self):
+    def total_calories(self) -> int:
         return self.entries.aggregate(total=Sum("estimated_calories"))["total"] or 0
 
     @property

@@ -38,3 +38,25 @@ class PendingOperationSerializer(serializers.ModelSerializer):
             "synced_at",
         ]
         read_only_fields = fields
+
+
+class BatchSyncedItemSerializer(serializers.Serializer):
+    idempotency_key = serializers.UUIDField()
+    type = serializers.CharField()
+    entity_id = serializers.IntegerField(required=False, allow_null=True)
+
+
+class BatchFailedItemSerializer(serializers.Serializer):
+    idempotency_key = serializers.UUIDField()
+    type = serializers.CharField()
+    error = serializers.CharField()
+
+
+class BatchSyncResultSerializer(serializers.Serializer):
+    synced = BatchSyncedItemSerializer(many=True)
+    failed = BatchFailedItemSerializer(many=True)
+
+
+class BatchSyncResponseSerializer(serializers.Serializer):
+    data = BatchSyncResultSerializer()
+    message = serializers.CharField()

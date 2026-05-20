@@ -23,6 +23,8 @@ from .serializers import (
     TokenResponseSerializer,
     UserProfileResponseSerializer,
     UserProfileSerializer,
+    UserTriggerListResponseSerializer,
+    UserTriggerResponseSerializer,
     UserTriggerSerializer,
 )
 from .utils import calculate_calorie_target, calculate_tdee
@@ -158,6 +160,12 @@ class ProfileUpdateView(APIView):
 
 
 class UserTriggerListCreateView(APIView):
+    serializer_class = UserTriggerSerializer
+
+    @extend_schema(
+        responses={200: UserTriggerListResponseSerializer},
+        summary="List current user triggers",
+    )
     def get(self, request):
         triggers = UserTrigger.objects.filter(user=request.user)
         return Response(
@@ -169,6 +177,14 @@ class UserTriggerListCreateView(APIView):
             }
         )
 
+    @extend_schema(
+        request=UserTriggerSerializer,
+        responses={
+            201: UserTriggerResponseSerializer,
+            400: ErrorResponseSerializer,
+        },
+        summary="Create a user trigger",
+    )
     def post(self, request):
         serializer = UserTriggerSerializer(
             data=request.data, context={"request": request}
@@ -186,6 +202,12 @@ class UserTriggerListCreateView(APIView):
 
 
 class UserTriggerDeleteView(APIView):
+    serializer_class = UserTriggerSerializer
+
+    @extend_schema(
+        responses={204: None, 404: ErrorResponseSerializer},
+        summary="Delete a user trigger",
+    )
     def delete(self, request, pk):
         trigger = get_object_or_404(UserTrigger, pk=pk, user=request.user)
         trigger.delete()

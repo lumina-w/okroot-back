@@ -1,13 +1,45 @@
+# Secrets / env
 .env
+.env.*
+!.env.example
+
+# Virtualenvs
 .venv/
+venv/
+env/
+
+# Python
 __pycache__/
 *.pyc
 *.pyo
-db.sqlite3
-media/
-.DS_Store
-staticfiles/
+*.pyd
 *.egg-info/
 dist/
 build/
+.eggs/
+
+# Django
+db.sqlite3
+*.sqlite3
+media/
+staticfiles/
+*.log
+
+# Testing / coverage
 .pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+
+# curl / scratch artifacts
+cookies.txt
+*.cookies
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

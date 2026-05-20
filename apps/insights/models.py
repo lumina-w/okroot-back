@@ -21,9 +21,9 @@ class WaterLog(models.Model):
         return f"{self.user.email} — {self.date}: {self.glasses} vasos"
 
     @property
-    def goal_reached(self):
+    def goal_reached(self) -> bool:
         return self.glasses >= 8
 
     @property
-    def percentage(self):
+    def percentage(self) -> int:
         return min(round((self.glasses / 8) * 100), 100)
