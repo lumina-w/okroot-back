@@ -1,5 +1,11 @@
+from django.contrib.auth.tokens import default_token_generator
+from django.core import mail
+from django.test import override_settings
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from rest_framework import status
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.users.models import User, UserTrigger
 from apps.users.utils import calculate_calorie_target, calculate_tdee
@@ -217,6 +223,144 @@ def make_user(email, **kwargs):
         password="testpass123",
         **kwargs,
     )
+
+
+LOGOUT_URL = "/api/auth/logout/"
+REFRESH_URL = "/api/auth/refresh/"
+PASSWORD_RESET_URL = "/api/auth/password-reset/"
+PASSWORD_RESET_CONFIRM_URL = "/api/auth/password-reset-confirm/"
+
+
+class LogoutViewTests(APITestCase):
+    """Bug #3: logout must blacklist the refresh token so it can't refresh."""
+
+    def setUp(self):
+        self.user = make_user("logout@test.com")
+        self.refresh = str(RefreshToken.for_user(self.user))
+        self.client.force_authenticate(user=self.user)
+
+    def test_logout_returns_200(self):
+        response = self.client.post(
+            LOGOUT_URL, {"refresh": self.refresh}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_refresh_after_logout_returns_401(self):
+        self.client.post(LOGOUT_URL, {"refresh": self.refresh}, format="json")
+        response = self.client.post(
+            REFRESH_URL, {"refresh": self.refresh}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_refresh_before_logout_works(self):
+        response = self.client.post(
+            REFRESH_URL, {"refresh": self.refresh}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("access", response.data)
+
+    def test_logout_without_token_returns_400(self):
+        response = self.client.post(LOGOUT_URL, {}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_logout_invalid_token_returns_400(self):
+        response = self.client.post(
+            LOGOUT_URL, {"refresh": "not-a-real-token"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class PasswordResetRequestTests(APITestCase):
+    """Bug #4: request a reset email without leaking account existence."""
+
+    def setUp(self):
+        self.user = make_user("reset@test.com")
+
+    def test_request_existing_email_sends_mail_returns_200(self):
+        response = self.client.post(
+            PASSWORD_RESET_URL, {"email": "reset@test.com"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("reset@test.com", mail.outbox[0].to)
+
+    def test_request_unknown_email_returns_200_no_mail(self):
+        response = self.client.post(
+            PASSWORD_RESET_URL, {"email": "nobody@test.com"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_request_malformed_email_returns_400(self):
+        response = self.client.post(
+            PASSWORD_RESET_URL, {"email": "not-an-email"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class PasswordResetConfirmTests(APITestCase):
+    def setUp(self):
+        self.user = make_user("confirm@test.com")
+        self.uid = urlsafe_base64_encode(force_bytes(self.user.pk))
+        self.token = default_token_generator.make_token(self.user)
+
+    def test_valid_token_resets_password(self):
+        response = self.client.post(
+            PASSWORD_RESET_CONFIRM_URL,
+            {"uid": self.uid, "token": self.token, "new_password": "brandnew123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("brandnew123"))
+
+    def test_token_single_use(self):
+        self.client.post(
+            PASSWORD_RESET_CONFIRM_URL,
+            {"uid": self.uid, "token": self.token, "new_password": "brandnew123"},
+            format="json",
+        )
+        response = self.client.post(
+            PASSWORD_RESET_CONFIRM_URL,
+            {"uid": self.uid, "token": self.token, "new_password": "another123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @override_settings(PASSWORD_RESET_TIMEOUT=-1)
+    def test_expired_token_returns_400(self):
+        response = self.client.post(
+            PASSWORD_RESET_CONFIRM_URL,
+            {"uid": self.uid, "token": self.token, "new_password": "brandnew123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.check_password("brandnew123"))
+
+    def test_invalid_token_returns_400(self):
+        response = self.client.post(
+            PASSWORD_RESET_CONFIRM_URL,
+            {"uid": self.uid, "token": "bogus-token", "new_password": "brandnew123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_invalid_uid_returns_400(self):
+        response = self.client.post(
+            PASSWORD_RESET_CONFIRM_URL,
+            {"uid": "###", "token": self.token, "new_password": "brandnew123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_weak_password_returns_400(self):
+        response = self.client.post(
+            PASSWORD_RESET_CONFIRM_URL,
+            {"uid": self.uid, "token": self.token, "new_password": "123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
 class UserTriggerTests(APITestCase):

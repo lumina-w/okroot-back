@@ -19,6 +19,16 @@ CORS_ALLOW_ALL_ORIGINS = True
 # Disable axes in development/tests to avoid interference
 AXES_ENABLED = False
 
+# DRF throttling tracks request counts in the Django cache. The default
+# LocMemCache lives for the whole `manage.py test` process, so anon/user
+# counts leak between tests and trip 429s unrelated to the code under test.
+# Throttling is a production protection — neutralize it in dev/test.
+REST_FRAMEWORK = {
+    **REST_FRAMEWORK,
+    "DEFAULT_THROTTLE_CLASSES": [],
+    "DEFAULT_THROTTLE_RATES": {},
+}
+
 try:
     import debug_toolbar  # noqa: F401
 
