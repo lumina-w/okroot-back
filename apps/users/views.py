@@ -13,6 +13,7 @@ from rest_framework_simplejwt.views import (  # noqa: F401 — re-exported for u
 
 from .models import UserTrigger
 from .serializers import (
+    EmailConfirmationSerializer,
     EmptyDataResponseSerializer,
     ErrorResponseSerializer,
     LoginSerializer,
@@ -29,7 +30,12 @@ from .serializers import (
     UserTriggerResponseSerializer,
     UserTriggerSerializer,
 )
-from .services import confirm_password_reset, request_password_reset
+from .services import (
+    confirm_email,
+    confirm_password_reset,
+    request_password_reset,
+    send_email_confirmation,
+)
 from .utils import calculate_calorie_target, calculate_tdee
 
 
@@ -58,7 +64,36 @@ class RegisterView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         user = serializer.save()
+        send_email_confirmation(user=user)
         return Response(_token_response(user), status=status.HTTP_201_CREATED)
+
+
+class ConfirmEmailView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        request=EmailConfirmationSerializer,
+        responses={200: EmptyDataResponseSerializer, 400: ErrorResponseSerializer},
+        summary="Confirm a user's email address with a token",
+    )
+    def post(self, request):
+        serializer = EmailConfirmationSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid data", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        data = serializer.validated_data
+        user = confirm_email(uidb64=data["uid"], token=data["token"])
+        if user is None:
+            return Response(
+                {
+                    "error": "Invalid or expired token",
+                    "detail": "El link de confirmación no es válido o expiró.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response({"data": None, "message": "Email confirmed successfully."})
 
 
 class LoginView(APIView):

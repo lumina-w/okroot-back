@@ -5,6 +5,11 @@ from . import views
 
 urlpatterns = [
     path("register/", views.RegisterView.as_view(), name="auth-register"),
+    path(
+        "confirm-email/",
+        views.ConfirmEmailView.as_view(),
+        name="auth-confirm-email",
+    ),
     path("login/", views.LoginView.as_view(), name="auth-login"),
     path("refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
     path("logout/", views.LogoutView.as_view(), name="auth-logout"),

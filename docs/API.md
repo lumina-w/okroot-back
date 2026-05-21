@@ -40,7 +40,10 @@ protegido por django-axes (5 intentos / 10 min por IP → 429).
 
 ### POST /api/auth/register/
 
-Registra un nuevo usuario y devuelve un par de tokens JWT.
+Registra un nuevo usuario y devuelve un par de tokens JWT. El usuario se crea
+con `is_email_verified=false` y se le envía un email con un link de
+confirmación (vence en 24h). Los tokens se devuelven igual — la confirmación
+no bloquea el login.
 
 **Autenticación:** No requerida.
 
@@ -75,12 +78,37 @@ Registra un nuevo usuario y devuelve un par de tokens JWT.
     "is_pro": false,
     "prefer_local_ingredients": false,
     "onboarding_complete": false,
+    "is_email_verified": false,
     "date_joined": "2026-05-13T17:38:26Z"
   }
 }
 ```
 
 **Errores:** `400` (email ya existe, contraseña corta, datos inválidos).
+
+---
+
+### POST /api/auth/confirm-email/
+
+Confirma la dirección de email de un usuario. El frontend lee `uid` y `token`
+del querystring del link enviado por mail y los reenvía acá.
+
+**Autenticación:** No requerida.
+
+**Request body:**
+```json
+{ "uid": "<uidb64>", "token": "<token>" }
+```
+
+**Response 200:**
+```json
+{ "data": null, "message": "Email confirmed successfully." }
+```
+
+Idempotente: si el email ya estaba confirmado, devuelve `200` igual.
+
+**Errores:** `400` (token inválido o expirado, uid mal formado, usuario
+inexistente, faltan campos).
 
 ---
 

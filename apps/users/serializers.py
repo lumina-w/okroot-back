@@ -52,6 +52,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "is_pro",
             "prefer_local_ingredients",
             "onboarding_complete",
+            "is_email_verified",
             "date_joined",
         ]
         read_only_fields = [
@@ -60,6 +61,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "daily_calorie_target",
             "date_joined",
             "is_pro",
+            "is_email_verified",
         ]
 
 
@@ -103,6 +105,11 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         except DjangoValidationError as exc:
             raise serializers.ValidationError(list(exc.messages)) from exc
         return value
+
+
+class EmailConfirmationSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
 
 
 class OnboardingSerializer(serializers.Serializer):

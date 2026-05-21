@@ -10,6 +10,7 @@ class UserAdmin(BaseUserAdmin):
     list_filter = [
         "is_staff",
         "is_active",
+        "is_email_verified",
         "is_celiaca",
         "is_diabetica",
         "is_lactosa",
@@ -53,7 +54,10 @@ class UserAdmin(BaseUserAdmin):
                 )
             },
         ),
-        ("Metadata", {"fields": ("date_joined", "onboarding_complete")}),
+        (
+            "Metadata",
+            {"fields": ("date_joined", "onboarding_complete", "is_email_verified")},
+        ),
     )
 
     add_fieldsets = (
