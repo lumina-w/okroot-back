@@ -108,3 +108,71 @@ class RecipeFavorite(models.Model):
 
     def __str__(self):
         return f"{self.user.email} → {self.recipe.name}"
+
+
+class ShoppingListItem(models.Model):
+    """
+    A user-owned shopping-list item, persisted server-side so the list syncs
+    across devices.
+
+    Rotation is 100% client-side: the backend never rotates anything, it only
+    stores ``is_rotative`` and ``rotation_index`` exactly as the client sends
+    them. There is no ``current_rotation_index`` here on purpose.
+
+    This is independent of the derived shopping list at
+    ``GET /api/recipes/shopping-list/`` (built from favorites + diary), which
+    is a separate feature and untouched.
+    """
+
+    CATEGORY_GRANOS = "granos"
+    CATEGORY_PROTEINAS = "proteinas"
+    CATEGORY_VERDURAS = "verduras"
+    CATEGORY_FRUTAS = "frutas"
+    CATEGORY_LACTEOS = "lacteos"
+    CATEGORY_CONDIMENTOS = "condimentos"
+    CATEGORY_BEBIDAS = "bebidas"
+    CATEGORY_SNACKS = "snacks"
+    CATEGORY_OTROS = "otros"
+
+    CATEGORY_CHOICES = [
+        (CATEGORY_GRANOS, "Granos"),
+        (CATEGORY_PROTEINAS, "Proteinas"),
+        (CATEGORY_VERDURAS, "Verduras"),
+        (CATEGORY_FRUTAS, "Frutas"),
+        (CATEGORY_LACTEOS, "Lacteos"),
+        (CATEGORY_CONDIMENTOS, "Condimentos"),
+        (CATEGORY_BEBIDAS, "Bebidas"),
+        (CATEGORY_SNACKS, "Snacks"),
+        (CATEGORY_OTROS, "Otros"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="shopping_list_items",
+    )
+    name = models.CharField(max_length=255)
+    quantity = models.DecimalField(max_digits=10, decimal_places=2)
+    unit = models.CharField(max_length=32)
+    category = models.CharField(max_length=16, choices=CATEGORY_CHOICES)
+    is_rotative = models.BooleanField(default=False)
+    rotation_index = models.IntegerField(default=0)
+    bought = models.BooleanField(default=False)
+    idempotency_key = models.UUIDField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["category", "name"]
+        unique_together = ["user", "idempotency_key"]
+        verbose_name = "Shopping list item"
+        verbose_name_plural = "Shopping list items"
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(quantity__gt=0),
+                name="shoppinglistitem_quantity_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user.email} → {self.name} ({self.quantity} {self.unit})"

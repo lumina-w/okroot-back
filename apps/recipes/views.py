@@ -5,7 +5,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import RecipeFavorite
+from .models import RecipeFavorite, ShoppingListItem
 from .serializers import (
     RecipeFavoriteCreateSerializer,
     RecipeFavoriteResponseSerializer,
@@ -16,15 +16,23 @@ from .serializers import (
     RecipeRecommendFilterSerializer,
     RecipeSerializer,
     RecipeShoppingListResponseSerializer,
+    ShoppingListItemCreateSerializer,
+    ShoppingListItemResponseSerializer,
+    ShoppingListItemSerializer,
+    ShoppingListItemsResponseSerializer,
+    ShoppingListItemUpdateSerializer,
 )
 from .services import (
     RECOMMEND_LIMIT,
+    create_shopping_item_for_user,
     favorite_recipe_for_user,
     filter_recipes,
     get_available_recipes_for_user,
     get_favorite_recipe_ids,
+    get_shopping_items_for_user,
     get_shopping_list_for_user,
     recommend_recipes_for_user,
+    update_shopping_item_for_user,
 )
 
 GLYCEMIC_NOTE = (
@@ -208,3 +216,82 @@ class RecipeShoppingListView(RecipesAPIView):
     def get(self, request):
         data = get_shopping_list_for_user(user=request.user)
         return Response({"data": data, "message": "Shopping list generated."})
+
+
+class ShoppingListItemView(RecipesAPIView):
+    """
+    GET  /api/recipes/shopping-list/items/  — list the user's items.
+    POST /api/recipes/shopping-list/items/  — create one item (idempotent).
+    """
+
+    serializer_class = ShoppingListItemSerializer
+
+    @extend_schema(
+        responses={200: ShoppingListItemsResponseSerializer},
+        summary="List the user's persisted shopping-list items",
+    )
+    def get(self, request):
+        items = get_shopping_items_for_user(user=request.user)
+        serializer = ShoppingListItemSerializer(items, many=True)
+        return Response(
+            {"data": {"items": serializer.data}, "message": "Shopping list items."}
+        )
+
+    @extend_schema(
+        request=ShoppingListItemCreateSerializer,
+        responses={201: ShoppingListItemResponseSerializer},
+        summary="Create a shopping-list item (idempotent on idempotency_key)",
+    )
+    def post(self, request):
+        serializer = ShoppingListItemCreateSerializer(data=request.data or {})
+        serializer.is_valid(raise_exception=True)
+        validated = dict(serializer.validated_data)
+        idempotency_key = validated.pop("idempotency_key")
+        item, created = create_shopping_item_for_user(
+            user=request.user,
+            validated_data=validated,
+            idempotency_key=idempotency_key,
+        )
+        data = ShoppingListItemSerializer(item).data
+        message = "Item agregado." if created else "Item ya existe."
+        return Response(
+            {"data": data, "message": message},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ShoppingListItemDetailView(RecipesAPIView):
+    """
+    PATCH  /api/recipes/shopping-list/items/<pk>/  — partial update.
+    DELETE /api/recipes/shopping-list/items/<pk>/  — hard delete, idempotent.
+    """
+
+    serializer_class = ShoppingListItemSerializer
+
+    @extend_schema(
+        request=ShoppingListItemUpdateSerializer,
+        responses={200: ShoppingListItemResponseSerializer},
+        summary="Update a shopping-list item",
+    )
+    def patch(self, request, pk):
+        item = get_object_or_404(ShoppingListItem, pk=pk, user=request.user)
+        serializer = ShoppingListItemUpdateSerializer(
+            data=request.data or {}, partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        item = update_shopping_item_for_user(
+            user=request.user,
+            item=item,
+            validated_data=dict(serializer.validated_data),
+        )
+        data = ShoppingListItemSerializer(item).data
+        return Response({"data": data, "message": "Item actualizado."})
+
+    @extend_schema(
+        responses={204: None},
+        summary="Hard delete a shopping-list item (idempotent)",
+    )
+    def delete(self, request, pk):
+        # Idempotent hard delete: deleting an already-gone item still 204s.
+        ShoppingListItem.objects.filter(pk=pk, user=request.user).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

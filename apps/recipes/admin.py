@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Recipe, RecipeFavorite
+from .models import Recipe, RecipeFavorite, ShoppingListItem
 
 
 @admin.register(Recipe)
@@ -34,3 +34,19 @@ class RecipeAdmin(admin.ModelAdmin):
 class RecipeFavoriteAdmin(admin.ModelAdmin):
     list_display = ["user", "recipe"]
     search_fields = ["user__email", "recipe__name"]
+
+
+@admin.register(ShoppingListItem)
+class ShoppingListItemAdmin(admin.ModelAdmin):
+    list_display = [
+        "user",
+        "name",
+        "quantity",
+        "unit",
+        "category",
+        "is_rotative",
+        "rotation_index",
+        "bought",
+    ]
+    list_filter = ["category", "is_rotative", "bought"]
+    search_fields = ["user__email", "name"]

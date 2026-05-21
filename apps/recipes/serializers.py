@@ -3,7 +3,7 @@ from decimal import Decimal
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import Recipe, RecipeFavorite
+from .models import Recipe, RecipeFavorite, ShoppingListItem
 from .services import MACRO_FILTERS, RESTRICTION_FILTERS
 
 
@@ -185,6 +185,87 @@ class RecipeRecommendFilterSerializer(serializers.Serializer):
 
 class RecipeRecommendationResponseSerializer(serializers.Serializer):
     data = RecipeRecommendationSerializer(many=True)
+    message = serializers.CharField()
+
+
+class ShoppingListItemSerializer(serializers.ModelSerializer):
+    """Output representation of a persisted shopping-list item."""
+
+    class Meta:
+        model = ShoppingListItem
+        fields = [
+            "id",
+            "name",
+            "quantity",
+            "unit",
+            "category",
+            "is_rotative",
+            "rotation_index",
+            "bought",
+            "idempotency_key",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class ShoppingListItemCreateSerializer(serializers.ModelSerializer):
+    """Input for creating an item. ``idempotency_key`` is required and stable
+    (the client owns it); rotation fields are stored verbatim."""
+
+    class Meta:
+        model = ShoppingListItem
+        fields = [
+            "name",
+            "quantity",
+            "unit",
+            "category",
+            "is_rotative",
+            "rotation_index",
+            "bought",
+            "idempotency_key",
+        ]
+        extra_kwargs = {"idempotency_key": {"required": True, "allow_null": False}}
+
+    def validate_quantity(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("quantity must be greater than 0.")
+        return value
+
+
+class ShoppingListItemUpdateSerializer(serializers.ModelSerializer):
+    """Partial update. ``idempotency_key`` is immutable, so it is excluded."""
+
+    class Meta:
+        model = ShoppingListItem
+        fields = [
+            "name",
+            "quantity",
+            "unit",
+            "category",
+            "is_rotative",
+            "rotation_index",
+            "bought",
+        ]
+        extra_kwargs = {field: {"required": False} for field in fields}
+
+    def validate_quantity(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("quantity must be greater than 0.")
+        return value
+
+
+class ShoppingListItemResponseSerializer(serializers.Serializer):
+    data = ShoppingListItemSerializer()
+    message = serializers.CharField()
+
+
+class ShoppingListItemsDataSerializer(serializers.Serializer):
+    items = ShoppingListItemSerializer(many=True)
+
+
+class ShoppingListItemsResponseSerializer(serializers.Serializer):
+    data = ShoppingListItemsDataSerializer()
     message = serializers.CharField()
 
 

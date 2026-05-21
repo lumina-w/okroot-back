@@ -15,11 +15,13 @@ class PendingOperation(models.Model):
     OP_SCAN = "scan"
     OP_MEAL = "meal"
     OP_FAVORITE = "favorite"
+    OP_SHOPPING = "shopping"
 
     OP_CHOICES = [
         (OP_SCAN, "Scan"),
         (OP_MEAL, "Meal entry"),
         (OP_FAVORITE, "Recipe favorite"),
+        (OP_SHOPPING, "Shopping list item"),
     ]
 
     STATUS_SYNCED = "synced"
