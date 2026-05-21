@@ -1021,6 +1021,71 @@ categorizada). La versión categorizada está en
 
 ---
 
+## `payments` — `/api/payments/`
+
+Suscripciones Pro vía MercadoPago (LATAM, ARS) y Stripe (USD). El plan
+gratuito se crea automáticamente al registrarse. Pro cuesta US$4.99/mes
+y habilita escaneos ilimitados (el plan gratuito tope 10 escaneos / 24h).
+
+Datos de tarjeta nunca tocan el backend — solo se guarda el id externo
+del proveedor en `external_subscription_id`.
+
+### GET /api/payments/subscription/
+
+Devuelve la suscripción del usuario actual.
+
+**Autenticación:** Requerida.
+
+**Response 200:**
+```json
+{
+  "data": {
+    "plan": "free",
+    "status": "active",
+    "current_period_end": null,
+    "payment_method": null
+  },
+  "message": "Suscripción obtenida."
+}
+```
+
+### POST /api/payments/checkout/mercadopago/ · POST /api/payments/checkout/stripe/
+
+Crea una sesión de checkout y devuelve la URL hospedada a la que el
+frontend redirige.
+
+**Autenticación:** Requerida.
+
+**Request body:**
+```json
+{ "plan": "pro" }
+```
+
+**Response 200:**
+```json
+{
+  "data": { "checkout_url": "https://checkout.stripe.com/..." },
+  "message": "Checkout creado."
+}
+```
+
+**Errores:** `400` (plan inválido), `401`, `502` (proveedor no disponible).
+
+### POST /api/payments/webhook/mercadopago/ · POST /api/payments/webhook/stripe/
+
+Reciben eventos de pago del proveedor. **Públicos** (sin JWT) — se
+verifica la firma en cada request: HMAC `x-signature` para MercadoPago,
+`stripe-signature` para Stripe.
+
+Un pago aprobado (`payment.approved` / `checkout.session.completed`)
+activa Pro por 30 días. Idempotentes por `external_subscription_id`:
+una redelivery no otorga un segundo período. Siempre responden `200`
+salvo firma inválida → `400`.
+
+La renovación automática la maneja el comando `expire_subscriptions`
+(cron): degrada a `free` toda suscripción Pro vencida y notifica por
+email.
+
 ## `sync` — `/api/sync/`
 
 ### POST /api/sync/batch/

@@ -184,8 +184,10 @@ never inline the formula anywhere else.
   water tracker), Sync (offline-first batch + idempotency).
 - Phase 2 ⏳ — "What's in my fridge" matcher (planned, not yet
   implemented; the placeholder tests were removed in `08b010d`).
-- Phase 3 ⏳ — Monetización (MercadoPago, Stripe), frontend deploy
-  integration.
+- Phase 3 🚧 — Monetización: Payments backend ✅ (apps/payments —
+  Subscription model, MercadoPago + Stripe checkout, signed webhooks,
+  free/Pro plan limits, auto-downgrade via `expire_subscriptions`).
+  Frontend deploy integration ⏳.
 
 ## Deployment target
 

@@ -1,0 +1,388 @@
+"""Business logic for subscriptions and payments.
+
+Everything that talks to MercadoPago or Stripe lives here — views only
+orchestrate. External SDK calls are wrapped so they can be mocked in tests
+(the providers are never hit in the suite).
+
+Money flow, in short:
+    checkout  -> provider hosted page -> user pays -> provider webhook
+    webhook   -> verify signature -> activate_pro() -> user is Pro
+    expiry    -> downgrade_expired_subscriptions() (cron) -> back to free
+"""
+
+import hashlib
+import hmac
+import logging
+from datetime import timedelta
+
+import mercadopago
+import stripe
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.mail import send_mail
+from django.utils import timezone
+
+from .constants import (
+    MERCADOPAGO_CURRENCY,
+    PRO_PERIOD_DAYS,
+    STRIPE_CURRENCY,
+)
+from .models import Subscription
+
+logger = logging.getLogger("apps.payments.services")
+
+User = get_user_model()
+
+
+# ---------------------------------------------------------------------------
+# SDK clients (thin wrappers so tests can patch them)
+# ---------------------------------------------------------------------------
+
+
+def _mp_sdk():
+    return mercadopago.SDK(settings.MERCADOPAGO_ACCESS_TOKEN)
+
+
+def _stripe():
+    stripe.api_key = settings.STRIPE_SECRET_KEY
+    return stripe
+
+
+def _pro_price_cents():
+    return int(round(float(settings.PRO_PRICE_USD) * 100))
+
+
+# ---------------------------------------------------------------------------
+# Subscription state
+# ---------------------------------------------------------------------------
+
+
+def get_subscription(user):
+    """Return ``user``'s subscription, creating a free one if missing.
+
+    Users created before this app existed have no row; this keeps the read
+    endpoints from 404-ing on them.
+    """
+    subscription, _ = Subscription.objects.get_or_create(
+        user=user,
+        defaults={
+            "plan": Subscription.PLAN_FREE,
+            "status": Subscription.STATUS_ACTIVE,
+        },
+    )
+    return subscription
+
+
+def activate_pro(*, user, payment_method, external_subscription_id):
+    """Flip ``user`` to an active Pro subscription for one billing period.
+
+    Idempotent by ``external_subscription_id``: a webhook redelivered with an
+    id already recorded on an active Pro subscription is a no-op, so paying
+    once never grants two periods. Keeps ``User.is_pro`` in sync because the
+    scanner rate limit reads that flag.
+    """
+    subscription = get_subscription(user)
+
+    if (
+        subscription.is_pro
+        and subscription.external_subscription_id == external_subscription_id
+    ):
+        logger.info(
+            "payments.activate.duplicate user=%s external_id=%s",
+            user.pk,
+            external_subscription_id,
+        )
+        return subscription
+
+    now = timezone.now()
+    subscription.plan = Subscription.PLAN_PRO
+    subscription.status = Subscription.STATUS_ACTIVE
+    subscription.payment_method = payment_method
+    subscription.external_subscription_id = external_subscription_id
+    subscription.current_period_start = now
+    subscription.current_period_end = now + timedelta(days=PRO_PERIOD_DAYS)
+    subscription.save()
+
+    if not user.is_pro:
+        user.is_pro = True
+        user.save(update_fields=["is_pro"])
+
+    logger.info(
+        "payments.activate.success user=%s method=%s external_id=%s period_end=%s",
+        user.pk,
+        payment_method,
+        external_subscription_id,
+        subscription.current_period_end.isoformat(),
+    )
+    return subscription
+
+
+# ---------------------------------------------------------------------------
+# Checkout
+# ---------------------------------------------------------------------------
+
+
+def create_mercadopago_checkout(*, user, plan):
+    """Create a MercadoPago preference and return its hosted checkout URL.
+
+    ``external_reference`` carries our user id so the webhook can map the
+    approved payment back to the account. Bills in LATAM currency (ARS).
+    """
+    sdk = _mp_sdk()
+    preference = {
+        "items": [
+            {
+                "title": "Root Pro",
+                "quantity": 1,
+                "unit_price": float(settings.PRO_PRICE_ARS),
+                "currency_id": MERCADOPAGO_CURRENCY,
+            }
+        ],
+        "external_reference": str(user.id),
+        "back_urls": {
+            "success": settings.PAYMENTS_SUCCESS_URL,
+            "failure": settings.PAYMENTS_CANCEL_URL,
+            "pending": settings.PAYMENTS_CANCEL_URL,
+        },
+        "auto_return": "approved",
+        "notification_url": (
+            f"{settings.PAYMENTS_WEBHOOK_BASE_URL}/api/payments/webhook/mercadopago/"
+        ),
+    }
+    result = sdk.preference().create(preference)
+    response = result.get("response", {})
+    checkout_url = response.get("init_point") or response.get("sandbox_init_point")
+    if not checkout_url:
+        logger.error(
+            "payments.checkout.mercadopago.no_url user=%s resp=%s", user.pk, result
+        )
+        raise ValueError("MercadoPago no devolvió una URL de checkout.")
+
+    logger.info(
+        "payments.checkout.mercadopago.created user=%s preference_id=%s",
+        user.pk,
+        response.get("id"),
+    )
+    return checkout_url
+
+
+def create_stripe_checkout(*, user, plan):
+    """Create a Stripe Checkout Session and return its hosted URL.
+
+    ``client_reference_id`` carries our user id for the webhook. Uses a
+    recurring monthly USD price so Stripe handles renewal billing.
+    """
+    client = _stripe()
+    session = client.checkout.Session.create(
+        mode="subscription",
+        line_items=[
+            {
+                "price_data": {
+                    "currency": STRIPE_CURRENCY,
+                    "product_data": {"name": "Root Pro"},
+                    "unit_amount": _pro_price_cents(),
+                    "recurring": {"interval": "month"},
+                },
+                "quantity": 1,
+            }
+        ],
+        client_reference_id=str(user.id),
+        customer_email=user.email,
+        metadata={"user_id": str(user.id)},
+        success_url=settings.PAYMENTS_SUCCESS_URL,
+        cancel_url=settings.PAYMENTS_CANCEL_URL,
+    )
+    checkout_url = session.get("url") if isinstance(session, dict) else session.url
+    if not checkout_url:
+        logger.error("payments.checkout.stripe.no_url user=%s", user.pk)
+        raise ValueError("Stripe no devolvió una URL de checkout.")
+
+    session_id = session.get("id") if isinstance(session, dict) else session.id
+    logger.info(
+        "payments.checkout.stripe.created user=%s session_id=%s", user.pk, session_id
+    )
+    return checkout_url
+
+
+# ---------------------------------------------------------------------------
+# Webhook verification + processing
+# ---------------------------------------------------------------------------
+
+
+def verify_mercadopago_signature(*, x_signature, x_request_id, data_id):
+    """Validate a MercadoPago ``x-signature`` HMAC.
+
+    MercadoPago signs the manifest ``id:<data_id>;request-id:<req>;ts:<ts>;``
+    with HMAC-SHA256 using the dashboard webhook secret. Returns ``True`` only
+    when the recomputed v1 hash matches in constant time. Missing secret or
+    malformed header -> ``False`` (reject).
+    """
+    secret = settings.MERCADOPAGO_WEBHOOK_SECRET
+    if not secret or not x_signature:
+        return False
+
+    parts = {}
+    for piece in x_signature.split(","):
+        if "=" in piece:
+            key, _, value = piece.partition("=")
+            parts[key.strip()] = value.strip()
+
+    ts = parts.get("ts")
+    received_hash = parts.get("v1")
+    if not ts or not received_hash:
+        return False
+
+    manifest = f"id:{data_id};request-id:{x_request_id};ts:{ts};"
+    expected = hmac.new(secret.encode(), manifest.encode(), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, received_hash)
+
+
+def process_mercadopago_webhook(*, payment_id):
+    """Fetch a MercadoPago payment and grant Pro if it was approved.
+
+    The webhook only carries a payment id; we call the API for the real
+    status and the ``external_reference`` (our user id). Anything other than
+    an approved payment is logged and ignored.
+    """
+    sdk = _mp_sdk()
+    result = sdk.payment().get(payment_id)
+    payment = result.get("response", {})
+    status_value = payment.get("status")
+
+    if status_value != "approved":
+        logger.info(
+            "payments.webhook.mercadopago.ignored payment=%s status=%s",
+            payment_id,
+            status_value,
+        )
+        return None
+
+    user_id = payment.get("external_reference")
+    user = User.objects.filter(pk=user_id).first()
+    if user is None:
+        logger.warning(
+            "payments.webhook.mercadopago.no_user payment=%s external_ref=%s",
+            payment_id,
+            user_id,
+        )
+        return None
+
+    external_id = str(payment.get("id") or payment_id)
+    return activate_pro(
+        user=user,
+        payment_method=Subscription.PAYMENT_MERCADOPAGO,
+        external_subscription_id=external_id,
+    )
+
+
+def verify_and_parse_stripe_event(*, payload, sig_header):
+    """Verify a Stripe webhook signature and return the parsed event.
+
+    Delegates to ``stripe.Webhook.construct_event`` (HMAC over the raw body
+    with the endpoint secret). Returns ``None`` if verification fails so the
+    view can answer 400 without leaking why.
+    """
+    client = _stripe()
+    try:
+        return client.Webhook.construct_event(
+            payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
+        )
+    except Exception as exc:  # ValueError (bad payload) or SignatureVerificationError
+        logger.warning("payments.webhook.stripe.invalid_signature error=%s", exc)
+        return None
+
+
+def process_stripe_webhook(*, event):
+    """Act on a verified Stripe event.
+
+    ``checkout.session.completed`` grants Pro; failure events are logged only.
+    The session's ``client_reference_id`` (or metadata) maps back to our user.
+    """
+    event_type = event.get("type") if isinstance(event, dict) else event["type"]
+    data_object = event["data"]["object"]
+
+    if event_type == "checkout.session.completed":
+        user_id = data_object.get("client_reference_id") or (
+            data_object.get("metadata") or {}
+        ).get("user_id")
+        user = User.objects.filter(pk=user_id).first()
+        if user is None:
+            logger.warning(
+                "payments.webhook.stripe.no_user event=%s ref=%s",
+                event_type,
+                user_id,
+            )
+            return None
+        external_id = str(
+            data_object.get("subscription") or data_object.get("id") or ""
+        )
+        return activate_pro(
+            user=user,
+            payment_method=Subscription.PAYMENT_STRIPE,
+            external_subscription_id=external_id,
+        )
+
+    if event_type in ("charge.failed", "invoice.payment_failed"):
+        logger.info("payments.webhook.stripe.payment_failed event=%s", event_type)
+        return None
+
+    logger.info("payments.webhook.stripe.unhandled event=%s", event_type)
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Auto-renewal / downgrade (run by the expire_subscriptions command)
+# ---------------------------------------------------------------------------
+
+
+def downgrade_expired_subscriptions():
+    """Downgrade every Pro subscription whose period has ended.
+
+    Flips the row to free/expired, clears ``User.is_pro``, and emails the user
+    to renew. Returns the number downgraded. Email failures are swallowed so
+    one bad address never blocks the rest.
+    """
+    now = timezone.now()
+    expired = Subscription.objects.filter(
+        plan=Subscription.PLAN_PRO,
+        status=Subscription.STATUS_ACTIVE,
+        current_period_end__lt=now,
+    ).select_related("user")
+
+    count = 0
+    for subscription in expired:
+        subscription.plan = Subscription.PLAN_FREE
+        subscription.status = Subscription.STATUS_EXPIRED
+        subscription.save(update_fields=["plan", "status", "updated_at"])
+
+        user = subscription.user
+        if user.is_pro:
+            user.is_pro = False
+            user.save(update_fields=["is_pro"])
+
+        _notify_expired(user)
+        count += 1
+        logger.info("payments.subscription.expired user=%s", user.pk)
+
+    logger.info("payments.subscription.downgrade_run count=%s", count)
+    return count
+
+
+def _notify_expired(user):
+    try:
+        send_mail(
+            subject="Tu suscripción Pro expiró — Root",
+            message=(
+                f"Hola {user.name},\n\n"
+                "Tu suscripción Pro venció y tu cuenta volvió al plan gratuito. "
+                "Para seguir con escaneos ilimitados, renovala desde la app.\n\n"
+                "¡Gracias por usar Root!"
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=True,
+        )
+    except Exception as exc:
+        logger.warning(
+            "payments.subscription.email_failed user=%s error=%s", user.pk, exc
+        )
