@@ -32,6 +32,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.middleware.ContentSecurityPolicyMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -162,4 +163,26 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Root <no-reply@root.wavi
 # from the querystring and POSTs them to /api/auth/password-reset-confirm/.
 FRONTEND_PASSWORD_RESET_URL = env(
     "FRONTEND_PASSWORD_RESET_URL", default="https://root.wavival.dev/reset"
+)
+
+# Frontend URL the email-confirmation email links to. The PWA reads ?uid &
+# ?token and POSTs them to /api/auth/confirm-email/.
+FRONTEND_EMAIL_CONFIRM_URL = env(
+    "FRONTEND_EMAIL_CONFIRM_URL", default="https://root.wavival.dev/confirm-email"
+)
+
+# How long an email-confirmation token stays valid, in seconds. 24h default.
+EMAIL_CONFIRMATION_TIMEOUT = env.int("EMAIL_CONFIRMATION_TIMEOUT", default=60 * 60 * 24)
+
+# Content-Security-Policy header value, emitted by config.middleware.
+# img-src allows Cloudinary (recipe images via User.avatar / Recipe.image_url),
+# data: URIs, and blob: URLs (client-side MealEntry image previews).
+CONTENT_SECURITY_POLICY = env(
+    "CONTENT_SECURITY_POLICY",
+    default=(
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob: "
+        "https://res.cloudinary.com https://*.cloudinary.com"
+    ),
 )
