@@ -84,7 +84,8 @@ de dejar que un `DoesNotExist` se convierta en 500.
 
 Todos los endpoints requieren JWT salvo que se diga explícitamente
 lo contrario. Public endpoints (no auth):
-`POST /api/auth/register/`, `POST /api/auth/login/`, `POST /api/auth/refresh/`.
+`POST /api/auth/register/`, `POST /api/auth/login/`, `POST /api/auth/refresh/`,
+`POST /api/auth/password-reset/`, `POST /api/auth/password-reset-confirm/`.
 
 ### Migraciones
 
@@ -144,6 +145,8 @@ lo contrario. Public endpoints (no auth):
   - `POST /api/auth/register/`
   - `POST /api/auth/login/`
   - `POST /api/auth/refresh/`
+  - `POST /api/auth/password-reset/`
+  - `POST /api/auth/password-reset-confirm/`
 
 ## User model
 

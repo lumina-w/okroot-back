@@ -142,6 +142,50 @@ Blacklistea el refresh token actual.
 
 ---
 
+### POST /api/auth/password-reset/
+
+Pide un email de restablecimiento de contraseña. Responde siempre `200`,
+exista o no la cuenta, para no filtrar qué emails están registrados. El email
+contiene un link a `FRONTEND_PASSWORD_RESET_URL?uid=<uid>&token=<token>`.
+
+**Autenticación:** No requerida.
+
+**Request body:**
+```json
+{ "email": "user@example.com" }
+```
+
+**Response 200:**
+```json
+{ "data": null, "message": "If an account exists for that email, a reset link has been sent." }
+```
+
+**Errores:** `400` (email mal formado).
+
+---
+
+### POST /api/auth/password-reset-confirm/
+
+Valida el token y cambia la contraseña. El token es de un solo uso (cambiar la
+contraseña lo invalida) y expira según `PASSWORD_RESET_TIMEOUT` (3 días por
+defecto).
+
+**Autenticación:** No requerida.
+
+**Request body:**
+```json
+{ "uid": "<uid>", "token": "<token>", "new_password": "<nueva>" }
+```
+
+**Response 200:**
+```json
+{ "data": null, "message": "Password reset successful." }
+```
+
+**Errores:** `400` (token inválido/expirado, uid inválido, o contraseña débil).
+
+---
+
 ### GET /api/auth/me/
 
 Devuelve el perfil del usuario autenticado.
@@ -383,10 +427,11 @@ Borra un escaneo.
 
 ## `diary` — `/api/diary/`
 
-### GET /api/diary/
+### GET /api/diary/ · GET /api/diary/day/
 
 Trae el `DayLog` de una fecha (o crea uno vacío). Incluye todas las
-`MealEntry` del día más totales agregados.
+`MealEntry` del día más totales agregados. Las dos rutas son equivalentes:
+`day/` es el alias que usa el frontend.
 
 **Autenticación:** Requerida.
 

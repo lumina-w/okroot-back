@@ -8,6 +8,7 @@ urlpatterns = [
     ),
     path("health/", views.DailyHealthLogView.as_view(), name="diary-health"),
     path("", views.DayLogView.as_view(), name="diary-day-log"),
+    path("day/", views.DayLogView.as_view(), name="diary-day"),
     path("entries/", views.MealEntryCreateView.as_view(), name="diary-entry-create"),
     path(
         "entries/<int:pk>/",

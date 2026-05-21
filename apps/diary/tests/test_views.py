@@ -10,6 +10,7 @@ from apps.users.models import User
 
 ENTRIES_URL = "/api/diary/entries/"
 DAYLOG_URL = "/api/diary/"
+DAY_URL = "/api/diary/day/"
 WEEK_URL = "/api/diary/week/"
 
 
@@ -77,6 +78,47 @@ class DayLogViewTests(APITestCase):
     def test_invalid_date_returns_400(self):
         self.client.force_authenticate(user=self.user)
         response = self.client.get(DAYLOG_URL, {"date": "not-a-date"})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class DayRouteTests(APITestCase):
+    """Bug #1: GET /api/diary/day/?date=X must resolve (was 404)."""
+
+    def setUp(self):
+        self.user = make_user("dayroute@test.com")
+
+    def test_unauthenticated_returns_401(self):
+        response = self.client.get(DAY_URL)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_get_with_entries_returns_nested_meals(self):
+        log = make_log(self.user, d=date(2026, 5, 1))
+        make_entry(log, food_name="Oats", meal_type="breakfast", estimated_calories=300)
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(DAY_URL, {"date": "2026-05-01"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["date"], "2026-05-01")
+        self.assertEqual(len(response.data["data"]["entries"]), 1)
+        self.assertEqual(response.data["data"]["entries"][0]["food_name"], "Oats")
+        self.assertEqual(response.data["data"]["total_calories"], 300)
+
+    def test_date_without_data_returns_200_empty_not_404(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(DAY_URL, {"date": "2026-05-02"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["date"], "2026-05-02")
+        self.assertEqual(response.data["data"]["entries"], [])
+        self.assertEqual(response.data["data"]["total_calories"], 0)
+
+    def test_no_date_param_returns_today(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(DAY_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["date"], str(timezone.localdate()))
+
+    def test_invalid_date_returns_400(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(DAY_URL, {"date": "not-a-date"})
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 

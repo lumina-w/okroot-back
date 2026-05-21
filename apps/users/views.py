@@ -18,6 +18,8 @@ from .serializers import (
     LoginSerializer,
     LogoutSerializer,
     OnboardingSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
     TokenResponseSerializer,
@@ -27,6 +29,7 @@ from .serializers import (
     UserTriggerResponseSerializer,
     UserTriggerSerializer,
 )
+from .services import confirm_password_reset, request_password_reset
 from .utils import calculate_calorie_target, calculate_tdee
 
 
@@ -116,6 +119,67 @@ class LogoutView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return Response({"data": None, "message": "Logged out successfully."})
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        request=PasswordResetRequestSerializer,
+        responses={200: EmptyDataResponseSerializer, 400: ErrorResponseSerializer},
+        summary="Request a password reset email",
+    )
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid request", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        request_password_reset(email=serializer.validated_data["email"])
+        # Always 200, regardless of whether the email exists, to avoid
+        # leaking which addresses have accounts.
+        return Response(
+            {
+                "data": None,
+                "message": (
+                    "If an account exists for that email, a reset link "
+                    "has been sent."
+                ),
+            }
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        request=PasswordResetConfirmSerializer,
+        responses={200: EmptyDataResponseSerializer, 400: ErrorResponseSerializer},
+        summary="Confirm a password reset with a token",
+    )
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid data", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        data = serializer.validated_data
+        user = confirm_password_reset(
+            uidb64=data["uid"],
+            token=data["token"],
+            new_password=data["new_password"],
+        )
+        if user is None:
+            return Response(
+                {
+                    "error": "Invalid or expired token",
+                    "detail": "El link de restablecimiento no es válido o expiró.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response({"data": None, "message": "Password reset successful."})
 
 
 class MeView(APIView):
