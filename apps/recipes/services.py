@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Recipe, RecipeFavorite
+from .models import Recipe, RecipeFavorite, ShoppingListItem
 
 # Maps a dietary-restriction token (accent-insensitive) to the boolean Recipe
 # field that must be True for the recipe to be safe. Used by /recommend/.
@@ -253,6 +253,73 @@ def recommend_recipes_for_user(
 
     recipes = recipes.order_by("-protein_g", "-fiber_g", "prep_time_min", "id")
     return list(recipes[:limit])
+
+
+# ---------------------------------------------------------------------------
+# Persisted shopping list (ShoppingListItem)
+#
+# Net-new feature, independent of get_shopping_list_for_user() above. Rotation
+# is client-side: these functions store is_rotative / rotation_index verbatim
+# and never rotate. Reused by the REST endpoints and the sync "shopping"
+# handler. Idempotency lives here per CLAUDE.md: (user, idempotency_key).
+# ---------------------------------------------------------------------------
+
+
+def get_shopping_items_for_user(*, user):
+    """All shopping-list items owned by ``user``."""
+    return ShoppingListItem.objects.filter(user=user)
+
+
+def get_shopping_item_for_user(*, user, backend_id=None, idempotency_key=None):
+    """
+    Locate one of ``user``'s items by ``backend_id`` (pk) first, falling back
+    to ``idempotency_key``. Returns the item or ``None``. Always scoped to the
+    user — never returns another user's row.
+    """
+    qs = ShoppingListItem.objects.filter(user=user)
+    if backend_id is not None:
+        return qs.filter(pk=backend_id).first()
+    if idempotency_key is not None:
+        return qs.filter(idempotency_key=idempotency_key).first()
+    return None
+
+
+def create_shopping_item_for_user(*, user, validated_data, idempotency_key):
+    """
+    Create a shopping-list item. Idempotent on (user, idempotency_key): a
+    replay returns the existing row instead of duplicating. Returns
+    ``(item, created)``.
+    """
+    existing = ShoppingListItem.objects.filter(
+        user=user, idempotency_key=idempotency_key
+    ).first()
+    if existing is not None:
+        return existing, False
+
+    with transaction.atomic():
+        item, created = ShoppingListItem.objects.get_or_create(
+            user=user,
+            idempotency_key=idempotency_key,
+            defaults=validated_data,
+        )
+    return item, created
+
+
+def update_shopping_item_for_user(*, user, item, validated_data):
+    """Apply only the present fields to ``item``. ``idempotency_key`` is
+    immutable and never updated here."""
+    if not validated_data:
+        return item
+    for field, value in validated_data.items():
+        setattr(item, field, value)
+    item.save(update_fields=[*validated_data.keys(), "updated_at"])
+    return item
+
+
+def delete_shopping_item_for_user(*, user, item):
+    """Hard delete. Idempotent: ``item=None`` (already gone) is a no-op."""
+    if item is not None:
+        item.delete()
 
 
 def filter_recipes(*, recipes, user, filters):

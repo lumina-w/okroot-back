@@ -26,8 +26,12 @@ from rest_framework import serializers as drf_serializers
 from apps.diary.serializers import MealEntryWriteSerializer
 from apps.diary.services import create_meal_entry_for_user
 from apps.recipes.services import (
+    create_shopping_item_for_user,
+    delete_shopping_item_for_user,
     favorite_recipe_for_user,
     get_available_recipes_for_user,
+    get_shopping_item_for_user,
+    update_shopping_item_for_user,
 )
 from apps.scanner.serializers import ScanEntryCreateSerializer
 from apps.scanner.services import analyze_scan_image
@@ -109,10 +113,77 @@ def _handle_favorite(*, user, payload: dict, idempotency_key: uuid.UUID):
     return favorite.pk, RecipeFavoriteSerializer(favorite).data
 
 
+_SHOPPING_ITEM_FIELDS = {"op", "backend_id", "idempotency_key"}
+
+
+def _handle_shopping(*, user, payload: dict, idempotency_key: uuid.UUID):
+    """
+    Shopping-list handler — unlike the create-only handlers above, it reads
+    ``payload["op"]`` and dispatches create | update | delete.
+
+    Note: ``idempotency_key`` here is the *operation*-level key (used by the
+    audit log). The *item*-level idempotency_key lives in ``payload`` and is
+    the stable identity used for create idempotency and lookups. Rotation is
+    client-side: ``is_rotative`` / ``rotation_index`` are stored verbatim.
+    """
+    from apps.recipes.serializers import (
+        ShoppingListItemCreateSerializer,
+        ShoppingListItemSerializer,
+        ShoppingListItemUpdateSerializer,
+    )
+
+    op = payload.get("op")
+    if op not in {"create", "update", "delete"}:
+        raise _OperationError(f"Unsupported shopping op: {op!r}.")
+
+    backend_id = payload.get("backend_id")
+    raw_item_key = payload.get("idempotency_key")
+    fields = {k: v for k, v in payload.items() if k not in _SHOPPING_ITEM_FIELDS}
+
+    if op == "create":
+        if raw_item_key is None:
+            raise _OperationError("payload.idempotency_key is required for create.")
+        item_key = _coerce_uuid(raw_item_key)
+        serializer = ShoppingListItemCreateSerializer(
+            data={**fields, "idempotency_key": str(item_key)}
+        )
+        if not serializer.is_valid():
+            raise _OperationError(_first_error(serializer.errors))
+        validated = dict(serializer.validated_data)
+        validated.pop("idempotency_key", None)
+        item, _ = create_shopping_item_for_user(
+            user=user, validated_data=validated, idempotency_key=item_key
+        )
+        return item.pk, ShoppingListItemSerializer(item).data
+
+    # update / delete: locate by backend_id, then fall back to item key.
+    item_key = _coerce_uuid(raw_item_key) if raw_item_key is not None else None
+    item = get_shopping_item_for_user(
+        user=user, backend_id=backend_id, idempotency_key=item_key
+    )
+
+    if op == "update":
+        if item is None:
+            raise _OperationError("Shopping item not found.")
+        serializer = ShoppingListItemUpdateSerializer(data=fields, partial=True)
+        if not serializer.is_valid():
+            raise _OperationError(_first_error(serializer.errors))
+        item = update_shopping_item_for_user(
+            user=user, item=item, validated_data=dict(serializer.validated_data)
+        )
+        return item.pk, ShoppingListItemSerializer(item).data
+
+    # op == "delete": hard delete, idempotent — a missing item is still OK.
+    deleted_id = item.pk if item is not None else backend_id
+    delete_shopping_item_for_user(user=user, item=item)
+    return deleted_id, {"deleted": True, "id": deleted_id}
+
+
 _HANDLERS = {
     PendingOperation.OP_SCAN: _handle_scan,
     PendingOperation.OP_MEAL: _handle_meal,
     PendingOperation.OP_FAVORITE: _handle_favorite,
+    PendingOperation.OP_SHOPPING: _handle_shopping,
 }
 
 
