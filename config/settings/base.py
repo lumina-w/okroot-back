@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "apps.insights",
     "apps.market",
     "apps.sync",
+    "apps.payments",
     "axes",
 ]
 
@@ -131,6 +132,11 @@ SPECTACULAR_SETTINGS = {
         "ActivityLevelEnum": "apps.users.models.User.ACTIVITY_CHOICES",
         "FitGoalEnum": "apps.users.models.User.FIT_GOAL_CHOICES",
         "GlycemicClassificationEnum": ["low", "medium", "high"],
+        "SubscriptionPlanEnum": "apps.payments.models.Subscription.PLAN_CHOICES",
+        "SubscriptionStatusEnum": "apps.payments.models.Subscription.STATUS_CHOICES",
+        "PaymentMethodEnum": (
+            "apps.payments.models.Subscription.PAYMENT_METHOD_CHOICES"
+        ),
     },
 }
 
@@ -157,7 +163,9 @@ EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Root <no-reply@root.wavival.dev>")
+DEFAULT_FROM_EMAIL = env(
+    "DEFAULT_FROM_EMAIL", default="Root <no-reply@root.wavival.dev>"
+)
 
 # Frontend URL the password reset email links to. The PWA reads ?uid & ?token
 # from the querystring and POSTs them to /api/auth/password-reset-confirm/.
@@ -173,6 +181,30 @@ FRONTEND_EMAIL_CONFIRM_URL = env(
 
 # How long an email-confirmation token stays valid, in seconds. 24h default.
 EMAIL_CONFIRMATION_TIMEOUT = env.int("EMAIL_CONFIRMATION_TIMEOUT", default=60 * 60 * 24)
+
+# --- Payments (MercadoPago + Stripe) ---------------------------------------
+# Provider credentials. Set in Railway; never hardcoded. Defaults are empty so
+# the app imports without them — calls fail loudly only when actually used.
+MERCADOPAGO_ACCESS_TOKEN = env("MERCADOPAGO_ACCESS_TOKEN", default="")
+MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", default="")
+STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
+STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
+
+# Pro pricing. Stripe bills USD; MercadoPago bills LATAM (ARS by default).
+PRO_PRICE_USD = env("PRO_PRICE_USD", default="4.99")
+PRO_PRICE_ARS = env.int("PRO_PRICE_ARS", default=4999)
+
+# Where the hosted checkout sends the user back, and the public base URL the
+# MercadoPago webhook is registered against.
+PAYMENTS_SUCCESS_URL = env(
+    "PAYMENTS_SUCCESS_URL", default="https://root.wavival.dev/billing/success"
+)
+PAYMENTS_CANCEL_URL = env(
+    "PAYMENTS_CANCEL_URL", default="https://root.wavival.dev/billing/cancel"
+)
+PAYMENTS_WEBHOOK_BASE_URL = env(
+    "PAYMENTS_WEBHOOK_BASE_URL", default="https://root.wavival.dev"
+)
 
 # Content-Security-Policy header value, emitted by config.middleware.
 # img-src allows Cloudinary (recipe images via User.avatar / Recipe.image_url),

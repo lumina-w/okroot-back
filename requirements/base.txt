@@ -10,3 +10,5 @@ cloudinary==1.40.*
 django-cloudinary-storage==0.3.*
 anthropic==0.30.*
 django-axes==7.*
+stripe==15.*
+mercadopago==2.*
