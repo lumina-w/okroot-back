@@ -1,9 +1,34 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
 
 from .models import Recipe, RecipeFavorite
+
+# Maps a dietary-restriction token (accent-insensitive) to the boolean Recipe
+# field that must be True for the recipe to be safe. Used by /recommend/.
+RESTRICTION_FILTERS = {
+    "celiaco": "is_sin_tacc",
+    "celíaco": "is_sin_tacc",
+    "sin_tacc": "is_sin_tacc",
+    "diabetico": "is_sin_azucar",
+    "diabético": "is_sin_azucar",
+    "sin_azucar": "is_sin_azucar",
+    "lactosa": "is_sin_lactosa",
+    "intolerante_lactosa": "is_sin_lactosa",
+    "sin_lactosa": "is_sin_lactosa",
+}
+
+# Maps a macro preference token to an ORM lookup applied to the queryset.
+MACRO_FILTERS = {
+    "high_protein": ("carbs_g__lt", Decimal("30")),
+    "low_carb": ("carbs_g__lt", Decimal("25")),
+    "high_fiber": ("fiber_g__gte", Decimal("6")),
+}
+
+# Default number of recommendations returned by /recommend/.
+RECOMMEND_LIMIT = 5
 
 _CATEGORY_MAP = {
     "proteínas": [
@@ -188,6 +213,46 @@ def get_available_recipes_for_user(*, user):
         recipes = recipes.filter(requires_specialty_ingredients=False)
 
     return recipes
+
+
+def recommend_recipes_for_user(
+    *,
+    user,
+    restrictions=None,
+    macros=None,
+    difficulty=None,
+    meal_type=None,
+    limit=RECOMMEND_LIMIT,
+):
+    """Return the top ``limit`` recipes for a user, ranked by relevance.
+
+    Starts from the recipes already safe for the user's profile
+    (``get_available_recipes_for_user`` enforces the user's own conditions)
+    and narrows further with the explicit query filters:
+
+    - ``restrictions``: AND logic — every requested restriction must hold.
+    - ``macros``: AND logic — e.g. ``high_protein`` keeps recipes under 30g
+      carbs per portion.
+    - ``difficulty`` / ``meal_type``: exact match when provided.
+
+    Relevance = most protein-dense, then most fiber, then quickest to cook.
+    """
+    recipes = get_available_recipes_for_user(user=user)
+
+    for token in restrictions or []:
+        recipes = recipes.filter(**{RESTRICTION_FILTERS[token]: True})
+
+    for token in macros or []:
+        lookup, value = MACRO_FILTERS[token]
+        recipes = recipes.filter(**{lookup: value})
+
+    if difficulty:
+        recipes = recipes.filter(difficulty=difficulty)
+    if meal_type:
+        recipes = recipes.filter(meal_type=meal_type)
+
+    recipes = recipes.order_by("-protein_g", "-fiber_g", "prep_time_min", "id")
+    return list(recipes[:limit])
 
 
 def filter_recipes(*, recipes, user, filters):

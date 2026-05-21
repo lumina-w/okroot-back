@@ -456,6 +456,43 @@ Trae el `DayLog` de una fecha (o crea uno vacío). Incluye todas las
 
 ---
 
+### POST /api/diary/day/
+
+Agrega una `MealEntry` a un día y devuelve la entrada creada junto con el
+`DayLog` actualizado (totales recalculados). La fecha se toma del body
+(`date`), si no del query param `?date=`, y si no, de hoy.
+
+**Autenticación:** Requerida.
+
+**Request body:**
+```json
+{
+  "meal_type": "breakfast",
+  "food_name": "Avena con frutos rojos",
+  "quantity": 100,
+  "unit": "g"
+}
+```
+
+`meal_type` ∈ `breakfast`, `lunch`, `dinner`, `snack`. Sólo `meal_type` y
+`food_name` son obligatorios; `quantity`, `unit`, las macros, `recipe`,
+`notes` e `idempotency_key` son opcionales.
+
+**Response 201:**
+```json
+{
+  "data": {
+    "meal_entry": { "...": "MealEntry creada" },
+    "day_log": { "...": "DayLog del día con totales y entries" }
+  },
+  "message": "Meal entry added to day."
+}
+```
+
+**Errores:** `400` (falta `meal_type`/`food_name`, fecha inválida), `401`.
+
+---
+
 ### POST /api/diary/entries/
 
 Crea una `MealEntry`. Si `date` no se pasa, usa hoy.
@@ -669,6 +706,62 @@ Para usuarios diabéticos, además agrega header
 `X-Glycemic-Note: Las recetas mostradas son aptas para control glucémico...`.
 
 **Errores:** `400` (filtros mal formados), `401`.
+
+---
+
+### GET /api/recipes/recommend/
+
+Devuelve las **top 5** recetas recomendadas para el usuario, ordenadas por
+relevancia (más proteína, luego más fibra, luego menor tiempo de prep).
+Parte de las recetas ya seguras para el perfil del usuario (auto-filtro por
+sus condiciones) y aplica filtros explícitos con lógica **AND**.
+
+**Autenticación:** Requerida.
+
+**Query params (todos opcionales):**
+
+| Param          | Tipo       | Notas                                                                 |
+| -------------- | ---------- | --------------------------------------------------------------------- |
+| `restrictions` | CSV        | `celiaco`/`celíaco`, `diabetico`/`diabético`, `intolerante_lactosa`/`lactosa` (AND) |
+| `macros`       | CSV        | `high_protein` (carbs < 30g), `low_carb` (carbs < 25g), `high_fiber` (fibra ≥ 6g) |
+| `difficulty`   | enum       | `easy` o `medium`                                                     |
+| `meal_type`    | enum       | `breakfast`, `lunch`, `dinner`, `snack`                               |
+| `limit`        | int (1–20) | cantidad máxima de resultados (default 5)                             |
+
+**Response 200:**
+```json
+{
+  "data": [
+    {
+      "id": 8,
+      "name": "Pechuga de pavo con quinua y brócoli",
+      "description": "...",
+      "meal_type": "lunch",
+      "difficulty": "medium",
+      "prep_time_min": 32,
+      "image_url": null,
+      "requires_specialty_ingredients": false,
+      "macros": {
+        "calories": 520,
+        "protein_g": 50.0,
+        "carbs_g": 40.0,
+        "fat_g": 12.0,
+        "fiber_g": 7.0
+      },
+      "dietary": {
+        "is_sin_tacc": true,
+        "is_sin_lactosa": true,
+        "is_sin_azucar": true,
+        "is_bajo_ig": true
+      },
+      "is_favorited": false
+    }
+  ],
+  "message": "Top recommendations."
+}
+```
+
+**Errores:** `400` (restricción/macro/dificultad no válida), `401`.
 
 ---
 

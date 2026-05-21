@@ -11,6 +11,7 @@ from .serializers import (
     DailyHealthLogSerializer,
     DailyHealthLogWeekResponseSerializer,
     DayLogSerializer,
+    DayMealCreateResponseSerializer,
     MealEntrySerializer,
     MealEntryWriteSerializer,
     WeekSummarySerializer,
@@ -46,6 +47,41 @@ class DayLogView(DiaryAPIView):
         day_log, _ = DayLog.objects.get_or_create(user=request.user, date=date)
         return Response(
             {"data": DayLogSerializer(day_log).data, "message": "Day log retrieved."}
+        )
+
+    @extend_schema(
+        request=MealEntryWriteSerializer,
+        responses={201: DayMealCreateResponseSerializer},
+        summary="Add a meal entry to a day and return the updated day log",
+    )
+    def post(self, request):
+        serializer = MealEntryWriteSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid data", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        validated_data = dict(serializer.validated_data)
+        idempotency_key = validated_data.pop("idempotency_key", None)
+        # Date precedence: explicit body date, else ?date= query param, else today.
+        if "date" not in validated_data:
+            validated_data["date"] = get_requested_date(request)
+
+        meal_entry = create_meal_entry_for_user(
+            user=request.user,
+            validated_data=validated_data,
+            idempotency_key=idempotency_key,
+        )
+        return Response(
+            {
+                "data": {
+                    "meal_entry": MealEntrySerializer(meal_entry).data,
+                    "day_log": DayLogSerializer(meal_entry.day_log).data,
+                },
+                "message": "Meal entry added to day.",
+            },
+            status=status.HTTP_201_CREATED,
         )
 
 
