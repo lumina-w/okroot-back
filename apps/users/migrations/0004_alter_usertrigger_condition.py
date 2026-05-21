@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("users", "0002_user_prefer_local_ingredients_usertrigger"),
+        ("users", "0004_merge_leaves"),
     ]
 
     operations = [
