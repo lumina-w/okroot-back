@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("", views.RecipeListView.as_view(), name="recipe-list"),
+    path("recommend/", views.RecipeRecommendView.as_view(), name="recipe-recommend"),
     path(
         "shopping-list/",
         views.RecipeShoppingListView.as_view(),

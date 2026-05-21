@@ -11,15 +11,20 @@ from .serializers import (
     RecipeFavoriteResponseSerializer,
     RecipeFavoriteSerializer,
     RecipeFilterSerializer,
+    RecipeRecommendationResponseSerializer,
+    RecipeRecommendationSerializer,
+    RecipeRecommendFilterSerializer,
     RecipeSerializer,
     RecipeShoppingListResponseSerializer,
 )
 from .services import (
+    RECOMMEND_LIMIT,
     favorite_recipe_for_user,
     filter_recipes,
     get_available_recipes_for_user,
     get_favorite_recipe_ids,
     get_shopping_list_for_user,
+    recommend_recipes_for_user,
 )
 
 GLYCEMIC_NOTE = (
@@ -80,6 +85,42 @@ class RecipeListView(RecipesAPIView):
             response["X-Glycemic-Note"] = GLYCEMIC_NOTE
 
         return response
+
+
+class RecipeRecommendView(RecipesAPIView):
+    serializer_class = RecipeRecommendationSerializer
+
+    @extend_schema(
+        parameters=[RecipeRecommendFilterSerializer],
+        responses={200: RecipeRecommendationResponseSerializer},
+        summary="Recommend top recipes filtered by restrictions and macros",
+    )
+    def get(self, request):
+        filter_serializer = RecipeRecommendFilterSerializer(data=request.query_params)
+        if not filter_serializer.is_valid():
+            return Response(
+                {"error": "Invalid filters", "detail": filter_serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        filters = filter_serializer.validated_data
+        recipes = recommend_recipes_for_user(
+            user=request.user,
+            restrictions=filters.get("restrictions"),
+            macros=filters.get("macros"),
+            difficulty=filters.get("difficulty"),
+            meal_type=filters.get("meal_type"),
+            limit=filters.get("limit", RECOMMEND_LIMIT),
+        )
+        serializer = RecipeRecommendationSerializer(
+            recipes,
+            many=True,
+            context={
+                "request": request,
+                "favorite_recipe_ids": get_favorite_recipe_ids(user=request.user),
+            },
+        )
+        return Response({"data": serializer.data, "message": "Top recommendations."})
 
 
 class RecipeDetailView(RecipesAPIView):

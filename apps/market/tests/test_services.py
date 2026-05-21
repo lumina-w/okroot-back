@@ -4,7 +4,7 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.diary.models import DayLog, MealEntry
-from apps.market.models import BaseFood, MarketItem, WeeklyMarket
+from apps.market.models import BaseFood, MarketItem
 from apps.market.services import get_week_start, regenerate_weekly_market
 from apps.recipes.models import Recipe, RecipeFavorite
 from apps.users.models import User

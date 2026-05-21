@@ -19,6 +19,8 @@ class MealEntrySerializer(serializers.ModelSerializer):
             "date",
             "meal_type",
             "food_name",
+            "quantity",
+            "unit",
             "estimated_calories",
             "protein_g",
             "carbs_g",
@@ -47,6 +49,8 @@ class MealEntryWriteSerializer(serializers.ModelSerializer):
             "date",
             "meal_type",
             "food_name",
+            "quantity",
+            "unit",
             "estimated_calories",
             "protein_g",
             "carbs_g",
@@ -59,6 +63,12 @@ class MealEntryWriteSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "meal_type": {"required": False},
             "food_name": {"required": False},
+            "quantity": {
+                "required": False,
+                "allow_null": True,
+                "min_value": Decimal("0.0"),
+            },
+            "unit": {"required": False, "allow_blank": True},
             "estimated_calories": {
                 "required": False,
                 "allow_null": True,
@@ -166,6 +176,16 @@ class DayLogSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.DecimalField(max_digits=8, decimal_places=1))
     def get_total_fiber(self, obj: DayLog):
         return obj.total_fiber
+
+
+class DayMealCreateDataSerializer(serializers.Serializer):
+    meal_entry = MealEntrySerializer()
+    day_log = DayLogSerializer()
+
+
+class DayMealCreateResponseSerializer(serializers.Serializer):
+    data = DayMealCreateDataSerializer()
+    message = serializers.CharField()
 
 
 class WeekDaySerializer(serializers.Serializer):
