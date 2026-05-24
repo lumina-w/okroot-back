@@ -6,7 +6,7 @@ import anthropic
 from django.conf import settings
 from django.utils import timezone
 
-from apps.payments.services import increment_scan_usage
+from apps.payments.services import refund_scan_quota, reserve_scan_quota
 
 from .models import ScanEntry
 
@@ -84,7 +84,7 @@ _MACROS_ABSENT = {"no_detectado", "no detectado", "ninguno", "n/a", "-"}
 
 def _extract_number(text: str):
     """Pull the first number out of a value like '28g' or '1,2 g'. None if absent."""
-    match = re.search(r"-?\d+(?:[.,]\d+)?", text)
+    match = re.search(r"\d+(?:[.,]\d+)?", text)
     if not match:
         return None
     try:
@@ -301,6 +301,12 @@ def analyze_scan_image(
     # Raises ValueError for bad input — view catches this as 400
     _validate_image(image_base64, media_type)
 
+    # Reserve a scan up-front (atomic, under a row lock) so concurrent requests
+    # can't oversubscribe the monthly cap during the slow model call. Raises
+    # ScanQuotaExceeded — the view turns that into a 429. Refunded below if the
+    # scan never actually runs (model call fails).
+    reserve_scan_quota(user)
+
     personal_triggers = list(
         UserTrigger.objects.filter(user=user, confirmed=True).values_list(
             "ingredient_name", flat=True
@@ -337,6 +343,8 @@ def analyze_scan_image(
         )
     except Exception as exc:
         logger.error("Anthropic scan error (user=%s): %s", user.pk, exc)
+        # The scan never ran — give back the reserved quota.
+        refund_scan_quota(user)
         return ScanEntry.objects.create(
             user=user,
             product_name="Desconocido",
@@ -478,8 +486,6 @@ def analyze_scan_image(
         idempotency_key=idempotency_key,
         synced_at=timezone.now() if idempotency_key is not None else None,
     )
-    # Consume one scan from the monthly allowance. Only on a real analysis —
-    # idempotency replays return early above and the API-error fallback does
-    # not reach here, so neither burns quota.
-    increment_scan_usage(user)
+    # Quota was already consumed by reserve_scan_quota before the model call;
+    # nothing to do here (idempotency replays returned early without reserving).
     return scan_entry
