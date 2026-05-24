@@ -390,7 +390,9 @@ class ScannerUnreadableReasonTest(APITestCase):
             self._post_text(_unreadable_text(motivo))
             scan = ScanEntry.objects.latest("created_at")
             self.assertTrue(scan.analysis_text.strip(), motivo)
-            self.assertNotEqual(scan.analysis_text.strip().lower(), "desconocido", motivo)
+            self.assertNotEqual(
+                scan.analysis_text.strip().lower(), "desconocido", motivo
+            )
 
     def test_readable_verdict_clears_unreadable_reason(self):
         # Model wrongly emits a motivo on a readable, safe verdict → must drop it.

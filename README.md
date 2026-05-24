@@ -1,158 +1,439 @@
 <h1 align="left">
-  <img src="assets/logo.png" width="48px" valign="middle" alt="Root logo">
-  Root — Nutrition API
+  <img src="assets/icon.png" width="32px" valign="middle" alt="Root logo">
+  Root • API
 </h1>
 
-![Main banner](assets/main-banner.png)
+![Main banner](assets/banner-main.png)
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-root.up.railway.app-407bff?style=for-the-badge&logo=railway&logoColor=white)](https://root.up.railway.app)
-[![API Docs](https://img.shields.io/badge/API_Docs-Swagger_UI-407bff?style=for-the-badge&logo=swagger&logoColor=white)](https://root.up.railway.app/api/schema/swagger/)
+> Root is the backend for a nutrition PWA built for people living with celiac disease, diabetes, and/or lactose intolerance. Authenticated users scan food labels for an AI risk verdict tailored to their conditions, log meals and health signals, discover safe recipes, and track weekly progress. It ships production-hardened and deploys to Railway out of the box.
+
+[![Live Demo](https://img.shields.io/badge/Live_Demo-wavival.dev/root-407bff?style=for-the-badge&logo=railway&logoColor=white)](https://wavival.dev/root)
+[![API Docs](https://img.shields.io/badge/API_Docs-root--api.wavival.dev-407bff?style=for-the-badge&logo=swagger&logoColor=white)](https://root-api.wavival.dev/api/schema/swagger/)
 [![Frontend Repo](https://img.shields.io/badge/Frontend_Repo-root--web-407bff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/wavival/root-web)
 
-Backend API for **Root**, a nutrition PWA for people with celiac disease,
-diabetes, and/or lactose intolerance. Users scan food labels, log meals,
-discover safe recipes, and track weekly nutritional progress — all
-tailored to their dietary conditions.
+## Table of contents
 
-## Stack
+1. [Tech stack](#tech-stack)
+2. [Features](#features)
+3. [Quick start](#quick-start)
+4. [Environment variables](#environment-variables)
+5. [API reference](#api-reference)
+6. [Database](#database)
+7. [Testing](#testing)
+8. [Development](#development)
+9. [Deployment](#deployment)
+10. [License](#license)
+11. [Contact](#contact)
 
-- Python 3.12 · Django 5.1 · Django REST Framework 3.15
-- PostgreSQL (production) · SQLite fallback (development)
-- SimpleJWT — 60 min access / 7 day rotating refresh, blacklist on rotate
-- Claude API (Anthropic SDK) for label analysis
-- Cloudinary for image storage
-- WhiteNoise + Gunicorn on Railway
-- django-axes (brute-force lockout) · DRF throttling
-- Ruff for lint + format
+## Tech stack
 
-## Setup local
+| Layer | Technology |
+|---|---|
+| **Language** | Python 3.12 |
+| **Framework** | Django 5.1 + Django REST Framework 3.15 |
+| **Database** | PostgreSQL (production), SQLite fallback for local dev |
+| **Authentication** | JSON Web Tokens via `djangorestframework-simplejwt` 5.3 (access + refresh, rotation, blacklist) |
+| **AI** | Claude (`claude-sonnet-4`) via the official Anthropic Python SDK (`anthropic` 0.30) for food-label analysis |
+| **Image storage** | Cloudinary (`django-cloudinary-storage`) for recipe and avatar images |
+| **Payments** | Stripe + MercadoPago (hosted checkout + signed webhooks) |
+| **API docs** | OpenAPI 3 schema + Swagger UI + ReDoc via `drf-spectacular` 0.29 |
+| **Security** | `django-axes` brute-force lockout, DRF throttling, strict CSP middleware, production security headers |
+| **Static files** | WhiteNoise (`CompressedManifestStaticFilesStorage`) |
+| **WSGI server** | Gunicorn |
+| **CORS** | `django-cors-headers` 4.4 |
+| **Config** | `django-environ` (env-driven, `dj-database-url`-style DB URLs) |
+| **Lint / format** | Ruff (replaces black + isort + flake8) |
+| **Deployment** | Railway (`railway.json` + `Procfile`) |
 
-Pre-requisitos: Python 3.12, `pip`, Git. PostgreSQL es opcional para
-desarrollo — el proyecto cae a SQLite si `DATABASE_URL` no está seteado.
+## Features
+
+- **Authentication & accounts**, Email-only custom user model (no username). Registration with password validation, JWT login, token refresh with rotation + blacklist, logout, password reset, email confirmation, and an authenticated `/me/` profile with onboarding + TDEE targets.
+- **AI food-label scanner**, Submit a label photo (base64); Claude returns a condition-aware verdict (`safe / trace_risk / contains / needs_complement / unknown`), risk level, cross-contamination flag, hidden problematic ingredients, parsed nutrition macros, suggested complements, and, when a label is unreadable, a specific actionable reason. Per-condition prompting and personal trigger overrides.
+- **Monthly scan quota**, Free tier is capped at **30 scans per calendar month** (Pro is unlimited). The counter resets lazily on the 1st (no cron) and is consumed atomically under a row lock, concurrent requests can't oversubscribe the cap, and a failed analysis refunds the reserved scan.
+- **Diary**, Per-day food log (`DayLog` + `MealEntry`) with automatic macro totals, a daily health log (`DailyHealthLog`) for symptoms/water/sleep, and a rolling week summary.
+- **Recipes**, Curated recipe library auto-filtered by the user's conditions, recommendations, favorites, a per-recipe shopping list, and a persistent shopping-list with checkable items. Optional local-ingredient availability filtering.
+- **Insights**, Weekly nutrition summary, logging streak, glycemic classification, and a water tracker.
+- **Weekly market**, Generated weekly shopping market from a base-food catalog, with editable per-user items.
+- **Payments & subscriptions**, Pro plan purchasable via Stripe (USD) or MercadoPago (LATAM/ARS). Hosted checkout, HMAC-verified webhooks (idempotent by external id), and auto-downgrade of expired subscriptions.
+- **Offline-first sync**, The PWA buffers create operations (scans, meals, favorites, shopping ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
+- **Auto-generated API docs**, Swagger UI at `/api/schema/swagger/`, ReDoc at `/api/schema/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers.
+- **Production hardening**, Trusts `X-Forwarded-Proto` behind Railway's TLS proxy, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
+- **487 automated tests**, Covering every app's models, services, and views (auth flows, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). The Anthropic API and payment providers are always mocked, so the suite runs offline and deterministically.
+
+## Quick start
+
+### Prerequisites
+
+- Python 3.12+
+- PostgreSQL 14+ (optional for local dev, SQLite is used automatically if `DATABASE_URL` is unset)
+- An [Anthropic API key](https://console.anthropic.com/) (needed for the scanner to function; the endpoint degrades to a graceful `unknown` verdict without one)
+
+### 1. Clone and install
 
 ```bash
-# 1. Clonar
-git clone https://github.com/wavival/root-back.git
-cd root-back
+git clone https://github.com/wavival/root-api.git
+cd root-api
 
-# 2. Virtualenv
-python3.12 -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 
-# 3. Dependencias
-make install                          # pip install -r requirements/development.txt
+pip install -r requirements/development.txt
+```
 
-# 4. Variables de entorno
+### 2. Configure environment
+
+```bash
 cp .env.example .env
-# Editá .env. En dev, solo SECRET_KEY tiene un default seguro;
-# el resto es opcional para que la app levante.
-
-# 5. Migrar
-make migrate
-
-# 6. (Opcional) Seed de recetas
-python manage.py seed_recipes
-
-# 7. (Opcional) Superuser para el admin
-make superuser
-
-# 8. Correr
-make run
 ```
 
-La API queda en `http://127.0.0.1:8000/api/`. Swagger UI en
-`/api/schema/swagger/`, ReDoc en `/api/schema/redoc/`, JSON schema en
-`/api/schema/`.
+Then edit `.env`. For local dev the defaults boot the app on SQLite with no extra setup; add an `ANTHROPIC_API_KEY` to exercise the scanner. See [Environment variables](#environment-variables) for the full list.
 
-## Comandos útiles
+### 3. Migrate and create a superuser
 
-| Comando            | Qué hace                                                  |
-| ------------------ | --------------------------------------------------------- |
-| `make install`     | Instala `requirements/development.txt`                    |
-| `make run`         | `python manage.py runserver`                              |
-| `make migrate`     | Aplica migraciones                                        |
-| `make makemigrations` | Genera migraciones a partir de cambios de modelos     |
-| `make test`        | Corre todos los tests (`python manage.py test apps/`)     |
-| `make lint`        | `ruff check .`                                            |
-| `make format`      | `ruff format .`                                           |
-| `make lint-fix`    | Aplica autofixes de ruff + formato                        |
-| `make shell`       | `shell_plus` con todos los modelos ya importados          |
-| `make superuser`   | Crea superuser para el admin                              |
-| `python manage.py seed_recipes` | Carga el catálogo curado de recetas         |
-
-## Estructura del proyecto
-
-```
-apps/
-├── users/      — Custom User (email login), JWT auth, TDEE, onboarding,
-│                 UserTrigger
-├── scanner/    — Anthropic-powered food-label analysis, rate limited
-│                 a 10/día para usuarios free
-├── diary/      — DayLog + MealEntry (4 meal types) + DailyHealthLog,
-│                 con resumen semanal de macros
-├── recipes/    — Recipe library auto-filtrada por condiciones, favorites,
-│                 shopping list, comando `seed_recipes`
-├── insights/   — Weekly summary, streak, glycemic data (gateado a
-│                 diabéticos), water log
-└── sync/       — POST /api/sync/batch/ para drenar la cola offline del
-                  PWA + audit log de `PendingOperation`
-config/         — settings (base/development/production), urls, wsgi/asgi
-docs/           — API.md + audit reports
+```bash
+python manage.py migrate
+python manage.py createsuperuser
 ```
 
-Detalles arquitectónicos en `CLAUDE.md`; referencia técnica para agentes
-de AI en `AGENTS.md`; contrato público de la API en `docs/API.md`.
+### 4. Run the dev server
 
-## Tests
-
-`make test` corre el suite completo (~295 tests, <2 min). El proyecto
-tiene cobertura por capa: `test_models.py`, `test_services.py`,
-`test_views.py` para cada app. Los tests de scanner mockean el SDK de
-Anthropic — nunca llaman a la API real.
-
-## Deploy
-
-Producción corre en **Railway**. Procfile:
-
-```
-web: gunicorn config.wsgi:application --workers 2 --bind 0.0.0.0:$PORT
+```bash
+python manage.py runserver
 ```
 
-GitHub Actions automatiza CI + deploy:
+The API is available at **http://localhost:8000/api/**
 
-- `.github/workflows/ci.yml` — corre `ruff check`, `ruff format --check`
-  y la suite de tests en cada push y PR.
-- `.github/workflows/deploy.yml` — en push a `main`, reusa el workflow
-  de CI y sólo despliega si pasa. Usa el Railway CLI.
+Interactive Swagger UI: **http://localhost:8000/api/schema/swagger/**
 
-Secretos requeridos (Repo → Settings → Secrets and variables → Actions):
+Django admin: **http://localhost:8000/admin/**
 
-- `RAILWAY_TOKEN` — Railway dashboard → Account Settings → Tokens
-- `RAILWAY_SERVICE_ID` — Railway dashboard → tu proyecto → tu servicio →
-  Settings → Service ID
+### Try it with curl
 
-Las variables de entorno de producción se setean en Railway, no en
-ningún archivo del repo. Ver `.env.example` para la lista completa.
+```bash
+# Register
+curl -X POST http://localhost:8000/api/auth/register/ \
+  -H "Content-Type: application/json" \
+  -d '{"email":"you@example.com","password":"StrongPass123!","name":"You"}'
 
-## Variables de entorno
+# Login (save the access token from the response)
+ACCESS=$(curl -s -X POST http://localhost:8000/api/auth/login/ \
+  -H "Content-Type: application/json" \
+  -d '{"email":"you@example.com","password":"StrongPass123!"}' \
+  | python -c "import sys,json; print(json.load(sys.stdin)['data']['access'])")
 
-Ver [`.env.example`](.env.example) — cada variable está documentada
-inline con su descripción, dónde obtenerla y en qué ambiente es
-requerida.
+# Read your profile
+curl http://localhost:8000/api/auth/me/ -H "Authorization: Bearer $ACCESS"
+```
 
-Resumen rápido:
+## Environment variables
 
-| Variable                    | Requerida en   |
-| --------------------------- | -------------- |
-| `DJANGO_SETTINGS_MODULE`    | both           |
-| `SECRET_KEY`                | production     |
-| `ALLOWED_HOSTS`             | production     |
-| `DATABASE_URL`              | production     |
-| `ANTHROPIC_API_KEY`         | both (recom.)  |
-| `CLOUDINARY_URL`            | both (recom.)  |
-| `CORS_ALLOWED_ORIGINS`      | production     |
-| `SECURE_SSL_REDIRECT`       | production (optional, default True) |
+All variables load from a `.env` file in the project root (via `django-environ`). `.env.example` documents every variable with where to obtain it and whether it's required. `DEBUG` is **not** an env var, it's hardcoded per settings module (`True` in development, `False` in production); switch by changing `DJANGO_SETTINGS_MODULE`.
+
+| Variable | Required | Description | Example |
+|---|---|---|---|
+| `DJANGO_SETTINGS_MODULE` | **Both** | Settings module to load. Railway sets it to `config.settings.production`. | `config.settings.development` |
+| `SECRET_KEY` | **Prod** | Django cryptographic key. Dev falls back to an insecure placeholder. Generate: `python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"`. | 50+ random chars |
+| `ALLOWED_HOSTS` | **Prod** | Comma-separated accepted host headers. Dev defaults to localhost. | `root-api.wavival.dev` |
+| `DATABASE_URL` | **Prod** | PostgreSQL URL. Omitted in dev → local SQLite at `db.sqlite3`. | `postgres://user:pass@host:5432/db` |
+| `ANTHROPIC_API_KEY` | Scanner | Claude key from [console.anthropic.com](https://console.anthropic.com/settings/keys). Empty → scanner returns graceful `unknown`. | `sk-ant-...` |
+| `CLOUDINARY_URL` | Images | Combined Cloudinary URL (`cloudinary://key:secret@cloud`). Image uploads no-op without it. | `cloudinary://...` |
+| `CORS_ALLOWED_ORIGINS` | **Prod** | Comma-separated frontend origins (no spaces). Dev allows all. | `https://wavival.dev` |
+| `EMAIL_BACKEND` / `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` / `DEFAULT_FROM_EMAIL` | Prod email | SMTP config for password-reset / email-confirmation mail. Defaults to the console backend in dev. | SendGrid SMTP |
+| `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. | `https://wavival.dev/root/reset` |
+| `EMAIL_CONFIRMATION_TIMEOUT` | Optional | Email-confirmation link lifetime, seconds (default 24h). | `86400` |
+| `CONTENT_SECURITY_POLICY` | Optional | CSP header value (must allow Cloudinary `img-src`). Empty disables the header. | see `.env.example` |
+| `MERCADOPAGO_ACCESS_TOKEN` / `MERCADOPAGO_WEBHOOK_SECRET` | Payments | MercadoPago server credentials + webhook signing secret. | dashboard values |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Payments | Stripe secret key + webhook signing secret. | `sk_live_...` / `whsec_...` |
+| `PRO_PRICE_USD` / `PRO_PRICE_ARS` | Optional | Pro plan price per provider. Defaults `$4.99` / `4999 ARS`. | `4.99` |
+| `PAYMENTS_SUCCESS_URL` / `PAYMENTS_CANCEL_URL` / `PAYMENTS_WEBHOOK_BASE_URL` | Optional | Hosted-checkout return URLs + public base for the MercadoPago webhook. | `https://wavival.dev/root/...` |
+| `SECURE_SSL_REDIRECT` | Optional (prod) | Force HTTPS redirect. Defaults `True`; set `False` only behind a proxy that redirects itself. | `True` |
+
+## API reference
+
+All endpoints are prefixed with `/api/`. Authenticated endpoints require:
+
+```
+Authorization: Bearer <access_token>
+```
+
+Successful responses use the envelope `{"data": ..., "message": "..."}`; errors use `{"error": "...", "detail": "..."}` with an appropriate status. Interactive docs are auto-generated (Swagger UI at `/api/schema/swagger/`, ReDoc at `/api/schema/redoc/`, raw schema at `/api/schema/`). The full request/response contract lives in [docs/API.md](docs/API.md).
+
+### Auth, `/api/auth/`
+
+| Method | Path | Auth | Description |
+|--------|------|:----:|-------------|
+| `POST` | `/api/auth/register/` | No | Register; returns access + refresh tokens |
+| `POST` | `/api/auth/login/` | No | Login; returns access + refresh tokens |
+| `POST` | `/api/auth/refresh/` | No | Rotate refresh token (old one blacklisted) |
+| `POST` | `/api/auth/logout/` | Yes | Blacklist a refresh token |
+| `POST` | `/api/auth/password-reset/` | No | Request a password-reset email |
+| `POST` | `/api/auth/password-reset-confirm/` | No | Set a new password from the emailed token |
+| `POST` | `/api/auth/confirm-email/` | No | Confirm email from the emailed token |
+| `GET` | `/api/auth/me/` | Yes | Return the authenticated user |
+| `PATCH` | `/api/auth/profile/` | Yes | Update profile fields |
+| `POST` | `/api/auth/onboarding/` | Yes | Complete onboarding (computes TDEE + calorie target) |
+| `GET` `POST` | `/api/auth/triggers/` | Yes | List / create personal ingredient triggers |
+| `DELETE` | `/api/auth/triggers/{id}/` | Yes | Remove a trigger |
+
+`register`, `login`, and `refresh` are public; everything else requires auth. Login is protected by `django-axes` (lockout after 5 failures in 10 min per IP).
+
+### Scanner, `/api/scanner/`
+
+| Method | Path | Auth | Limits | Description |
+|--------|------|:----:|--------|-------------|
+| `POST` | `/api/scanner/analyze/` | Yes | **30 scans/month** (free) | Analyze a food-label image; returns a condition-aware verdict |
+| `GET` | `/api/scanner/history/` | Yes |, | Paginated scan history (10/page) |
+| `GET` | `/api/scanner/history/{id}/` | Yes |, | Scan entry detail (owner only) |
+| `DELETE` | `/api/scanner/history/{id}/` | Yes |, | Delete a scan entry (owner only) |
+
+When the free monthly cap is reached, `analyze` returns `429` with the limit and an upsell message. Pro users are unlimited. Each `analyze` call accepts an optional `idempotency_key` (UUID) for offline-safe retries.
+
+### Diary, `/api/diary/`
+
+| Method | Path | Auth | Description |
+|--------|------|:----:|-------------|
+| `GET` `POST` | `/api/diary/` · `/api/diary/day/` | Yes | Get / upsert a day's log |
+| `POST` | `/api/diary/entries/` | Yes | Add a meal entry (supports `idempotency_key`) |
+| `GET` `PATCH` `DELETE` | `/api/diary/entries/{id}/` | Yes | Meal entry detail |
+| `GET` `POST` | `/api/diary/health/` | Yes | Get / upsert today's health log |
+| `GET` | `/api/diary/health/week/` | Yes | Last 7 days of health logs |
+| `GET` | `/api/diary/week/` | Yes | Rolling week macro summary |
+
+### Recipes, `/api/recipes/`
+
+| Method | Path | Auth | Description |
+|--------|------|:----:|-------------|
+| `GET` | `/api/recipes/` | Yes | List recipes (auto-filtered by conditions) |
+| `GET` | `/api/recipes/recommend/` | Yes | Recommended recipes |
+| `GET` | `/api/recipes/{id}/` | Yes | Recipe detail |
+| `POST` `DELETE` | `/api/recipes/{id}/favorite/` | Yes | Toggle favorite (supports `idempotency_key`) |
+| `GET` | `/api/recipes/shopping-list/` | Yes | Aggregated shopping list from favorites |
+| `GET` `POST` | `/api/recipes/shopping-list/items/` | Yes | List / add persistent shopping-list items |
+| `PATCH` `DELETE` | `/api/recipes/shopping-list/items/{id}/` | Yes | Update / remove an item |
+
+### Insights, `/api/insights/`
+
+| Method | Path | Auth | Description |
+|--------|------|:----:|-------------|
+| `GET` | `/api/insights/weekly/` | Yes | Weekly nutrition summary |
+| `GET` | `/api/insights/streak/` | Yes | Current logging streak |
+| `GET` | `/api/insights/glycemic/` | Yes | Glycemic classification |
+| `GET` `POST` | `/api/insights/water/` | Yes | Read / log water intake |
+| `GET` | `/api/insights/shopping-list/` | Yes | Insights shopping list |
+
+### Market, `/api/market/`
+
+| Method | Path | Auth | Description |
+|--------|------|:----:|-------------|
+| `GET` | `/api/market/` | Yes | Current weekly market |
+| `POST` | `/api/market/regenerate/` | Yes | Regenerate the weekly market |
+| `GET` | `/api/market/base/` | Yes | Base-food catalog |
+| `POST` | `/api/market/items/` | Yes | Add a market item |
+| `PUT` `PATCH` `DELETE` | `/api/market/items/{id}/` | Yes | Update / remove a market item |
+
+### Payments, `/api/payments/`
+
+| Method | Path | Auth | Description |
+|--------|------|:----:|-------------|
+| `POST` | `/api/payments/checkout/stripe/` | Yes | Create a Stripe hosted-checkout session |
+| `POST` | `/api/payments/checkout/mercadopago/` | Yes | Create a MercadoPago checkout preference |
+| `POST` | `/api/payments/webhook/stripe/` | No (HMAC) | Stripe webhook (signature-verified) |
+| `POST` | `/api/payments/webhook/mercadopago/` | No (HMAC) | MercadoPago webhook (signature-verified) |
+| `GET` | `/api/payments/subscription/` | Yes | Current plan + monthly scan quota snapshot |
+
+Webhooks are unauthenticated but verify the provider's HMAC signature and are idempotent by external subscription/payment id (a redelivery never grants a second period).
+
+### Sync, `/api/sync/`
+
+| Method | Path | Auth | Description |
+|--------|------|:----:|-------------|
+| `POST` | `/api/sync/batch/` | Yes | Drain buffered offline create operations (idempotent) |
+
+Each operation carries an `idempotency_key`; the service returns the existing row on a replay and reports per-op failures in `failed[]` without aborting the batch.
+
+### Docs & admin
+
+| Method | Path | Auth | Description |
+|--------|------|:----:|-------------|
+| `GET` | `/api/schema/` | No | OpenAPI 3 schema (YAML) |
+| `GET` | `/api/schema/swagger/` | No | Swagger UI |
+| `GET` | `/api/schema/redoc/` | No | ReDoc |
+| `*` | `/admin/` | Staff | Django admin |
+
+## Database
+
+Each app owns its models; all use `BigAutoField` PKs and `USE_TZ=True`. Email is the user identifier (`AUTH_USER_MODEL = "users.User"`, no `username`).
+
+| App | Models | Notes |
+|---|---|---|
+| `users` | `User`, `UserTrigger` | Custom email user (conditions, fit goal, TDEE/calorie targets, `is_pro`, `is_email_verified`, onboarding). `UserTrigger` = personal ingredient overrides for the scanner. |
+| `scanner` | `ScanEntry` | One analyzed label: `verdict`, `risk_level`, `brand`, `macros` (JSON), `unreadable_reason`, `hidden_ingredients`, `suggested_complements`, `idempotency_key`. |
+| `diary` | `DayLog`, `MealEntry`, `DailyHealthLog` | Per-day food log + meal rows (with macros + `idempotency_key`) + daily symptom/water/sleep log. |
+| `recipes` | `Recipe`, `RecipeFavorite`, `ShoppingListItem` | Curated recipes (condition flags, ingredients), favorites (`idempotency_key`), persistent shopping items. |
+| `insights` | `WaterLog` | Per-day water intake; weekly/streak/glycemic are computed on the fly. |
+| `market` | `BaseFood`, `WeeklyMarket`, `MarketItem` | Base-food catalog → generated weekly market → editable per-user items. |
+| `payments` | `Subscription` | Plan/status, provider + external id (webhook dedupe), `scans_used` + `scans_period_start` (monthly quota). |
+| `sync` | `PendingOperation` | Audit log of batch sync ops (`status = synced \| failed`), one row per `idempotency_key`. No payload stored. |
+
+**Offline-first idempotency.** `ScanEntry`, `MealEntry`, and `RecipeFavorite` each carry a unique nullable `idempotency_key` (UUID, immutable once set) and `synced_at`. Online posts leave both `NULL`; sync'd rows are stamped on creation. The dedupe check lives in each app's `services.py`.
+
+## Testing
+
+The suite covers every app's models, services, and views. The Anthropic API and both payment providers are mocked, so tests run offline and deterministically.
+
+### Run all tests
+
+```bash
+python manage.py test apps/
+```
+
+Expected: **487 tests passing**.
+
+### Run one app or layer
+
+```bash
+python manage.py test apps.scanner
+python manage.py test apps.payments.tests.test_services
+```
+
+### What's covered
+
+| App | Tests | Focus |
+|---|---|---|
+| `users` | 80 | Register/login/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, security headers, axes lockout |
+| `recipes` | 113 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
+| `diary` | 79 | Day log upsert, meal entries + macros, daily health log, week summary |
+| `scanner` | 77 | Layered verdicts, brand/macros parsing, unreadable reasons, monthly quota (reserve/refund/idempotency), complements |
+| `payments` | 49 | Subscription state, scan-quota reserve/refund/reset, Stripe + MercadoPago checkout, signed webhooks, expiry downgrade |
+| `insights` | 44 | Weekly summary, streak, glycemic classification, water tracker |
+| `sync` | 29 | Batch idempotency, per-op failure isolation, shopping ops |
+| `market` | 16 | Weekly market generation, base catalog, item CRUD |
+
+### Lint & format
+
+```bash
+make lint        # ruff check
+make format      # ruff format
+make lint-fix    # ruff check --fix
+```
+
+Configuration lives in `pyproject.toml` (`[tool.ruff]`). Migrations are excluded; test files disable `flake8-bugbear` (`B`).
+
+## Development
+
+### Project structure
+
+```
+root-api/
+├── apps/
+│   ├── users/        # Custom email user, JWT auth, profile, onboarding, triggers
+│   ├── scanner/      # Anthropic food-label analysis + verdicts + monthly quota
+│   ├── diary/        # DayLog, MealEntry, DailyHealthLog, week summary
+│   ├── recipes/      # Curated library, favorites, shopping list, availability
+│   ├── insights/     # Weekly summary, streak, glycemic, water
+│   ├── market/       # Weekly market from a base-food catalog
+│   ├── payments/     # Subscriptions, Stripe + MercadoPago, webhooks, quota
+│   └── sync/         # Offline-first batch sync + idempotency audit log
+├── config/
+│   ├── settings/
+│   │   ├── base.py         # Shared settings
+│   │   ├── development.py  # DEBUG=True, SQLite fallback, throttles off
+│   │   └── production.py   # Strict: HSTS, proxy SSL header, DB cache, secure cookies
+│   ├── middleware.py       # ContentSecurityPolicyMiddleware
+│   ├── urls.py             # Root router (mounts apps + OpenAPI views)
+│   └── wsgi.py
+├── docs/
+│   ├── API.md              # Full public endpoint contract
+│   └── AUDIT-2026-05-24.md # Repository state audit
+├── requirements/           # base.txt · development.txt · production.txt
+├── .env.example
+├── CLAUDE.md               # Architecture + conventions for AI assistants
+├── AGENTS.md               # Quick reference for AI agents
+├── manage.py
+├── Procfile                # Heroku-style process declaration
+├── railway.json            # Railway build + deploy config (authoritative)
+├── pyproject.toml          # Ruff + project config
+└── schema.yml              # Generated OpenAPI 3 schema
+```
+
+### Per-app layout (mandatory)
+
+Every app in `apps/` follows the same shape:
+
+- `models.py`, models and DB logic
+- `services.py`, **all** business logic (ORM-heavy queries, Anthropic calls, idempotency)
+- `views.py`, orchestration only: call a service, return a `Response`
+- `serializers.py`, validation and serialization
+- `urls.py`, app routes
+- `admin.py`, admin registration
+- `tests/`, `test_models.py`, `test_services.py`, `test_views.py`
+
+**Hard rule:** views contain no business logic, never call the Anthropic API directly, and never make complex ORM queries, all of that lives in `services.py`.
+
+### Adding a new app
+
+1. `python manage.py startapp <name>` inside `apps/` (move it under `apps/<name>/` if needed).
+2. Create `tests/` with `__init__.py`.
+3. Register `"apps.<name>"` in `config/settings/base.py`.
+4. Create `apps/<name>/urls.py` and include it from `config/urls.py` under `/api/<name>/`.
+
+See [CLAUDE.md](CLAUDE.md) for the full conventions (response envelope, auth defaults, migration rules, naming).
+
+## Deployment
+
+The repo deploys on [Railway](https://railway.app/) via `railway.json` (NIXPACKS builder), which is authoritative over the `Procfile`:
+
+```jsonc
+// railway.json
+"preDeployCommand": "python manage.py migrate --noinput && python manage.py createcachetable",
+"startCommand": "python manage.py collectstatic --noinput && gunicorn config.wsgi:application --workers 2 --bind 0.0.0.0:$PORT",
+"healthcheckPath": "/api/schema/"
+```
+
+> **Why `createcachetable`?** Production uses `DatabaseCache` so DRF throttle counters are shared across Gunicorn workers (the default per-process cache would let N workers serve N× the configured rate). The predeploy step creates the `django_cache` table once; subsequent deploys are no-ops.
+
+### Steps
+
+1. **Create a Railway project** and link it to this repository.
+2. **Add a PostgreSQL plugin**, Railway injects `DATABASE_URL` automatically.
+3. **Set the environment variables** in Railway's dashboard:
+   - `DJANGO_SETTINGS_MODULE=config.settings.production`
+   - `SECRET_KEY` (generate a fresh one)
+   - `ALLOWED_HOSTS`, your API domain (e.g. `root-api.wavival.dev`)
+   - `CORS_ALLOWED_ORIGINS`, your frontend origin (e.g. `https://wavival.dev`)
+   - `ANTHROPIC_API_KEY`, `CLOUDINARY_URL`
+   - Stripe + MercadoPago keys and webhook secrets
+   - Email SMTP variables (for password reset / email confirmation)
+4. **Deploy.** Railway runs the predeploy (`migrate` + `createcachetable`), then collects static files and starts Gunicorn. WhiteNoise serves static assets with manifest caching. Health checks hit `/api/schema/`.
+5. **Register provider webhooks** pointing at `/api/payments/webhook/stripe/` and `/api/payments/webhook/mercadopago/`, and copy their signing secrets into the env.
+6. **Schedule** `python manage.py expire_subscriptions` (Railway cron) to auto-downgrade expired Pro plans.
+
+### Test the production build locally
+
+```bash
+DJANGO_SETTINGS_MODULE=config.settings.production \
+  SECRET_KEY=... ALLOWED_HOSTS=localhost DATABASE_URL=... \
+  CORS_ALLOWED_ORIGINS=http://localhost:5173 \
+  python manage.py check --deploy
+```
 
 ## License
 
-Privado. Todos los derechos reservados — Valentina Ramírez / Lúmina W.
+**Proprietary, © 2026 Lúmina W S.A.S. All rights reserved.**
+
+Root is **not** open source. It is proprietary software owned by Lúmina W S.A.S and licensed to end users on a subscription basis. No permission is granted to copy, modify, redistribute, sublicense, or contribute to this codebase without explicit written authorization from Lúmina W S.A.S. See the [LICENSE](./LICENSE) file for the full notice.
+
+## Contact
+
+![Footer banner](assets/banner-footer.png)
+
+<h3 align="left">
+  <img src="assets/logo-w.png" width="48px" valign="middle" alt="Lúmina W">
+  Valentina Ramírez • Lúmina W
+</h3>
+
+> Thanks for getting here. Let's build great things.
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-wavival-407bff?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/wavival)
+[![Instagram](https://img.shields.io/badge/Instagram-@wavival-407bff?style=for-the-badge&logo=instagram&logoColor=white)](https://www.instagram.com/wavival)
+[![Email](https://img.shields.io/badge/Email-wavival.dev@luminaw.co-407bff?style=for-the-badge&logo=gmail&logoColor=white)](mailto:wavival.dev@luminaw.co)

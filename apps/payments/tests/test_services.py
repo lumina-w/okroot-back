@@ -113,6 +113,70 @@ class ScanQuotaTests(TestCase):
         self.assertGreater(resets_at.date(), self._this_month())
 
 
+class ReserveScanQuotaTests(TestCase):
+    def setUp(self):
+        self.user = make_user("reserve@test.com")
+        self.sub = services.get_subscription(self.user)
+
+    def _this_month(self):
+        return timezone.now().date().replace(day=1)
+
+    def test_reserve_consumes_one_scan(self):
+        services.reserve_scan_quota(self.user)
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.scans_used, 1)
+        self.assertEqual(self.sub.scans_period_start, self._this_month())
+
+    def test_reserve_raises_at_limit_without_incrementing(self):
+        self.sub.scans_used = FREE_MONTHLY_SCAN_LIMIT
+        self.sub.scans_period_start = self._this_month()
+        self.sub.save()
+        with self.assertRaises(services.ScanQuotaExceeded):
+            services.reserve_scan_quota(self.user)
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.scans_used, FREE_MONTHLY_SCAN_LIMIT)
+
+    def test_reserve_resets_stale_period_then_consumes(self):
+        self.sub.scans_used = FREE_MONTHLY_SCAN_LIMIT
+        self.sub.scans_period_start = self._this_month() - timedelta(days=40)
+        self.sub.save()
+        services.reserve_scan_quota(self.user)  # new month → reset, then +1
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.scans_used, 1)
+        self.assertEqual(self.sub.scans_period_start, self._this_month())
+
+    def test_pro_reserve_never_raises(self):
+        services.activate_pro(
+            user=self.user,
+            payment_method=Subscription.PAYMENT_STRIPE,
+            external_subscription_id="sub_reserve_pro",
+        )
+        self.sub.refresh_from_db()
+        self.sub.scans_used = FREE_MONTHLY_SCAN_LIMIT + 100
+        self.sub.save()
+        services.reserve_scan_quota(self.user)  # no raise for Pro
+
+    def test_refund_returns_one_scan(self):
+        self.sub.scans_used = 3
+        self.sub.scans_period_start = self._this_month()
+        self.sub.save()
+        services.refund_scan_quota(self.user)
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.scans_used, 2)
+
+    def test_refund_floors_at_zero(self):
+        self.assertEqual(self.sub.scans_used, 0)
+        services.refund_scan_quota(self.user)
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.scans_used, 0)
+
+    def test_reserve_then_refund_nets_zero(self):
+        services.reserve_scan_quota(self.user)
+        services.refund_scan_quota(self.user)
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.scans_used, 0)
+
+
 class ActivateProTests(TestCase):
     def test_activates_and_sets_is_pro(self):
         user = make_user()

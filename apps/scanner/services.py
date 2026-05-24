@@ -57,6 +57,7 @@ def _unreadable_message(reason) -> str:
     """Actionable copy for an unreadable scan; default when the cause is unknown."""
     return _UNREADABLE_MESSAGES.get(reason, _UNREADABLE_DEFAULT)
 
+
 # Maps the Spanish keys the model emits in the MACROS line to the stored,
 # language-neutral field names. Accents/plurals folded so parsing is forgiving.
 _MACRO_KEY_MAP = {

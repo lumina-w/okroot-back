@@ -137,9 +137,7 @@ class ConfirmEmailTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_missing_fields_returns_400(self):
-        response = self.client.post(
-            CONFIRM_EMAIL_URL, {"uid": self.uid}, format="json"
-        )
+        response = self.client.post(CONFIRM_EMAIL_URL, {"uid": self.uid}, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_password_reset_token_does_not_confirm_email(self):

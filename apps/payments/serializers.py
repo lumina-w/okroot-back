@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from . import services
@@ -18,9 +19,7 @@ class SubscriptionSerializer(serializers.ModelSerializer):
     """
 
     is_pro = serializers.BooleanField(read_only=True)
-    period_end = serializers.DateTimeField(
-        source="current_period_end", read_only=True
-    )
+    period_end = serializers.DateTimeField(source="current_period_end", read_only=True)
     scans_limit = serializers.SerializerMethodField()
     scans_remaining = serializers.SerializerMethodField()
     period = serializers.SerializerMethodField()
@@ -43,15 +42,19 @@ class SubscriptionSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_scans_limit(self, obj):
         return services.monthly_scan_limit(obj)
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_scans_remaining(self, obj):
         return services.scans_remaining(obj)
 
+    @extend_schema_field(serializers.CharField())
     def get_period(self, obj):
         return SCAN_QUOTA_PERIOD
 
+    @extend_schema_field(serializers.DateTimeField())
     def get_resets_at(self, obj):
         return services.scan_period_resets_at()
 

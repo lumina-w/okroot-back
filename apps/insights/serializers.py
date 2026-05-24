@@ -55,9 +55,7 @@ class GlycemicDaySerializer(serializers.Serializer):
 class GlycemicResponseSerializer(serializers.Serializer):
     days = GlycemicDaySerializer(many=True)
     weekly_avg_gl = serializers.FloatField()
-    weekly_classification = serializers.ChoiceField(
-        choices=["low", "medium", "high"]
-    )
+    weekly_classification = serializers.ChoiceField(choices=["low", "medium", "high"])
     alert = serializers.CharField(allow_null=True)
 
 

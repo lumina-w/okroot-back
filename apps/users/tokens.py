@@ -24,7 +24,9 @@ class EmailConfirmationTokenGenerator(PasswordResetTokenGenerator):
     key_salt = "apps.users.tokens.EmailConfirmationTokenGenerator"
 
     def _make_hash_value(self, user, timestamp):
-        return f"{user.pk}{user.password}{timestamp}{user.is_email_verified}{user.email}"
+        return (
+            f"{user.pk}{user.password}{timestamp}{user.is_email_verified}{user.email}"
+        )
 
     def check_token(self, user, token):
         """Same as the base implementation but uses EMAIL_CONFIRMATION_TIMEOUT.

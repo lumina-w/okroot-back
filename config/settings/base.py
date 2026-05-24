@@ -137,6 +137,11 @@ SPECTACULAR_SETTINGS = {
         "PaymentMethodEnum": (
             "apps.payments.models.Subscription.PAYMENT_METHOD_CHOICES"
         ),
+        # Two distinct "category" choice sets — disambiguate the schema enums.
+        "ShoppingCategoryEnum": (
+            "apps.recipes.models.ShoppingListItem.CATEGORY_CHOICES"
+        ),
+        "MarketCategoryEnum": "apps.market.models.BaseFood.CATEGORY_CHOICES",
     },
 }
 
