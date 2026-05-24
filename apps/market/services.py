@@ -80,9 +80,7 @@ def regenerate_weekly_market(user, force: bool = False) -> WeeklyMarket:
 
     seven_days_ago = timezone.now().date() - timedelta(days=7)
     recent_foods = (
-        MealEntry.objects.filter(
-            day_log__user=user, day_log__date__gte=seven_days_ago
-        )
+        MealEntry.objects.filter(day_log__user=user, day_log__date__gte=seven_days_ago)
         .values_list("food_name", flat=True)
         .distinct()
     )

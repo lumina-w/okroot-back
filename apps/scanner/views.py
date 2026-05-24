@@ -17,6 +17,19 @@ class ScanHistoryPagination(PageNumberPagination):
     page_size = 10
 
 
+def _quota_exceeded_response():
+    return Response(
+        {
+            "error": "Límite mensual alcanzado.",
+            "detail": (
+                f"Agotaste tus {FREE_MONTHLY_SCAN_LIMIT} escaneos del mes en el "
+                "plan gratuito. Pasá a Pro para escaneos ilimitados."
+            ),
+        },
+        status=status.HTTP_429_TOO_MANY_REQUESTS,
+    )
+
+
 class ScanAnalyzeView(APIView):
     @extend_schema(
         request=ScanEntryCreateSerializer,
@@ -24,22 +37,14 @@ class ScanAnalyzeView(APIView):
         summary="Analyze a food label image",
     )
     def post(self, request):
-        # Monthly free-tier cap (Pro is unlimited). The service applies the
-        # lazy reset and raises when the allowance is spent; the actual
-        # decrement happens inside analyze_scan_image on a successful scan.
+        # Monthly free-tier cap (Pro is unlimited). Fast pre-check for a clean
+        # 429 before doing any work; the authoritative, atomic consume happens
+        # in analyze_scan_image (reserve_scan_quota), which can also raise
+        # ScanQuotaExceeded if a concurrent request took the last slot.
         try:
             check_scan_quota(request.user)
         except ScanQuotaExceeded:
-            return Response(
-                {
-                    "error": "Límite mensual alcanzado.",
-                    "detail": (
-                        f"Agotaste tus {FREE_MONTHLY_SCAN_LIMIT} escaneos del mes en el "
-                        "plan gratuito. Pasá a Pro para escaneos ilimitados."
-                    ),
-                },
-                status=status.HTTP_429_TOO_MANY_REQUESTS,
-            )
+            return _quota_exceeded_response()
 
         serializer = ScanEntryCreateSerializer(data=request.data)
         if not serializer.is_valid():
@@ -55,6 +60,8 @@ class ScanAnalyzeView(APIView):
                 media_type=serializer.validated_data["media_type"],
                 idempotency_key=serializer.validated_data.get("idempotency_key"),
             )
+        except ScanQuotaExceeded:
+            return _quota_exceeded_response()
         except ValueError as exc:
             return Response(
                 {"error": "Imagen inválida.", "detail": str(exc)},

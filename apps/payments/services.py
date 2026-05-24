@@ -20,13 +20,14 @@ import stripe
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
+from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from .constants import (
     FREE_MONTHLY_SCAN_LIMIT,
     MERCADOPAGO_CURRENCY,
     PRO_PERIOD_DAYS,
-    SCAN_QUOTA_PERIOD,
     STRIPE_CURRENCY,
 )
 from .models import Subscription
@@ -146,26 +147,51 @@ def check_scan_quota(user):
 def increment_scan_usage(user):
     """Consume one scan from the user's monthly allowance.
 
-    Applies the lazy reset, then increments and persists the counter. Called
-    only after a scan is genuinely performed — not on idempotency replays or
-    when the analysis falls back to an error result.
+    Applies the lazy reset, then increments the counter with an atomic
+    ``F`` update so concurrent scans can't lose an increment. Called only
+    after a scan is genuinely performed — not on idempotency replays or when
+    the analysis falls back to an error result. Prefer ``reserve_scan_quota``
+    in the request path: it also enforces the cap under a row lock.
     """
     subscription = get_subscription(user)
     reset_scan_period_if_needed(subscription)
+    Subscription.objects.filter(pk=subscription.pk).update(
+        scans_used=F("scans_used") + 1, updated_at=timezone.now()
+    )
+    subscription.refresh_from_db(fields=["scans_used", "updated_at"])
+    return subscription
+
+
+@transaction.atomic
+def reserve_scan_quota(user):
+    """Atomically reserve one scan, raising ``ScanQuotaExceeded`` at the cap.
+
+    Locks the subscription row, applies the lazy monthly reset, then either
+    consumes a scan (Pro, or free under the cap) or raises. Reserving up-front
+    — before the slow model call — closes the check-then-increment race a
+    separate ``check_scan_quota`` + later increment would leave open: N
+    concurrent requests serialize on the lock, so the cap can never be
+    oversubscribed. Refund with ``refund_scan_quota`` if the scan never runs.
+    """
+    get_subscription(user)  # ensure a row exists before locking it
+    subscription = Subscription.objects.select_for_update().get(user=user)
+    reset_scan_period_if_needed(subscription)
+    if not subscription.is_pro and subscription.scans_used >= FREE_MONTHLY_SCAN_LIMIT:
+        raise ScanQuotaExceeded()
     subscription.scans_used += 1
     subscription.save(update_fields=["scans_used", "updated_at"])
     return subscription
 
 
-def get_scan_quota(subscription):
-    """Quota snapshot for the subscription endpoint. Assumes reset already run."""
-    return {
-        "scans_used": subscription.scans_used,
-        "scans_limit": monthly_scan_limit(subscription),
-        "scans_remaining": scans_remaining(subscription),
-        "period": SCAN_QUOTA_PERIOD,
-        "resets_at": scan_period_resets_at(),
-    }
+def refund_scan_quota(user):
+    """Return one reserved scan to the allowance, floored at zero.
+
+    Used when a reserved scan never actually ran (e.g. the model call failed
+    and the analysis fell back to an error result). Atomic ``F`` decrement.
+    """
+    Subscription.objects.filter(user=user, scans_used__gt=0).update(
+        scans_used=F("scans_used") - 1, updated_at=timezone.now()
+    )
 
 
 def activate_pro(*, user, payment_method, external_subscription_id):

@@ -71,9 +71,7 @@ class MarketItemViewSet(viewsets.ViewSet):
     serializer_class = MarketItemSerializer
 
     def _get_item_or_404(self, request, pk):
-        return MarketItem.objects.filter(
-            pk=pk, market__user=request.user
-        ).first()
+        return MarketItem.objects.filter(pk=pk, market__user=request.user).first()
 
     def create(self, request):
         market = regenerate_weekly_market(request.user, force=False)
@@ -106,9 +104,7 @@ class MarketItemViewSet(viewsets.ViewSet):
                 {"error": "Not found", "detail": "Item not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        serializer = MarketItemWriteSerializer(
-            item, data=request.data, partial=partial
-        )
+        serializer = MarketItemWriteSerializer(item, data=request.data, partial=partial)
         if not serializer.is_valid():
             return Response(
                 {"error": "Invalid data", "detail": serializer.errors},

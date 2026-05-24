@@ -5,6 +5,40 @@ info:
   description: Django REST API for Root, a nutrition PWA for people with celiac disease,
     diabetes, and/or lactose intolerance.
 paths:
+  /api/auth/confirm-email/:
+    post:
+      operationId: auth_confirm_email_create
+      summary: Confirm a user's email address with a token
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailConfirmation'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EmailConfirmation'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EmailConfirmation'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyDataResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/auth/login/:
     post:
       operationId: auth_login_create
@@ -133,6 +167,74 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/password-reset/:
+    post:
+      operationId: auth_password_reset_create
+      summary: Request a password reset email
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyDataResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/password-reset-confirm/:
+    post:
+      operationId: auth_password_reset_confirm_create
+      summary: Confirm a password reset with a token
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyDataResponse'
+          description: ''
+        '400':
           content:
             application/json:
               schema:
@@ -321,6 +423,71 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DayLog'
+          description: ''
+    post:
+      operationId: diary_create
+      summary: Add a meal entry to a day and return the updated day log
+      tags:
+      - diary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MealEntryWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MealEntryWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MealEntryWrite'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayMealCreateResponse'
+          description: ''
+  /api/diary/day/:
+    get:
+      operationId: diary_day_retrieve
+      summary: Get or create day log for a date
+      tags:
+      - diary
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayLog'
+          description: ''
+    post:
+      operationId: diary_day_create
+      summary: Add a meal entry to a day and return the updated day log
+      tags:
+      - diary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MealEntryWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MealEntryWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MealEntryWrite'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayMealCreateResponse'
           description: ''
   /api/diary/entries/:
     post:
@@ -604,6 +771,278 @@ paths:
               schema:
                 $ref: '#/components/schemas/WeeklySummaryResponse'
           description: ''
+  /api/market/:
+    get:
+      operationId: market_list
+      tags:
+      - market
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WeeklyMarket'
+          description: ''
+  /api/market/base/:
+    get:
+      operationId: market_base_list
+      tags:
+      - market
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BaseFood'
+          description: ''
+  /api/market/items/:
+    post:
+      operationId: market_items_create
+      tags:
+      - market
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketItemWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MarketItemWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MarketItemWrite'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketItem'
+          description: ''
+  /api/market/items/{id}/:
+    put:
+      operationId: market_items_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - market
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketItemWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MarketItemWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MarketItemWrite'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketItem'
+          description: ''
+    patch:
+      operationId: market_items_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - market
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMarketItemWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMarketItemWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMarketItemWrite'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketItem'
+          description: ''
+    delete:
+      operationId: market_items_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - market
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/market/regenerate/:
+    post:
+      operationId: market_regenerate_create
+      tags:
+      - market
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklyMarket'
+          description: ''
+  /api/payments/checkout/mercadopago/:
+    post:
+      operationId: payments_checkout_mercadopago_create
+      description: Shared checkout flow; subclasses plug in the provider's service
+        fn.
+      summary: Create a MercadoPago Pro checkout
+      tags:
+      - payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentErrorResponse'
+          description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentErrorResponse'
+          description: ''
+  /api/payments/checkout/stripe/:
+    post:
+      operationId: payments_checkout_stripe_create
+      description: Shared checkout flow; subclasses plug in the provider's service
+        fn.
+      summary: Create a Stripe Pro checkout
+      tags:
+      - payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentErrorResponse'
+          description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentErrorResponse'
+          description: ''
+  /api/payments/subscription/:
+    get:
+      operationId: payments_subscription_retrieve
+      summary: Get current user's subscription
+      tags:
+      - payments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionResponse'
+          description: ''
+  /api/payments/webhook/mercadopago/:
+    post:
+      operationId: payments_webhook_mercadopago_create
+      description: MercadoPago payment notifications. Public; verified by HMAC signature.
+      summary: MercadoPago webhook
+      tags:
+      - payments
+      security:
+      - {}
+      responses:
+        '200':
+          description: No response body
+        '400':
+          description: No response body
+  /api/payments/webhook/stripe/:
+    post:
+      operationId: payments_webhook_stripe_create
+      description: Stripe events. Public; verified by the endpoint signing secret.
+      summary: Stripe webhook
+      tags:
+      - payments
+      security:
+      - {}
+      responses:
+        '200':
+          description: No response body
+        '400':
+          description: No response body
   /api/recipes/:
     get:
       operationId: recipes_list
@@ -748,6 +1187,62 @@ paths:
           description: No response body
         '404':
           description: No response body
+  /api/recipes/recommend/:
+    get:
+      operationId: recipes_recommend_retrieve
+      summary: Recommend top recipes filtered by restrictions and macros
+      parameters:
+      - in: query
+        name: difficulty
+        schema:
+          enum:
+          - easy
+          - medium
+          type: string
+          minLength: 1
+        description: |-
+          * `easy` - easy
+          * `medium` - medium
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 20
+          minimum: 1
+      - in: query
+        name: macros
+        schema:
+          type: string
+      - in: query
+        name: meal_type
+        schema:
+          enum:
+          - breakfast
+          - lunch
+          - dinner
+          - snack
+          type: string
+          minLength: 1
+        description: |-
+          * `breakfast` - breakfast
+          * `lunch` - lunch
+          * `dinner` - dinner
+          * `snack` - snack
+      - in: query
+        name: restrictions
+        schema:
+          type: string
+      tags:
+      - recipes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeRecommendationResponse'
+          description: ''
   /api/recipes/shopping-list/:
     get:
       operationId: recipes_shopping_list_retrieve
@@ -763,6 +1258,107 @@ paths:
               schema:
                 $ref: '#/components/schemas/RecipeShoppingListResponse'
           description: ''
+  /api/recipes/shopping-list/items/:
+    get:
+      operationId: recipes_shopping_list_items_retrieve
+      description: |-
+        GET  /api/recipes/shopping-list/items/  — list the user's items.
+        POST /api/recipes/shopping-list/items/  — create one item (idempotent).
+      summary: List the user's persisted shopping-list items
+      tags:
+      - recipes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingListItemsResponse'
+          description: ''
+    post:
+      operationId: recipes_shopping_list_items_create
+      description: |-
+        GET  /api/recipes/shopping-list/items/  — list the user's items.
+        POST /api/recipes/shopping-list/items/  — create one item (idempotent).
+      summary: Create a shopping-list item (idempotent on idempotency_key)
+      tags:
+      - recipes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShoppingListItemCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShoppingListItemCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShoppingListItemCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingListItemResponse'
+          description: ''
+  /api/recipes/shopping-list/items/{id}/:
+    patch:
+      operationId: recipes_shopping_list_items_partial_update
+      description: |-
+        PATCH  /api/recipes/shopping-list/items/<pk>/  — partial update.
+        DELETE /api/recipes/shopping-list/items/<pk>/  — hard delete, idempotent.
+      summary: Update a shopping-list item
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - recipes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedShoppingListItemUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedShoppingListItemUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedShoppingListItemUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingListItemResponse'
+          description: ''
+    delete:
+      operationId: recipes_shopping_list_items_destroy
+      description: |-
+        PATCH  /api/recipes/shopping-list/items/<pk>/  — partial update.
+        DELETE /api/recipes/shopping-list/items/<pk>/  — hard delete, idempotent.
+      summary: Hard delete a shopping-list item (idempotent)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - recipes
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/scanner/analyze/:
     post:
       operationId: scanner_analyze_create
@@ -1051,6 +1647,33 @@ components:
         * `moderate` - Moderate (3–5x/week)
         * `active` - Active (6–7x/week)
         * `very_active` - Very active (2x/day)
+    BaseFood:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        category:
+          $ref: '#/components/schemas/MarketCategoryEnum'
+        default_unit:
+          type: string
+          maxLength: 20
+        is_sin_tacc:
+          type: boolean
+        is_sin_lactosa:
+          type: boolean
+        is_sin_azucar:
+          type: boolean
+        is_bajo_ig:
+          type: boolean
+      required:
+      - category
+      - default_unit
+      - id
+      - name
     BatchFailedItem:
       type: object
       properties:
@@ -1115,18 +1738,37 @@ components:
     BlankEnum:
       enum:
       - ''
+    CheckoutRequest:
+      type: object
+      description: Body for both checkout endpoints. Only the Pro plan is purchasable.
+      properties:
+        plan:
+          $ref: '#/components/schemas/CheckoutRequestPlanEnum'
+      required:
+      - plan
+    CheckoutRequestPlanEnum:
+      enum:
+      - pro
+      type: string
+      description: '* `pro` - pro'
+    CheckoutResponse:
+      type: object
+      properties:
+        checkout_url:
+          type: string
+          format: uri
+      required:
+      - checkout_url
     ConditionEnum:
       enum:
       - celiac
       - diabetes
       - lactose
-      - da
       type: string
       description: |-
         * `celiac` - Celiaquía
         * `diabetes` - Diabetes
         * `lactose` - Intolerancia a la lactosa
-        * `da` - Dermatitis atópica
     DailyHealthLog:
       type: object
       properties:
@@ -1246,6 +1888,26 @@ components:
       - total_fat
       - total_fiber
       - total_protein
+    DayMealCreateData:
+      type: object
+      properties:
+        meal_entry:
+          $ref: '#/components/schemas/MealEntry'
+        day_log:
+          $ref: '#/components/schemas/DayLog'
+      required:
+      - day_log
+      - meal_entry
+    DayMealCreateResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DayMealCreateData'
+        message:
+          type: string
+      required:
+      - data
+      - message
     DifficultyEnum:
       enum:
       - easy
@@ -1254,6 +1916,16 @@ components:
       description: |-
         * `easy` - Fácil
         * `medium` - Media
+    EmailConfirmation:
+      type: object
+      properties:
+        uid:
+          type: string
+        token:
+          type: string
+      required:
+      - token
+      - uid
     EmptyDataResponse:
       type: object
       properties:
@@ -1368,6 +2040,70 @@ components:
           type: string
       required:
       - refresh
+    MarketCategoryEnum:
+      enum:
+      - protein
+      - vegetable
+      - grain
+      - dairy
+      - fruit
+      - other
+      type: string
+      description: |-
+        * `protein` - Proteína
+        * `vegetable` - Vegetal
+        * `grain` - Grano
+        * `dairy` - Lácteo
+        * `fruit` - Fruta
+        * `other` - Otro
+    MarketItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
+        unit:
+          type: string
+          maxLength: 20
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceEnum'
+          readOnly: true
+        base_food:
+          allOf:
+          - $ref: '#/components/schemas/BaseFood'
+          readOnly: true
+        is_purchased:
+          type: boolean
+      required:
+      - base_food
+      - id
+      - name
+      - source
+    MarketItemWrite:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
+        unit:
+          type: string
+          maxLength: 20
+        is_purchased:
+          type: boolean
     MealEntry:
       type: object
       properties:
@@ -1383,6 +2119,15 @@ components:
           - $ref: '#/components/schemas/MealTypeEnum'
           readOnly: true
         food_name:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        unit:
           type: string
           readOnly: true
         estimated_calories:
@@ -1442,8 +2187,10 @@ components:
       - meal_type
       - notes
       - protein_g
+      - quantity
       - recipe
       - synced_at
+      - unit
     MealEntryWrite:
       type: object
       properties:
@@ -1455,10 +2202,19 @@ components:
         food_name:
           type: string
           maxLength: 255
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+        unit:
+          type: string
+          maxLength: 20
         estimated_calories:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           nullable: true
         protein_g:
           type: string
@@ -1573,6 +2329,45 @@ components:
         * `reduce_fat` - reduce_fat
         * `build_muscle` - build_muscle
         * `maintain` - maintain
+    PasswordResetConfirm:
+      type: object
+      properties:
+        uid:
+          type: string
+        token:
+          type: string
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - new_password
+      - token
+      - uid
+    PasswordResetRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    PatchedMarketItemWrite:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
+        unit:
+          type: string
+          maxLength: 20
+        is_purchased:
+          type: boolean
     PatchedMealEntryWrite:
       type: object
       properties:
@@ -1584,10 +2379,19 @@ components:
         food_name:
           type: string
           maxLength: 255
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+        unit:
+          type: string
+          maxLength: 20
         estimated_calories:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           nullable: true
         protein_g:
           type: string
@@ -1647,6 +2451,31 @@ components:
           type: boolean
         prefer_local_ingredients:
           type: boolean
+    PatchedShoppingListItemUpdate:
+      type: object
+      description: Partial update. ``idempotency_key`` is immutable, so it is excluded.
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        unit:
+          type: string
+          maxLength: 32
+        category:
+          $ref: '#/components/schemas/ShoppingCategoryEnum'
+        is_rotative:
+          type: boolean
+        rotation_index:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        bought:
+          type: boolean
     PatchedWaterLog:
       type: object
       properties:
@@ -1659,14 +2488,32 @@ components:
           readOnly: true
         glasses:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         goal_reached:
           type: boolean
           readOnly: true
         percentage:
           type: integer
           readOnly: true
+    PaymentErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        detail: {}
+      required:
+      - detail
+      - error
+    PaymentMethodEnum:
+      enum:
+      - mercadopago
+      - stripe
+      type: string
+      description: |-
+        * `mercadopago` - MercadoPago
+        * `stripe` - Stripe
     PendingOperationInput:
       type: object
       properties:
@@ -1778,6 +2625,22 @@ components:
       - protein_g
       - requires_specialty_ingredients
       - steps
+    RecipeDietary:
+      type: object
+      properties:
+        is_sin_tacc:
+          type: boolean
+        is_sin_lactosa:
+          type: boolean
+        is_sin_azucar:
+          type: boolean
+        is_bajo_ig:
+          type: boolean
+      required:
+      - is_bajo_ig
+      - is_sin_azucar
+      - is_sin_lactosa
+      - is_sin_tacc
     RecipeFavorite:
       type: object
       properties:
@@ -1814,6 +2677,95 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/RecipeFavorite'
+        message:
+          type: string
+      required:
+      - data
+      - message
+    RecipeMacros:
+      type: object
+      properties:
+        calories:
+          type: integer
+        protein_g:
+          type: number
+          format: double
+        carbs_g:
+          type: number
+          format: double
+        fat_g:
+          type: number
+          format: double
+        fiber_g:
+          type: number
+          format: double
+      required:
+      - calories
+      - carbs_g
+      - fat_g
+      - fiber_g
+      - protein_g
+    RecipeRecommendation:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        meal_type:
+          allOf:
+          - $ref: '#/components/schemas/MealTypeEnum'
+          readOnly: true
+        difficulty:
+          allOf:
+          - $ref: '#/components/schemas/DifficultyEnum'
+          readOnly: true
+        prep_time_min:
+          type: integer
+          readOnly: true
+        image_url:
+          type: string
+          format: uri
+          readOnly: true
+          nullable: true
+        requires_specialty_ingredients:
+          type: boolean
+          readOnly: true
+        macros:
+          allOf:
+          - $ref: '#/components/schemas/RecipeMacros'
+          readOnly: true
+        dietary:
+          allOf:
+          - $ref: '#/components/schemas/RecipeDietary'
+          readOnly: true
+        is_favorited:
+          type: boolean
+          readOnly: true
+      required:
+      - description
+      - dietary
+      - difficulty
+      - id
+      - image_url
+      - is_favorited
+      - macros
+      - meal_type
+      - name
+      - prep_time_min
+      - requires_specialty_ingredients
+    RecipeRecommendationResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecipeRecommendation'
         message:
           type: string
       required:
@@ -1867,12 +2819,14 @@ components:
       - safe
       - trace_risk
       - contains
+      - needs_complement
       - unknown
       type: string
       description: |-
         * `safe` - Seguro
         * `trace_risk` - Riesgo de trazas
         * `contains` - Contiene
+        * `needs_complement` - Requiere complemento
         * `unknown` - No determinado
     ScanEntry:
       type: object
@@ -1883,6 +2837,9 @@ components:
         product_name:
           type: string
           readOnly: true
+        brand:
+          type: string
+          readOnly: true
         verdict:
           allOf:
           - $ref: '#/components/schemas/VerdictEnum'
@@ -1891,6 +2848,12 @@ components:
           allOf:
           - $ref: '#/components/schemas/RiskLevelEnum'
           readOnly: true
+        unreadable_reason:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/UnreadableReasonEnum'
+          - $ref: '#/components/schemas/NullEnum'
         cross_contamination_warning:
           type: boolean
           readOnly: true
@@ -1898,6 +2861,11 @@ components:
           readOnly: true
         hidden_ingredients:
           readOnly: true
+        suggested_complements:
+          readOnly: true
+        macros:
+          readOnly: true
+          nullable: true
         analysis_text:
           type: string
           readOnly: true
@@ -1925,17 +2893,21 @@ components:
           readOnly: true
       required:
       - analysis_text
+      - brand
       - created_at
       - cross_contamination_warning
       - hidden_ingredients
       - id
       - idempotency_key
+      - macros
       - product_name
       - risk_level
+      - suggested_complements
       - synced_at
       - thumbnail_url
       - tokens_used
       - triggered_conditions
+      - unreadable_reason
       - verdict
     ScanEntryCreate:
       type: object
@@ -1953,6 +2925,141 @@ components:
           nullable: true
       required:
       - image_base64
+    ShoppingCategoryEnum:
+      enum:
+      - granos
+      - proteinas
+      - verduras
+      - frutas
+      - lacteos
+      - condimentos
+      - bebidas
+      - snacks
+      - otros
+      type: string
+      description: |-
+        * `granos` - Granos
+        * `proteinas` - Proteinas
+        * `verduras` - Verduras
+        * `frutas` - Frutas
+        * `lacteos` - Lacteos
+        * `condimentos` - Condimentos
+        * `bebidas` - Bebidas
+        * `snacks` - Snacks
+        * `otros` - Otros
+    ShoppingListItem:
+      type: object
+      description: Output representation of a persisted shopping-list item.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        unit:
+          type: string
+          maxLength: 32
+        category:
+          $ref: '#/components/schemas/ShoppingCategoryEnum'
+        is_rotative:
+          type: boolean
+        rotation_index:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        bought:
+          type: boolean
+        idempotency_key:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category
+      - created_at
+      - id
+      - idempotency_key
+      - name
+      - quantity
+      - unit
+      - updated_at
+    ShoppingListItemCreate:
+      type: object
+      description: |-
+        Input for creating an item. ``idempotency_key`` is required and stable
+        (the client owns it); rotation fields are stored verbatim.
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        unit:
+          type: string
+          maxLength: 32
+        category:
+          $ref: '#/components/schemas/ShoppingCategoryEnum'
+        is_rotative:
+          type: boolean
+        rotation_index:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        bought:
+          type: boolean
+        idempotency_key:
+          type: string
+          format: uuid
+      required:
+      - category
+      - idempotency_key
+      - name
+      - quantity
+      - unit
+    ShoppingListItemResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ShoppingListItem'
+        message:
+          type: string
+      required:
+      - data
+      - message
+    ShoppingListItemsData:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShoppingListItem'
+      required:
+      - items
+    ShoppingListItemsResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ShoppingListItemsData'
+        message:
+          type: string
+      required:
+      - data
+      - message
     ShoppingListRecipe:
       type: object
       properties:
@@ -2004,6 +3111,18 @@ components:
         * `mild` - Leve
         * `moderate` - Moderada
         * `severe` - Severa
+    SourceEnum:
+      enum:
+      - base
+      - favorite
+      - diary
+      - custom
+      type: string
+      description: |-
+        * `base` - Base
+        * `favorite` - De receta favorita
+        * `diary` - De diario reciente
+        * `custom` - Agregado por usuario
     StreakResponse:
       type: object
       properties:
@@ -2019,6 +3138,103 @@ components:
       - current_streak
       - last_logged
       - longest_streak
+    Subscription:
+      type: object
+      description: |-
+        Read-only view of a user's plan, for GET /api/payments/subscription/.
+
+        Quota fields reflect the monthly free-tier allowance. ``scans_limit`` and
+        ``scans_remaining`` are ``null`` for Pro (unlimited). The view applies the
+        lazy monthly reset before serializing, so ``scans_used`` is current.
+
+        ``is_pro`` is the derived ``plan == pro AND status == active`` flag, exposed
+        so the frontend doesn't recompute it. ``period_end`` is an alias of
+        ``current_period_end`` kept alongside the original for the unified contract.
+      properties:
+        plan:
+          allOf:
+          - $ref: '#/components/schemas/SubscriptionPlanEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SubscriptionStatusEnum'
+          readOnly: true
+        is_pro:
+          type: boolean
+          readOnly: true
+        current_period_end:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        period_end:
+          type: string
+          format: date-time
+          readOnly: true
+        payment_method:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PaymentMethodEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        scans_used:
+          type: integer
+          readOnly: true
+        scans_limit:
+          type: integer
+          nullable: true
+          readOnly: true
+        scans_remaining:
+          type: integer
+          nullable: true
+          readOnly: true
+        period:
+          type: string
+          readOnly: true
+        resets_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - current_period_end
+      - is_pro
+      - payment_method
+      - period
+      - period_end
+      - plan
+      - resets_at
+      - scans_limit
+      - scans_remaining
+      - scans_used
+      - status
+    SubscriptionPlanEnum:
+      enum:
+      - free
+      - pro
+      type: string
+      description: |-
+        * `free` - Free
+        * `pro` - Pro
+    SubscriptionResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Subscription'
+        message:
+          type: string
+      required:
+      - data
+      - message
+    SubscriptionStatusEnum:
+      enum:
+      - active
+      - cancelled
+      - expired
+      type: string
+      description: |-
+        * `active` - Active
+        * `cancelled` - Cancelled
+        * `expired` - Expired
     TokenRefresh:
       type: object
       properties:
@@ -2048,11 +3264,29 @@ components:
       - scan
       - meal
       - favorite
+      - shopping
       type: string
       description: |-
         * `scan` - scan
         * `meal` - meal
         * `favorite` - favorite
+        * `shopping` - shopping
+    UnreadableReasonEnum:
+      enum:
+      - blurry
+      - low_resolution
+      - poor_lighting
+      - glare
+      - cropped_text
+      - no_ingredients_list
+      type: string
+      description: |-
+        * `blurry` - Foto borrosa
+        * `low_resolution` - Baja resolución
+        * `poor_lighting` - Poca luz
+        * `glare` - Reflejos / brillo
+        * `cropped_text` - Texto cortado
+        * `no_ingredients_list` - Sin lista de ingredientes
     UserProfile:
       type: object
       properties:
@@ -2084,8 +3318,9 @@ components:
           nullable: true
         age:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
           nullable: true
         activity_level:
           $ref: '#/components/schemas/ActivityLevelEnum'
@@ -2104,6 +3339,9 @@ components:
           type: boolean
         onboarding_complete:
           type: boolean
+        is_email_verified:
+          type: boolean
+          readOnly: true
         date_joined:
           type: string
           format: date-time
@@ -2113,6 +3351,7 @@ components:
       - date_joined
       - email
       - id
+      - is_email_verified
       - is_pro
       - name
       - tdee_kcal
@@ -2177,12 +3416,14 @@ components:
       - ok
       - caution
       - 'no'
+      - needs_complement
       - unknown
       type: string
       description: |-
         * `ok` - OK
         * `caution` - Caution
         * `no` - No
+        * `needs_complement` - Needs complement
         * `unknown` - Unknown
     WaterLog:
       type: object
@@ -2196,8 +3437,9 @@ components:
           readOnly: true
         glasses:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         goal_reached:
           type: boolean
           readOnly: true
@@ -2252,6 +3494,29 @@ components:
             $ref: '#/components/schemas/WeekDay'
       required:
       - days
+    WeeklyMarket:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        week_start:
+          type: string
+          format: date
+        generated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarketItem'
+          readOnly: true
+      required:
+      - generated_at
+      - id
+      - items
+      - week_start
     WeeklySummaryDay:
       type: object
       properties:
