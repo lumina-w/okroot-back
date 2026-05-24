@@ -1,18 +1,16 @@
-from datetime import timedelta
-
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
+from apps.payments.services import ScanQuotaExceeded, check_scan_quota
+
 from .models import ScanEntry
 from .serializers import ScanEntryCreateSerializer, ScanEntrySerializer
 from .services import analyze_scan_image
-
-FREE_TIER_DAILY_LIMIT = 10
 
 
 class ScanHistoryPagination(PageNumberPagination):
@@ -26,20 +24,22 @@ class ScanAnalyzeView(APIView):
         summary="Analyze a food label image",
     )
     def post(self, request):
-        if not request.user.is_pro:
-            window_start = timezone.now() - timedelta(hours=24)
-            count = ScanEntry.objects.filter(
-                user=request.user,
-                created_at__gte=window_start,
-            ).count()
-            if count >= FREE_TIER_DAILY_LIMIT:
-                return Response(
-                    {
-                        "error": "Límite diario alcanzado.",
-                        "detail": "Podés analizar hasta 10 productos por día en el plan gratuito.",
-                    },
-                    status=status.HTTP_429_TOO_MANY_REQUESTS,
-                )
+        # Monthly free-tier cap (Pro is unlimited). The service applies the
+        # lazy reset and raises when the allowance is spent; the actual
+        # decrement happens inside analyze_scan_image on a successful scan.
+        try:
+            check_scan_quota(request.user)
+        except ScanQuotaExceeded:
+            return Response(
+                {
+                    "error": "Límite mensual alcanzado.",
+                    "detail": (
+                        f"Agotaste tus {FREE_MONTHLY_SCAN_LIMIT} escaneos del mes en el "
+                        "plan gratuito. Pasá a Pro para escaneos ilimitados."
+                    ),
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
 
         serializer = ScanEntryCreateSerializer(data=request.data)
         if not serializer.is_valid():

@@ -362,8 +362,13 @@ overrides de triggers personales del usuario al resultado.
 
 **Autenticación:** Requerida.
 
-**Rate limit:** 10 escaneos / 24 h para usuarios free (`is_pro=false`).
-Sin límite para `is_pro=true`.
+**Rate limit:** 30 escaneos / mes calendario para usuarios free. Sin
+límite para Pro. El cupo se cuenta con un contador persistente en
+`Subscription.scans_used` que se resetea el día 1 de cada mes a las
+00:00:00 UTC (reset perezoso, sin cron). Borrar un escaneo **no**
+devuelve cupo. Un escaneo que cae en fallback por error de Anthropic
+**no** consume cupo. Ver `GET /api/payments/subscription/` para el
+remanente.
 
 **Request body:**
 ```json
@@ -383,11 +388,20 @@ puede superar 5 MB ni tener magic bytes inválidos.
   "data": {
     "id": 1,
     "product_name": "Galletas",
+    "brand": "Gallo",
     "verdict": "ok",
     "risk_level": "safe",
     "cross_contamination_warning": false,
     "triggered_conditions": [],
     "hidden_ingredients": [],
+    "suggested_complements": [],
+    "macros": {
+      "serving": "30g",
+      "kcal": 130,
+      "protein_g": 2.5,
+      "carbs_g": 28.0,
+      "fat_g": 1.0
+    },
     "analysis_text": "Producto apto. ...",
     "thumbnail_url": "",
     "tokens_used": 230,
@@ -399,12 +413,17 @@ puede superar 5 MB ni tener magic bytes inválidos.
 }
 ```
 
-`verdict`: `ok` · `caution` · `no` · `unknown`.
-`risk_level`: `safe` · `trace_risk` · `contains` · `unknown`.
+`verdict`: `ok` · `caution` · `no` · `needs_complement` · `unknown`.
+`risk_level`: `safe` · `trace_risk` · `contains` · `needs_complement` · `unknown`.
+`brand`: marca parseada de la etiqueta, o `""` si no se detecta.
+`macros`: datos nutricionales por porción cuando la etiqueta muestra
+tabla, o `null` si no hay tabla (nunca se inventan). Claves posibles:
+`serving` (str), `kcal`/`protein_g`/`carbs_g`/`fat_g`/`fiber_g`/`sugars_g`
+(float).
 Si Anthropic falla, devuelve `201` con `verdict=unknown` y
 `analysis_text` con mensaje de fallback — nunca `5xx`.
 
-**Errores:** `400` (imagen inválida), `401`, `429` (límite diario),
+**Errores:** `400` (imagen inválida), `401`, `429` (cupo mensual agotado),
 `503` (error catastrófico al construir la respuesta).
 
 ---
@@ -1025,7 +1044,8 @@ categorizada). La versión categorizada está en
 
 Suscripciones Pro vía MercadoPago (LATAM, ARS) y Stripe (USD). El plan
 gratuito se crea automáticamente al registrarse. Pro cuesta US$4.99/mes
-y habilita escaneos ilimitados (el plan gratuito tope 10 escaneos / 24h).
+y habilita escaneos ilimitados (el plan gratuito tope 30 escaneos / mes
+calendario).
 
 Datos de tarjeta nunca tocan el backend — solo se guarda el id externo
 del proveedor en `external_subscription_id`.
@@ -1043,11 +1063,22 @@ Devuelve la suscripción del usuario actual.
     "plan": "free",
     "status": "active",
     "current_period_end": null,
-    "payment_method": null
+    "payment_method": null,
+    "scans_used": 12,
+    "scans_limit": 30,
+    "scans_remaining": 18,
+    "period": "month",
+    "resets_at": "2026-06-01T00:00:00Z"
   },
   "message": "Suscripción obtenida."
 }
 ```
+
+Campos de cupo mensual del scanner: `scans_used` (contador del mes en
+curso), `scans_limit` (tope free; `null` para Pro = ilimitado),
+`scans_remaining` (`null` para Pro), `period` (siempre `"month"`),
+`resets_at` (día 1 del mes siguiente, 00:00:00 UTC). El GET aplica el
+reset perezoso, así que `scans_used` siempre refleja el mes actual.
 
 ### POST /api/payments/checkout/mercadopago/ · POST /api/payments/checkout/stripe/
 

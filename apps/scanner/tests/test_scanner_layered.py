@@ -7,11 +7,15 @@ persistence flow with the Anthropic SDK mocked at the
 
 import base64
 from unittest.mock import MagicMock, patch
+from uuid import uuid4
 
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
+from apps.payments.services import get_subscription
 from apps.scanner.models import ScanEntry
 from apps.users.models import User, UserTrigger
 
@@ -205,3 +209,108 @@ class ScannerLayeredPipelineTest(APITestCase):
         self.assertEqual(scan.triggered_conditions, ["lactose"])
         # Only one "leche" entry — the post-process should not duplicate it.
         self.assertEqual([h.lower() for h in scan.hidden_ingredients].count("leche"), 1)
+
+
+_TEXT_WITH_BRAND_MACROS = (
+    "NOMBRE: Galletas de arroz\n"
+    "MARCA: Gallo\n"
+    "VEREDICTO: safe\n"
+    "RIESGO_TRAZAS: no\n"
+    "CONDICIONES_AFECTADAS: ninguna\n"
+    "INGREDIENTES_PROBLEMA: ninguno\n"
+    "COMPLEMENTOS_SUGERIDOS: ninguno\n"
+    "MACROS: porcion=30g; kcal=130; proteina=2,5; carbos=28; grasa=1\n"
+    "RAZON: Producto apto sin ingredientes problemáticos."
+)
+
+
+@override_settings(ANTHROPIC_API_KEY="test-key")
+class ScannerBrandMacrosTest(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="bm@example.com", name="BM", password="testpass123"
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def test_brand_and_macros_persisted_and_returned(self):
+        mock_client = _mock_anthropic_response(_TEXT_WITH_BRAND_MACROS)
+        with patch(
+            "apps.scanner.services.anthropic.Anthropic", return_value=mock_client
+        ):
+            response = _post_image(self.client)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        scan = ScanEntry.objects.latest("created_at")
+        self.assertEqual(scan.brand, "Gallo")
+        self.assertEqual(
+            scan.macros,
+            {
+                "serving": "30g",
+                "kcal": 130.0,
+                "protein_g": 2.5,
+                "carbs_g": 28.0,
+                "fat_g": 1.0,
+            },
+        )
+        self.assertEqual(response.data["data"]["brand"], "Gallo")
+        self.assertEqual(response.data["data"]["macros"]["kcal"], 130.0)
+
+    def test_missing_brand_macros_lines_default_gracefully(self):
+        # The base template carries neither MARCA nor MACROS.
+        mock_client = _mock_anthropic_response(_claude_text())
+        with patch(
+            "apps.scanner.services.anthropic.Anthropic", return_value=mock_client
+        ):
+            _post_image(self.client)
+
+        scan = ScanEntry.objects.latest("created_at")
+        self.assertEqual(scan.brand, "")
+        self.assertIsNone(scan.macros)
+
+
+@override_settings(ANTHROPIC_API_KEY="test-key")
+class ScannerQuotaConsumptionTest(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="quota@example.com", name="Quota", password="testpass123"
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def _post_ok(self, **overrides):
+        mock_client = _mock_anthropic_response(_claude_text())
+        with patch(
+            "apps.scanner.services.anthropic.Anthropic", return_value=mock_client
+        ):
+            return _post_image(self.client, payload_overrides=overrides or None)
+
+    def test_successful_scan_increments_usage(self):
+        self._post_ok()
+        self.assertEqual(get_subscription(self.user).scans_used, 1)
+
+    def test_idempotency_replay_does_not_double_count(self):
+        key = str(uuid4())
+        self._post_ok(idempotency_key=key)
+        self._post_ok(idempotency_key=key)
+        self.assertEqual(ScanEntry.objects.filter(user=self.user).count(), 1)
+        self.assertEqual(get_subscription(self.user).scans_used, 1)
+
+    def test_api_failure_fallback_does_not_consume_quota(self):
+        failing = MagicMock()
+        failing.messages.create.side_effect = Exception("API down")
+        with patch("apps.scanner.services.anthropic.Anthropic", return_value=failing):
+            response = _post_image(self.client)
+
+        # Fallback still yields a 201 with an 'unknown' entry, but no quota burn.
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["data"]["verdict"], ScanEntry.VERDICT_UNKNOWN)
+        self.assertEqual(get_subscription(self.user).scans_used, 0)
+
+    def test_blocked_when_monthly_limit_reached(self):
+        sub = get_subscription(self.user)
+        sub.scans_used = FREE_MONTHLY_SCAN_LIMIT
+        sub.scans_period_start = timezone.now().date().replace(day=1)
+        sub.save()
+        response = self._post_ok()
+        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        # No new scan created.
+        self.assertEqual(ScanEntry.objects.filter(user=self.user).count(), 0)

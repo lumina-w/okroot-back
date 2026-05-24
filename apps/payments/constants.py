@@ -8,6 +8,12 @@ and tests all read the same source of truth.
 # 30-day window so renewal math is deterministic and timezone-agnostic.
 PRO_PERIOD_DAYS = 30
 
+# Free-tier scan quota. Counted per calendar month (resets the 1st at 00:00
+# UTC); Pro is unlimited. Single source of truth for the scanner view, the
+# subscription endpoint, and the quota service helpers.
+FREE_MONTHLY_SCAN_LIMIT = 30
+SCAN_QUOTA_PERIOD = "month"
+
 # Payment provider identifiers, also stored in Subscription.payment_method.
 PROVIDER_MERCADOPAGO = "mercadopago"
 PROVIDER_STRIPE = "stripe"

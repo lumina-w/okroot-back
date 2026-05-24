@@ -45,6 +45,7 @@ class ScanEntry(models.Model):
         related_name="scan_entries",
     )
     product_name = models.CharField(max_length=255)
+    brand = models.CharField(max_length=255, blank=True)
     verdict = models.CharField(
         max_length=20,
         choices=VERDICT_CHOICES,
@@ -59,6 +60,10 @@ class ScanEntry(models.Model):
     triggered_conditions = models.JSONField(default=list)
     hidden_ingredients = models.JSONField(default=list)
     suggested_complements = models.JSONField(default=list, blank=True)
+    # Nutrition facts parsed from the label when a table is visible, else None.
+    # Keys (any subset): serving (str), kcal/protein_g/carbs_g/fat_g/fiber_g/
+    # sugars_g (float). Never fabricated — absent table → None.
+    macros = models.JSONField(null=True, blank=True, default=None)
     tokens_used = models.IntegerField(null=True, blank=True)
     idempotency_key = models.UUIDField(null=True, blank=True, unique=True)
     synced_at = models.DateTimeField(null=True, blank=True)

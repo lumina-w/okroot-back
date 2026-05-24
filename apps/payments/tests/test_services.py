@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.payments import services
-from apps.payments.constants import PRO_PERIOD_DAYS
+from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT, PRO_PERIOD_DAYS
 from apps.payments.models import Subscription
 from apps.users.models import User
 
@@ -33,6 +33,84 @@ class GetSubscriptionTests(TestCase):
         Subscription.objects.filter(user=user).delete()
         sub = services.get_subscription(user)
         self.assertEqual(sub.plan, Subscription.PLAN_FREE)
+
+
+class ScanQuotaTests(TestCase):
+    def setUp(self):
+        self.user = make_user("quota-svc@test.com")
+        self.sub = services.get_subscription(self.user)
+
+    def _this_month(self):
+        return timezone.now().date().replace(day=1)
+
+    def test_check_passes_below_limit(self):
+        self.sub.scans_used = FREE_MONTHLY_SCAN_LIMIT - 1
+        self.sub.scans_period_start = self._this_month()
+        self.sub.save()
+        # Does not raise.
+        services.check_scan_quota(self.user)
+
+    def test_check_raises_at_limit(self):
+        self.sub.scans_used = FREE_MONTHLY_SCAN_LIMIT
+        self.sub.scans_period_start = self._this_month()
+        self.sub.save()
+        with self.assertRaises(services.ScanQuotaExceeded):
+            services.check_scan_quota(self.user)
+
+    def test_pro_never_raises(self):
+        services.activate_pro(
+            user=self.user,
+            payment_method=Subscription.PAYMENT_STRIPE,
+            external_subscription_id="sub_q",
+        )
+        self.sub.refresh_from_db()
+        self.sub.scans_used = FREE_MONTHLY_SCAN_LIMIT + 100
+        self.sub.save()
+        services.check_scan_quota(self.user)  # no raise
+
+    def test_increment_advances_counter(self):
+        services.increment_scan_usage(self.user)
+        services.increment_scan_usage(self.user)
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.scans_used, 2)
+        self.assertEqual(self.sub.scans_period_start, self._this_month())
+
+    def test_stale_period_resets_on_check(self):
+        self.sub.scans_used = FREE_MONTHLY_SCAN_LIMIT
+        self.sub.scans_period_start = self._this_month() - timedelta(days=40)
+        self.sub.save()
+        services.check_scan_quota(self.user)  # triggers lazy reset, no raise
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.scans_used, 0)
+        self.assertEqual(self.sub.scans_period_start, self._this_month())
+
+    def test_remaining_and_limit_for_free(self):
+        self.sub.scans_used = 5
+        self.sub.scans_period_start = self._this_month()
+        self.sub.save()
+        self.assertEqual(services.monthly_scan_limit(self.sub), FREE_MONTHLY_SCAN_LIMIT)
+        self.assertEqual(
+            services.scans_remaining(self.sub), FREE_MONTHLY_SCAN_LIMIT - 5
+        )
+
+    def test_remaining_and_limit_none_for_pro(self):
+        services.activate_pro(
+            user=self.user,
+            payment_method=Subscription.PAYMENT_STRIPE,
+            external_subscription_id="sub_q2",
+        )
+        self.sub.refresh_from_db()
+        self.assertIsNone(services.monthly_scan_limit(self.sub))
+        self.assertIsNone(services.scans_remaining(self.sub))
+
+    def test_resets_at_is_first_of_next_month_utc(self):
+        resets_at = services.scan_period_resets_at()
+        self.assertEqual(resets_at.day, 1)
+        self.assertEqual(
+            (resets_at.hour, resets_at.minute, resets_at.second), (0, 0, 0)
+        )
+        # Strictly after the current month start.
+        self.assertGreater(resets_at.date(), self._this_month())
 
 
 class ActivateProTests(TestCase):

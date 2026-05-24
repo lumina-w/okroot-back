@@ -7,6 +7,9 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
+from apps.payments.models import Subscription
+from apps.payments.services import activate_pro, get_subscription
 from apps.scanner.models import ScanEntry
 from apps.users.models import User
 
@@ -122,43 +125,77 @@ class ScannerViewTest(APITestCase):
         self.assertEqual(results[0]["id"], newer_scan.id)
         self.assertEqual(results[1]["id"], older_scan.id)
 
+    def test_history_includes_brand_and_macros(self):
+        macros = {"serving": "30g", "kcal": 130.0, "protein_g": 2.5, "carbs_g": 28.0}
+        ScanEntry.objects.create(
+            user=self.user,
+            product_name="Galletas de arroz",
+            brand="Gallo",
+            verdict=ScanEntry.VERDICT_CAUTION,
+            analysis_text="…",
+            macros=macros,
+        )
+        self.client.force_authenticate(user=self.user)
 
-class RateLimitTests(APITestCase):
+        response = self.client.get(HISTORY_URL)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        row = response.data["results"][0]
+        self.assertEqual(row["brand"], "Gallo")
+        self.assertEqual(row["macros"], macros)
+
+
+class MonthlyQuotaTests(APITestCase):
+    """Free tier is capped per calendar month via Subscription.scans_used.
+
+    The view's quota *check* reads that counter (the service is mocked here, so
+    no real decrement happens); the real increment is covered in the service
+    layer tests.
+    """
+
     def setUp(self):
         self.user = make_user("ratelimit@test.com")
         self.client.force_authenticate(user=self.user)
 
-    def _make_entries(self, count, hours_ago=0):
-        entries = [make_entry(self.user) for _ in range(count)]
-        if hours_ago:
-            ts = timezone.now() - timedelta(hours=hours_ago)
-            pks = [e.pk for e in entries]
-            ScanEntry.objects.filter(pk__in=pks).update(created_at=ts)
-        return entries
+    def _set_used(self, count, *, user=None):
+        sub = get_subscription(user or self.user)
+        sub.scans_used = count
+        sub.scans_period_start = timezone.now().date().replace(day=1)
+        sub.save()
 
     @patch(PATCH_TARGET, side_effect=mock_analyze())
-    def test_nine_scans_allows_new_scan(self, mock_ai):
-        self._make_entries(9)
+    def test_below_monthly_limit_allows_new_scan(self, mock_ai):
+        self._set_used(FREE_MONTHLY_SCAN_LIMIT - 1)
         response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
     @patch(PATCH_TARGET, side_effect=mock_analyze())
-    def test_ten_scans_blocks_new_scan(self, mock_ai):
-        self._make_entries(10)
+    def test_at_monthly_limit_blocks_new_scan(self, mock_ai):
+        self._set_used(FREE_MONTHLY_SCAN_LIMIT)
         response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
         self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(response.data["error"], "Límite mensual alcanzado.")
 
     @patch(PATCH_TARGET, side_effect=mock_analyze())
     def test_pro_user_not_rate_limited(self, mock_ai):
-        self.user.is_pro = True
-        self.user.save()
-        self._make_entries(15)
+        activate_pro(
+            user=self.user,
+            payment_method=Subscription.PAYMENT_STRIPE,
+            external_subscription_id="sub_pro_scan",
+        )
+        self._set_used(FREE_MONTHLY_SCAN_LIMIT + 50)
         response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
     @patch(PATCH_TARGET, side_effect=mock_analyze())
-    def test_old_scans_do_not_count_toward_limit(self, mock_ai):
-        self._make_entries(10, hours_ago=25)
+    def test_stale_period_resets_before_check(self, mock_ai):
+        # Counter maxed out, but stamped to a previous month → lazy reset frees it.
+        sub = get_subscription(self.user)
+        sub.scans_used = FREE_MONTHLY_SCAN_LIMIT
+        sub.scans_period_start = (timezone.now().date().replace(day=1)) - timedelta(
+            days=40
+        )
+        sub.save()
         response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
