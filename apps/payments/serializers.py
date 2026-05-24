@@ -11,8 +11,16 @@ class SubscriptionSerializer(serializers.ModelSerializer):
     Quota fields reflect the monthly free-tier allowance. ``scans_limit`` and
     ``scans_remaining`` are ``null`` for Pro (unlimited). The view applies the
     lazy monthly reset before serializing, so ``scans_used`` is current.
+
+    ``is_pro`` is the derived ``plan == pro AND status == active`` flag, exposed
+    so the frontend doesn't recompute it. ``period_end`` is an alias of
+    ``current_period_end`` kept alongside the original for the unified contract.
     """
 
+    is_pro = serializers.BooleanField(read_only=True)
+    period_end = serializers.DateTimeField(
+        source="current_period_end", read_only=True
+    )
     scans_limit = serializers.SerializerMethodField()
     scans_remaining = serializers.SerializerMethodField()
     period = serializers.SerializerMethodField()
@@ -23,7 +31,9 @@ class SubscriptionSerializer(serializers.ModelSerializer):
         fields = [
             "plan",
             "status",
+            "is_pro",
             "current_period_end",
+            "period_end",
             "payment_method",
             "scans_used",
             "scans_limit",
