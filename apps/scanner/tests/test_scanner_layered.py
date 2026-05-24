@@ -17,6 +17,7 @@ from rest_framework.test import APITestCase
 from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
 from apps.payments.services import get_subscription
 from apps.scanner.models import ScanEntry
+from apps.scanner.services import _UNREADABLE_DEFAULT, _UNREADABLE_MESSAGES
 from apps.users.models import User, UserTrigger
 
 ANALYZE_URL = "/api/scanner/analyze/"
@@ -314,3 +315,112 @@ class ScannerQuotaConsumptionTest(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         # No new scan created.
         self.assertEqual(ScanEntry.objects.filter(user=self.user).count(), 0)
+
+
+def _unreadable_text(motivo):
+    return (
+        "NOMBRE: Desconocido\n"
+        "MARCA: desconocida\n"
+        "VEREDICTO: unknown\n"
+        "RIESGO_TRAZAS: no\n"
+        "CONDICIONES_AFECTADAS: ninguna\n"
+        "INGREDIENTES_PROBLEMA: ninguno\n"
+        "COMPLEMENTOS_SUGERIDOS: ninguno\n"
+        "MACROS: no_detectado\n"
+        f"MOTIVO_ILEGIBLE: {motivo}\n"
+        "RAZON: No se puede leer."
+    )
+
+
+@override_settings(ANTHROPIC_API_KEY="test-key")
+class ScannerUnreadableReasonTest(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="unread@example.com", name="Unread", password="testpass123"
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def _post_text(self, text):
+        mock_client = _mock_anthropic_response(text)
+        with patch(
+            "apps.scanner.services.anthropic.Anthropic", return_value=mock_client
+        ):
+            return _post_image(self.client)
+
+    def test_blurry_sets_reason_and_actionable_text(self):
+        response = self._post_text(_unreadable_text("blurry"))
+        scan = ScanEntry.objects.latest("created_at")
+        self.assertEqual(scan.verdict, ScanEntry.VERDICT_UNKNOWN)
+        self.assertEqual(scan.unreadable_reason, ScanEntry.UNREADABLE_BLURRY)
+        self.assertEqual(
+            scan.analysis_text, _UNREADABLE_MESSAGES[ScanEntry.UNREADABLE_BLURRY]
+        )
+        self.assertEqual(
+            response.data["data"]["unreadable_reason"], ScanEntry.UNREADABLE_BLURRY
+        )
+
+    def test_each_enum_value_round_trips(self):
+        for code in (
+            ScanEntry.UNREADABLE_LOW_RESOLUTION,
+            ScanEntry.UNREADABLE_POOR_LIGHTING,
+            ScanEntry.UNREADABLE_GLARE,
+            ScanEntry.UNREADABLE_CROPPED_TEXT,
+            ScanEntry.UNREADABLE_NO_INGREDIENTS,
+        ):
+            self._post_text(_unreadable_text(code))
+            scan = ScanEntry.objects.latest("created_at")
+            self.assertEqual(scan.unreadable_reason, code, code)
+            self.assertEqual(scan.analysis_text, _UNREADABLE_MESSAGES[code], code)
+
+    def test_unknown_without_motivo_uses_default_message(self):
+        self._post_text(_unreadable_text("ninguno"))
+        scan = ScanEntry.objects.latest("created_at")
+        self.assertEqual(scan.verdict, ScanEntry.VERDICT_UNKNOWN)
+        self.assertIsNone(scan.unreadable_reason)
+        self.assertEqual(scan.analysis_text, _UNREADABLE_DEFAULT)
+
+    def test_invalid_motivo_falls_back_to_default(self):
+        self._post_text(_unreadable_text("potato"))
+        scan = ScanEntry.objects.latest("created_at")
+        self.assertIsNone(scan.unreadable_reason)
+        self.assertEqual(scan.analysis_text, _UNREADABLE_DEFAULT)
+
+    def test_unknown_analysis_text_never_empty_or_desconocido(self):
+        for motivo in ("blurry", "ninguno", "potato"):
+            self._post_text(_unreadable_text(motivo))
+            scan = ScanEntry.objects.latest("created_at")
+            self.assertTrue(scan.analysis_text.strip(), motivo)
+            self.assertNotEqual(scan.analysis_text.strip().lower(), "desconocido", motivo)
+
+    def test_readable_verdict_clears_unreadable_reason(self):
+        # Model wrongly emits a motivo on a readable, safe verdict → must drop it.
+        text = (
+            "NOMBRE: Galletas\n"
+            "MARCA: Gallo\n"
+            "VEREDICTO: safe\n"
+            "RIESGO_TRAZAS: no\n"
+            "CONDICIONES_AFECTADAS: ninguna\n"
+            "INGREDIENTES_PROBLEMA: ninguno\n"
+            "COMPLEMENTOS_SUGERIDOS: ninguno\n"
+            "MACROS: no_detectado\n"
+            "MOTIVO_ILEGIBLE: blurry\n"
+            "RAZON: Producto apto."
+        )
+        self._post_text(text)
+        scan = ScanEntry.objects.latest("created_at")
+        self.assertEqual(scan.verdict, ScanEntry.VERDICT_OK)
+        self.assertIsNone(scan.unreadable_reason)
+        self.assertIn("apto", scan.analysis_text.lower())
+
+    def test_api_failure_fallback_unknown_has_reason_null_and_text(self):
+        failing = MagicMock()
+        failing.messages.create.side_effect = Exception("API down")
+        with patch("apps.scanner.services.anthropic.Anthropic", return_value=failing):
+            response = _post_image(self.client)
+        scan = ScanEntry.objects.latest("created_at")
+        self.assertEqual(scan.verdict, ScanEntry.VERDICT_UNKNOWN)
+        # Service failure is not an image problem → reason is null.
+        self.assertIsNone(scan.unreadable_reason)
+        self.assertTrue(scan.analysis_text.strip())
+        self.assertNotEqual(scan.analysis_text.strip().lower(), "desconocido")
+        self.assertIsNone(response.data["data"]["unreadable_reason"])

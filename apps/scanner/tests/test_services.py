@@ -66,6 +66,7 @@ class BuildSystemPromptTest(TestCase):
             "CONDICIONES_AFECTADAS:",
             "INGREDIENTES_PROBLEMA:",
             "MACROS:",
+            "MOTIVO_ILEGIBLE:",
             "RAZON:",
         ):
             self.assertIn(field, prompt)

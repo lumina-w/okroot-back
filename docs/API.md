@@ -391,6 +391,7 @@ puede superar 5 MB ni tener magic bytes inválidos.
     "brand": "Gallo",
     "verdict": "ok",
     "risk_level": "safe",
+    "unreadable_reason": null,
     "cross_contamination_warning": false,
     "triggered_conditions": [],
     "hidden_ingredients": [],
@@ -420,8 +421,18 @@ puede superar 5 MB ni tener magic bytes inválidos.
 tabla, o `null` si no hay tabla (nunca se inventan). Claves posibles:
 `serving` (str), `kcal`/`protein_g`/`carbs_g`/`fat_g`/`fiber_g`/`sugars_g`
 (float).
-Si Anthropic falla, devuelve `201` con `verdict=unknown` y
-`analysis_text` con mensaje de fallback — nunca `5xx`.
+`unreadable_reason`: por qué el modelo de visión no pudo leer la
+etiqueta. Sólo se setea cuando `verdict=unknown` por imagen ilegible;
+`null` en escaneos legibles y en el fallback por error de servicio.
+Valores: `blurry` · `low_resolution` · `poor_lighting` · `glare` ·
+`cropped_text` · `no_ingredients_list`. Cuando `verdict=unknown`,
+`analysis_text` **siempre** trae una causa concreta y accionable en
+español (ej: "Foto borrosa: volvé a enfocar la lista de ingredientes…") —
+nunca queda vacío ni dice "desconocido".
+
+Si Anthropic falla, devuelve `201` con `verdict=unknown`,
+`unreadable_reason=null` y `analysis_text` con mensaje de fallback de
+servicio — nunca `5xx`.
 
 **Errores:** `400` (imagen inválida), `401`, `429` (cupo mensual agotado),
 `503` (error catastrófico al construir la respuesta).

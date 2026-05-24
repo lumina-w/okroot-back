@@ -39,6 +39,26 @@ class ScanEntry(models.Model):
         RISK_UNKNOWN: VERDICT_UNKNOWN,
     }
 
+    # Why the vision model could not read the label. Set only when the verdict
+    # is ``unknown`` because of an unreadable image; NULL otherwise (readable
+    # scans, and the API-failure fallback, which is a service problem not an
+    # image problem).
+    UNREADABLE_BLURRY = "blurry"
+    UNREADABLE_LOW_RESOLUTION = "low_resolution"
+    UNREADABLE_POOR_LIGHTING = "poor_lighting"
+    UNREADABLE_GLARE = "glare"
+    UNREADABLE_CROPPED_TEXT = "cropped_text"
+    UNREADABLE_NO_INGREDIENTS = "no_ingredients_list"
+
+    UNREADABLE_REASON_CHOICES = [
+        (UNREADABLE_BLURRY, "Foto borrosa"),
+        (UNREADABLE_LOW_RESOLUTION, "Baja resolución"),
+        (UNREADABLE_POOR_LIGHTING, "Poca luz"),
+        (UNREADABLE_GLARE, "Reflejos / brillo"),
+        (UNREADABLE_CROPPED_TEXT, "Texto cortado"),
+        (UNREADABLE_NO_INGREDIENTS, "Sin lista de ingredientes"),
+    ]
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -55,6 +75,13 @@ class ScanEntry(models.Model):
     thumbnail_url = models.URLField(blank=True)
     risk_level = models.CharField(
         max_length=20, choices=RISK_CHOICES, default=RISK_UNKNOWN
+    )
+    unreadable_reason = models.CharField(
+        max_length=20,
+        choices=UNREADABLE_REASON_CHOICES,
+        null=True,
+        blank=True,
+        default=None,
     )
     cross_contamination_warning = models.BooleanField(default=False)
     triggered_conditions = models.JSONField(default=list)

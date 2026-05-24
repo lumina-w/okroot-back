@@ -18,6 +18,7 @@ class ScanEntrySerializer(serializers.ModelSerializer):
             "brand",
             "verdict",
             "risk_level",
+            "unreadable_reason",
             "cross_contamination_warning",
             "triggered_conditions",
             "hidden_ingredients",
