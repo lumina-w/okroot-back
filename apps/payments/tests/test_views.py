@@ -1,12 +1,17 @@
 import hashlib
 import hmac
 import json
+from datetime import timedelta
 from unittest.mock import patch
 
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
 from apps.payments.models import Subscription
+from apps.payments.services import activate_pro, get_subscription
 from apps.users.models import User
 
 MP_CHECKOUT_URL = "/api/payments/checkout/mercadopago/"
@@ -35,6 +40,56 @@ class SubscriptionViewTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["data"]["plan"], Subscription.PLAN_FREE)
         self.assertEqual(response.data["data"]["status"], Subscription.STATUS_ACTIVE)
+
+    def test_get_subscription_exposes_monthly_quota_for_free(self):
+        self.client.force_authenticate(user=self.user)
+        sub = get_subscription(self.user)
+        sub.scans_used = 12
+        sub.scans_period_start = timezone.now().date().replace(day=1)
+        sub.save()
+
+        data = self.client.get(SUBSCRIPTION_URL).data["data"]
+
+        self.assertEqual(data["scans_used"], 12)
+        self.assertEqual(data["scans_limit"], FREE_MONTHLY_SCAN_LIMIT)
+        self.assertEqual(data["scans_remaining"], FREE_MONTHLY_SCAN_LIMIT - 12)
+        self.assertEqual(data["period"], "month")
+        # resets_at is the 1st of next month at midnight UTC.
+        resets_at = data["resets_at"]
+        if isinstance(resets_at, str):
+            resets_at = parse_datetime(resets_at)
+        self.assertEqual(resets_at.day, 1)
+        self.assertEqual(
+            (resets_at.hour, resets_at.minute, resets_at.second), (0, 0, 0)
+        )
+
+    def test_get_subscription_quota_null_for_pro(self):
+        activate_pro(
+            user=self.user,
+            payment_method=Subscription.PAYMENT_STRIPE,
+            external_subscription_id="sub_quota_pro",
+        )
+        self.client.force_authenticate(user=self.user)
+
+        data = self.client.get(SUBSCRIPTION_URL).data["data"]
+
+        self.assertIsNone(data["scans_limit"])
+        self.assertIsNone(data["scans_remaining"])
+        self.assertEqual(data["period"], "month")
+
+    def test_get_subscription_stale_period_resets_used(self):
+        self.client.force_authenticate(user=self.user)
+        sub = get_subscription(self.user)
+        sub.scans_used = 25
+        sub.scans_period_start = timezone.now().date().replace(day=1) - timedelta(
+            days=40
+        )
+        sub.save()
+
+        data = self.client.get(SUBSCRIPTION_URL).data["data"]
+
+        self.assertEqual(data["scans_used"], 0)
+        self.assertEqual(data["scans_remaining"], FREE_MONTHLY_SCAN_LIMIT)
 
     def test_get_subscription_unauthenticated_401(self):
         response = self.client.get(SUBSCRIPTION_URL)
@@ -208,8 +263,6 @@ def _mock_scan(*, user, image_base64, media_type="image/jpeg", idempotency_key=N
 
 class PlanLimitIntegrationTests(APITestCase):
     def setUp(self):
-        from apps.payments.services import activate_pro
-
         self.free_user = make_user("free@test.com")
         self.pro_user = make_user("pro@test.com")
         activate_pro(
@@ -220,26 +273,21 @@ class PlanLimitIntegrationTests(APITestCase):
         self.pro_user.refresh_from_db()
 
     def _fill_scans(self, user, count):
-        from apps.scanner.models import ScanEntry
-
-        for _ in range(count):
-            ScanEntry.objects.create(
-                user=user,
-                product_name="x",
-                verdict=ScanEntry.VERDICT_OK,
-                analysis_text="x",
-            )
+        sub = get_subscription(user)
+        sub.scans_used = count
+        sub.scans_period_start = timezone.now().date().replace(day=1)
+        sub.save()
 
     @patch("apps.scanner.views.analyze_scan_image", side_effect=_mock_scan)
-    def test_free_user_blocked_at_ten(self, _mock):
-        self._fill_scans(self.free_user, 10)
+    def test_free_user_blocked_at_monthly_limit(self, _mock):
+        self._fill_scans(self.free_user, FREE_MONTHLY_SCAN_LIMIT)
         self.client.force_authenticate(user=self.free_user)
         response = self.client.post(SCAN_URL, VALID_SCAN_PAYLOAD, format="json")
         self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
 
     @patch("apps.scanner.views.analyze_scan_image", side_effect=_mock_scan)
     def test_pro_user_unlimited(self, _mock):
-        self._fill_scans(self.pro_user, 15)
+        self._fill_scans(self.pro_user, FREE_MONTHLY_SCAN_LIMIT + 5)
         self.client.force_authenticate(user=self.pro_user)
         response = self.client.post(SCAN_URL, VALID_SCAN_PAYLOAD, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)

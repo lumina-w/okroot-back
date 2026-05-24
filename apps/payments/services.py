@@ -13,7 +13,7 @@ Money flow, in short:
 import hashlib
 import hmac
 import logging
-from datetime import timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import mercadopago
 import stripe
@@ -23,8 +23,10 @@ from django.core.mail import send_mail
 from django.utils import timezone
 
 from .constants import (
+    FREE_MONTHLY_SCAN_LIMIT,
     MERCADOPAGO_CURRENCY,
     PRO_PERIOD_DAYS,
+    SCAN_QUOTA_PERIOD,
     STRIPE_CURRENCY,
 )
 from .models import Subscription
@@ -32,6 +34,10 @@ from .models import Subscription
 logger = logging.getLogger("apps.payments.services")
 
 User = get_user_model()
+
+
+class ScanQuotaExceeded(Exception):
+    """Raised when a free-tier user has used their monthly scan allowance."""
 
 
 # ---------------------------------------------------------------------------
@@ -73,13 +79,103 @@ def get_subscription(user):
     return subscription
 
 
+# ---------------------------------------------------------------------------
+# Monthly scan quota (calendar month, UTC)
+# ---------------------------------------------------------------------------
+
+
+def _current_period_start():
+    """First day of the current calendar month (UTC date)."""
+    return timezone.now().astimezone(UTC).date().replace(day=1)
+
+
+def _next_period_start(d):
+    """First day of the calendar month after ``d``."""
+    if d.month == 12:
+        return date(d.year + 1, 1, 1)
+    return date(d.year, d.month + 1, 1)
+
+
+def scan_period_resets_at():
+    """When the current quota window ends: 1st of next month, 00:00:00 UTC."""
+    nxt = _next_period_start(_current_period_start())
+    return datetime.combine(nxt, time.min, tzinfo=UTC)
+
+
+def reset_scan_period_if_needed(subscription):
+    """Zero the counter when the stored period predates the current month.
+
+    Lazy reset — called by every quota read/write so no cron is needed.
+    Returns the (possibly mutated) subscription.
+    """
+    period_start = _current_period_start()
+    if subscription.scans_period_start != period_start:
+        subscription.scans_used = 0
+        subscription.scans_period_start = period_start
+        subscription.save(
+            update_fields=["scans_used", "scans_period_start", "updated_at"]
+        )
+    return subscription
+
+
+def monthly_scan_limit(subscription):
+    """Free-tier monthly cap, or ``None`` for Pro (unlimited)."""
+    return None if subscription.is_pro else FREE_MONTHLY_SCAN_LIMIT
+
+
+def scans_remaining(subscription):
+    """Scans left this month, or ``None`` for Pro (unlimited)."""
+    if subscription.is_pro:
+        return None
+    return max(0, FREE_MONTHLY_SCAN_LIMIT - subscription.scans_used)
+
+
+def check_scan_quota(user):
+    """Guard before a scan: raise ``ScanQuotaExceeded`` if the free cap is hit.
+
+    Applies the lazy monthly reset first. Pro users always pass. Does NOT
+    consume quota — call ``increment_scan_usage`` once a scan actually runs.
+    """
+    subscription = get_subscription(user)
+    reset_scan_period_if_needed(subscription)
+    if not subscription.is_pro and subscription.scans_used >= FREE_MONTHLY_SCAN_LIMIT:
+        raise ScanQuotaExceeded()
+    return subscription
+
+
+def increment_scan_usage(user):
+    """Consume one scan from the user's monthly allowance.
+
+    Applies the lazy reset, then increments and persists the counter. Called
+    only after a scan is genuinely performed — not on idempotency replays or
+    when the analysis falls back to an error result.
+    """
+    subscription = get_subscription(user)
+    reset_scan_period_if_needed(subscription)
+    subscription.scans_used += 1
+    subscription.save(update_fields=["scans_used", "updated_at"])
+    return subscription
+
+
+def get_scan_quota(subscription):
+    """Quota snapshot for the subscription endpoint. Assumes reset already run."""
+    return {
+        "scans_used": subscription.scans_used,
+        "scans_limit": monthly_scan_limit(subscription),
+        "scans_remaining": scans_remaining(subscription),
+        "period": SCAN_QUOTA_PERIOD,
+        "resets_at": scan_period_resets_at(),
+    }
+
+
 def activate_pro(*, user, payment_method, external_subscription_id):
     """Flip ``user`` to an active Pro subscription for one billing period.
 
     Idempotent by ``external_subscription_id``: a webhook redelivered with an
     id already recorded on an active Pro subscription is a no-op, so paying
-    once never grants two periods. Keeps ``User.is_pro`` in sync because the
-    scanner rate limit reads that flag.
+    once never grants two periods. Mirrors the plan onto ``User.is_pro`` (a
+    user-facing cache exposed in the profile); the scanner quota itself keys
+    off ``Subscription.is_pro`` via ``check_scan_quota``.
     """
     subscription = get_subscription(user)
 

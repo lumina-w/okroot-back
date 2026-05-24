@@ -20,6 +20,7 @@ from .services import (
     get_subscription,
     process_mercadopago_webhook,
     process_stripe_webhook,
+    reset_scan_period_if_needed,
     verify_and_parse_stripe_event,
     verify_mercadopago_signature,
 )
@@ -172,6 +173,8 @@ class SubscriptionView(APIView):
     )
     def get(self, request):
         subscription = get_subscription(request.user)
+        # Roll the monthly counter over before reporting remaining quota.
+        reset_scan_period_if_needed(subscription)
         return Response(
             {
                 "data": SubscriptionSerializer(subscription).data,

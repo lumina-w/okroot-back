@@ -6,6 +6,8 @@ import anthropic
 from django.conf import settings
 from django.utils import timezone
 
+from apps.payments.services import increment_scan_usage
+
 from .models import ScanEntry
 
 logger = logging.getLogger(__name__)
@@ -20,6 +22,101 @@ _IMAGE_SIGNATURES = {
 }
 
 _FALLBACK_ANALYSIS_TEXT = "Servicio de análisis no disponible. Intentá de nuevo."
+
+# Actionable Spanish copy per unreadable cause. Used to guarantee an
+# ``unknown`` verdict never ships an empty or vague ``analysis_text``.
+_UNREADABLE_MESSAGES = {
+    ScanEntry.UNREADABLE_BLURRY: (
+        "Foto borrosa: volvé a enfocar la lista de ingredientes y sacá la foto sin mover el celular."
+    ),
+    ScanEntry.UNREADABLE_LOW_RESOLUTION: (
+        "Imagen de baja resolución: acercá la cámara a la etiqueta y sacá una foto más nítida."
+    ),
+    ScanEntry.UNREADABLE_POOR_LIGHTING: (
+        "Poca luz: buscá un lugar más iluminado y reintentá la foto de la etiqueta."
+    ),
+    ScanEntry.UNREADABLE_GLARE: (
+        "Hay reflejos sobre la etiqueta: incliná el envase para evitar el brillo y reintentá."
+    ),
+    ScanEntry.UNREADABLE_CROPPED_TEXT: (
+        "Falta parte del texto: encuadrá la lista de ingredientes completa dentro de la foto."
+    ),
+    ScanEntry.UNREADABLE_NO_INGREDIENTS: (
+        "No se ve la lista de ingredientes: fotografiá la cara del envase donde aparece."
+    ),
+}
+# Shown when the verdict is unknown but no specific cause was identified.
+_UNREADABLE_DEFAULT = (
+    "No pudimos leer la etiqueta. Asegurate de que la foto muestre la lista de "
+    "ingredientes completa, enfocada y con buena luz."
+)
+_UNREADABLE_REASONS = frozenset(_UNREADABLE_MESSAGES)
+
+
+def _unreadable_message(reason) -> str:
+    """Actionable copy for an unreadable scan; default when the cause is unknown."""
+    return _UNREADABLE_MESSAGES.get(reason, _UNREADABLE_DEFAULT)
+
+# Maps the Spanish keys the model emits in the MACROS line to the stored,
+# language-neutral field names. Accents/plurals folded so parsing is forgiving.
+_MACRO_KEY_MAP = {
+    "porcion": "serving",
+    "porción": "serving",
+    "kcal": "kcal",
+    "calorias": "kcal",
+    "calorías": "kcal",
+    "proteina": "protein_g",
+    "proteína": "protein_g",
+    "proteinas": "protein_g",
+    "carbos": "carbs_g",
+    "carbohidratos": "carbs_g",
+    "carbs": "carbs_g",
+    "grasa": "fat_g",
+    "grasas": "fat_g",
+    "fibra": "fiber_g",
+    "azucares": "sugars_g",
+    "azúcares": "sugars_g",
+    "azucar": "sugars_g",
+}
+_NUMERIC_MACRO_FIELDS = {"kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugars_g"}
+_MACROS_ABSENT = {"no_detectado", "no detectado", "ninguno", "n/a", "-"}
+
+
+def _extract_number(text: str):
+    """Pull the first number out of a value like '28g' or '1,2 g'. None if absent."""
+    match = re.search(r"-?\d+(?:[.,]\d+)?", text)
+    if not match:
+        return None
+    try:
+        return float(match.group().replace(",", "."))
+    except ValueError:
+        return None
+
+
+def _parse_macros(raw: str):
+    """Parse the model's MACROS line into a dict, or None when no table exists.
+
+    Numeric fields are coerced to floats (units stripped); ``serving`` stays a
+    string. Unknown keys and unparseable numbers are dropped, never guessed.
+    """
+    if not raw or raw.strip().lower() in _MACROS_ABSENT:
+        return None
+    result = {}
+    for piece in raw.split(";"):
+        if "=" not in piece:
+            continue
+        key, _, value = piece.partition("=")
+        field = _MACRO_KEY_MAP.get(key.strip().lower())
+        value = value.strip()
+        if not field or not value:
+            continue
+        if field in _NUMERIC_MACRO_FIELDS:
+            number = _extract_number(value)
+            if number is not None:
+                result[field] = number
+        else:  # serving — free text
+            result[field] = value
+    return result or None
 
 
 def _validate_image(image_base64: str, media_type: str) -> None:
@@ -146,11 +243,18 @@ def build_system_prompt(user, personal_triggers=None) -> str:
     lines += [
         "Respondé SIEMPRE con este formato exacto (una línea por campo):",
         "NOMBRE: [nombre del producto tal como aparece en la etiqueta]",
+        "MARCA: [marca del producto tal como aparece, o 'desconocida']",
         "VEREDICTO: [safe / trace_risk / contains / needs_complement / unknown]",
         "RIESGO_TRAZAS: [sí / no]",
         "CONDICIONES_AFECTADAS: [celiac, lactose, diabetes — separados por coma, o 'ninguna']",
         "INGREDIENTES_PROBLEMA: [nombres exactos de ingredientes problemáticos, separados por coma — o 'ninguno']",
         "COMPLEMENTOS_SUGERIDOS: [1 a 3 alimentos para acompañar, separados por coma — o 'ninguno']",
+        "MACROS: [datos nutricionales POR PORCIÓN, formato 'porcion=<texto>; kcal=<n>; "
+        "proteina=<n>; carbos=<n>; grasa=<n>; fibra=<n>; azucares=<n>' con los números "
+        "en gramos sin unidad — o 'no_detectado' si la etiqueta no muestra tabla nutricional]",
+        "MOTIVO_ILEGIBLE: [si VEREDICTO es unknown porque no pudiste leer la etiqueta, "
+        "elegí UNA causa: blurry / low_resolution / poor_lighting / glare / cropped_text / "
+        "no_ingredients_list — en cualquier otro caso 'ninguno']",
         "RAZON: [2 a 4 oraciones en español explicando el veredicto, como una amiga que sabe de nutrición, sin alarmismo médico]",
         "",
         "Reglas estrictas:",
@@ -167,6 +271,12 @@ def build_system_prompt(user, personal_triggers=None) -> str:
         "- En CONDICIONES_AFECTADAS usá exactamente estos términos: celiac, lactose, diabetes.",
         "- COMPLEMENTOS_SUGERIDOS sólo lleva valores cuando VEREDICTO es needs_complement; en otros "
         "casos respondé 'ninguno'.",
+        "- MARCA: si la etiqueta no muestra una marca, respondé 'desconocida'.",
+        "- MACROS: extraé sólo los valores visibles en la tabla nutricional; si no hay tabla, "
+        "respondé 'no_detectado'. Nunca inventes ni estimes valores nutricionales.",
+        "- MOTIVO_ILEGIBLE: completalo SOLO cuando VEREDICTO es unknown porque la imagen no "
+        "se puede leer (borrosa, oscura, con reflejos, recortada, sin lista de ingredientes). "
+        "Elegí la causa más específica. Si pudiste analizar el producto, respondé 'ninguno'.",
     ]
 
     return "\n".join(lines)
@@ -245,11 +355,14 @@ def analyze_scan_image(
     raw_text = response.content[0].text
 
     product_name = "Desconocido"
+    brand = ""
     risk_level = ScanEntry.RISK_UNKNOWN
     cross_contamination_warning = False
     triggered_conditions = []
     hidden_ingredients = []
     suggested_complements = []
+    macros = None
+    unreadable_reason = None
     analysis_text = raw_text
 
     in_razon = False
@@ -265,6 +378,11 @@ def analyze_scan_image(
 
         if re.match(r"^NOMBRE:", stripped):
             product_name = stripped[7:].strip()
+
+        elif re.match(r"^MARCA:", stripped):
+            candidate = stripped[6:].strip()
+            if candidate and candidate.lower() not in ("desconocida", "desconocido"):
+                brand = candidate
 
         elif re.match(r"^VEREDICTO:", stripped):
             candidate = stripped[10:].strip().lower()
@@ -302,6 +420,14 @@ def analyze_scan_image(
                     c.strip() for c in raw.split(",") if c.strip()
                 ][:3]
 
+        elif re.match(r"^MACROS:", stripped):
+            macros = _parse_macros(stripped[7:].strip())
+
+        elif re.match(r"^MOTIVO_ILEGIBLE:", stripped):
+            candidate = stripped[16:].strip().lower()
+            if candidate in _UNREADABLE_REASONS:
+                unreadable_reason = candidate
+
         elif re.match(r"^RAZON:", stripped):
             first = stripped[6:].strip()
             if first:
@@ -327,17 +453,33 @@ def analyze_scan_image(
 
     verdict = ScanEntry.RISK_TO_VERDICT.get(risk_level, ScanEntry.VERDICT_UNKNOWN)
 
-    return ScanEntry.objects.create(
+    # An unknown verdict must always explain itself. Replace the (possibly empty
+    # or vague) model text with concrete, actionable copy for the reason. When
+    # the verdict is readable, ``unreadable_reason`` is irrelevant — drop it.
+    if verdict == ScanEntry.VERDICT_UNKNOWN:
+        analysis_text = _unreadable_message(unreadable_reason)
+    else:
+        unreadable_reason = None
+
+    scan_entry = ScanEntry.objects.create(
         user=user,
         product_name=product_name,
+        brand=brand,
         verdict=verdict,
         risk_level=risk_level,
+        unreadable_reason=unreadable_reason,
         cross_contamination_warning=cross_contamination_warning,
         triggered_conditions=triggered_conditions,
         hidden_ingredients=hidden_ingredients,
         suggested_complements=suggested_complements,
+        macros=macros,
         analysis_text=analysis_text,
         tokens_used=tokens_used,
         idempotency_key=idempotency_key,
         synced_at=timezone.now() if idempotency_key is not None else None,
     )
+    # Consume one scan from the monthly allowance. Only on a real analysis —
+    # idempotency replays return early above and the API-error fallback does
+    # not reach here, so neither burns quota.
+    increment_scan_usage(user)
+    return scan_entry

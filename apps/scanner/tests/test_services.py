@@ -8,7 +8,7 @@ This file only covers ``build_system_prompt`` directly.
 
 from django.test import TestCase
 
-from apps.scanner.services import build_system_prompt
+from apps.scanner.services import _parse_macros, build_system_prompt
 from apps.users.models import User
 
 
@@ -60,10 +60,43 @@ class BuildSystemPromptTest(TestCase):
         # The parser in `analyze_scan_image` relies on these field labels.
         for field in (
             "NOMBRE:",
+            "MARCA:",
             "VEREDICTO:",
             "RIESGO_TRAZAS:",
             "CONDICIONES_AFECTADAS:",
             "INGREDIENTES_PROBLEMA:",
+            "MACROS:",
+            "MOTIVO_ILEGIBLE:",
             "RAZON:",
         ):
             self.assertIn(field, prompt)
+
+
+class ParseMacrosTest(TestCase):
+    def test_full_line_parses_numbers_and_serving(self):
+        result = _parse_macros(
+            "porcion=30g; kcal=130; proteina=2,5; carbos=28; grasa=1; fibra=1.2; azucares=0.5"
+        )
+        self.assertEqual(
+            result,
+            {
+                "serving": "30g",
+                "kcal": 130.0,
+                "protein_g": 2.5,
+                "carbs_g": 28.0,
+                "fat_g": 1.0,
+                "fiber_g": 1.2,
+                "sugars_g": 0.5,
+            },
+        )
+
+    def test_absent_table_returns_none(self):
+        self.assertIsNone(_parse_macros("no_detectado"))
+        self.assertIsNone(_parse_macros(""))
+
+    def test_units_stripped_and_unknown_keys_dropped(self):
+        result = _parse_macros("kcal=210 kcal; sodio=0.4; proteina=8 g")
+        self.assertEqual(result, {"kcal": 210.0, "protein_g": 8.0})
+
+    def test_garbage_returns_none(self):
+        self.assertIsNone(_parse_macros("totalmente ilegible"))

@@ -50,6 +50,14 @@ class Subscription(models.Model):
     payment_method = models.CharField(
         max_length=20, choices=PAYMENT_METHOD_CHOICES, null=True, blank=True
     )
+    # Free-tier scan quota, counted per calendar month (UTC). ``scans_used`` is
+    # a persistent counter incremented on each successful scan and never
+    # decremented (deleting a scan does NOT refund quota). ``scans_period_start``
+    # is the first day of the month the counter currently belongs to; a lazy
+    # reset (see services.reset_scan_period_if_needed) zeroes the counter when a
+    # new month begins, so no cron is required.
+    scans_used = models.PositiveIntegerField(default=0)
+    scans_period_start = models.DateField(null=True, blank=True)
     # The provider's subscription/payment identifier. Used to dedupe webhooks:
     # a redelivery carrying an id we've already recorded is a no-op.
     external_subscription_id = models.CharField(

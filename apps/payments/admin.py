@@ -10,6 +10,8 @@ class SubscriptionAdmin(admin.ModelAdmin):
         "plan",
         "status",
         "payment_method",
+        "scans_used",
+        "scans_period_start",
         "current_period_end",
         "updated_at",
     )
