@@ -4,9 +4,6 @@
 # Required GitHub secrets (Settings → Secrets and variables → Actions):
 #   - RAILWAY_TOKEN
 #     Railway dashboard → Account Settings → Tokens → "Create New Token"
-#   - RAILWAY_SERVICE_ID
-#     Railway dashboard → your project → your service →
-#     Settings → "Service ID" (UUID)
 
 name: Deploy to Railway
 
@@ -28,6 +25,6 @@ jobs:
       - name: Install Railway CLI
         run: npm install -g @railway/cli
       - name: Deploy
-        run: railway up --service ${{ secrets.RAILWAY_SERVICE_ID }}
+        run: railway up
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
