@@ -1,5 +1,6 @@
 # AGENTS.md — Root Backend
 
+<<<<<<< HEAD
 Quick reference for AI agents (Codex, Claude Code, etc.) working in this
 repo. For longer-form architectural notes, see `CLAUDE.md`. For the
 public API contract, see `docs/API.md`.
@@ -157,3 +158,61 @@ migrations — investigate drift.
 4. `python manage.py check --deploy` (with production settings) — no new
    warnings beyond the dummy-SECRET_KEY one
 5. Commit with a descriptive message; never `--no-verify`
+=======
+Django + DRF API for a nutrition PWA (celiac/diabetes/lactose). Frontend is separate: `wavival/root-web`. Owner: wavival (Valentina Ramírez).
+
+## Quick commands
+
+```bash
+make install        # pip install -r requirements/development.txt
+make run            # python manage.py runserver
+make test           # python manage.py test apps/
+make migrate        # python manage.py migrate
+make makemigrations # python manage.py makemigrations
+```
+
+Single test: `python manage.py test apps.users.tests.test_views`
+
+## Setup
+
+- Python 3.12, venv at `.venv`
+- Copy `.env.example` to `.env` — never commit `.env`
+- SQLite works out of the box in dev; PostgreSQL via `DATABASE_URL`
+- Settings: `DJANGO_SETTINGS_MODULE=config.settings.development` (default)
+
+## Structure
+
+All Django apps live inside `apps/`. Never create apps at root level.
+URL routing: `config/urls.py` → `apps/<app>/urls.py` under `/api/<app>/`.
+
+```
+apps/
+├── users/      # Auth, profile, TDEE (Mifflin-St Jeor)
+├── scanner/    # Anthropic API label scanning (Phase 1)
+├── diary/      # Food log by meal type (Phase 1)
+├── recipes/    # Recipe library (Phase 1)
+└── insights/   # Analytics (Phase 3 — placeholder)
+```
+
+## Conventions
+
+- Business logic: never in views. Use `services.py` or model methods.
+- API responses: `{"data": ..., "message": "..."}` / `{"error": "...", "detail": "..."}`
+- Auth: JWT (SimpleJWT). Access: 60 min, refresh: 7 days, rotating + blacklisted.
+- Default: all endpoints require auth. Public: `POST /api/auth/{register,login,refresh}/`
+- `AUTH_USER_MODEL = 'users.User'` — email as USERNAME_FIELD. Do not modify after initial migration.
+- API keys via `django-environ` only — never hardcode.
+- Anthropic calls go in `services.py`, not views.
+- Naming: PascalCase singular models, `ModelNameSerializer`, `ModelNameListView`/`ViewSet`, kebab-case URLs.
+
+## Testing
+
+Tests live in `apps/<app>/tests/`. Use DRF `APIClient`. Always test: happy path, 401 unauthenticated, 400 invalid data.
+
+## Gotchas
+
+- `make shell` uses `shell_plus` (django-extensions).
+- Production: Railway, gunicorn, WhiteNoise static files. Env vars set in dashboard.
+- No `pipenv`/`poetry` — pip + `requirements/` folder only.
+- No frontend code, HTML, or templates anywhere.
+>>>>>>> 7403bc8 ([UPDATING] --docs)
