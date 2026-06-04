@@ -56,6 +56,9 @@ class RecipesAPIView(APIView):
         return response
 
 
+_PAGINATION_PARAMS = {"page", "page_size"}
+
+
 class RecipeListView(RecipesAPIView):
     @extend_schema(
         parameters=[RecipeFilterSerializer],
@@ -63,7 +66,10 @@ class RecipeListView(RecipesAPIView):
         summary="List available recipes",
     )
     def get(self, request):
-        filter_serializer = RecipeFilterSerializer(data=request.query_params)
+        filter_data = {
+            k: v for k, v in request.query_params.items() if k not in _PAGINATION_PARAMS
+        }
+        filter_serializer = RecipeFilterSerializer(data=filter_data)
         if not filter_serializer.is_valid():
             return Response(
                 {"error": "Invalid filters", "detail": filter_serializer.errors},
@@ -104,7 +110,10 @@ class RecipeRecommendView(RecipesAPIView):
         summary="Recommend top recipes filtered by restrictions and macros",
     )
     def get(self, request):
-        filter_serializer = RecipeRecommendFilterSerializer(data=request.query_params)
+        filter_data = {
+            k: v for k, v in request.query_params.items() if k not in _PAGINATION_PARAMS
+        }
+        filter_serializer = RecipeRecommendFilterSerializer(data=filter_data)
         if not filter_serializer.is_valid():
             return Response(
                 {"error": "Invalid filters", "detail": filter_serializer.errors},

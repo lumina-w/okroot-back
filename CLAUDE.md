@@ -106,7 +106,7 @@ which authenticate by HMAC signature instead of JWT).
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `python manage.py test apps/` before any important commit (487 tests today)
+- Run `python manage.py test apps/` before any important commit (494 tests today)
 
 ### Linting and formatting
 

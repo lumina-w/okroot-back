@@ -58,7 +58,7 @@
 - **Offline-first sync**, The PWA buffers create operations (scans, meals, favorites, shopping ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
 - **Auto-generated API docs**, Swagger UI at `/api/schema/swagger/`, ReDoc at `/api/schema/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers.
 - **Production hardening**, Trusts `X-Forwarded-Proto` behind Railway's TLS proxy, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
-- **487 automated tests**, Covering every app's models, services, and views (auth flows, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). The Anthropic API and payment providers are always mocked, so the suite runs offline and deterministically.
+- **494 automated tests**, Covering every app's models, services, and views (auth flows, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). The Anthropic API and payment providers are always mocked, so the suite runs offline and deterministically.
 
 ## Quick start
 
@@ -287,7 +287,7 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 python manage.py test apps/
 ```
 
-Expected: **487 tests passing**.
+Expected: **494 tests passing**.
 
 ### Run one app or layer
 
