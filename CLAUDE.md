@@ -212,6 +212,29 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
 - `python manage.py expire_subscriptions` (Railway cron) downgrades expired Pro
   plans back to free.
 
+## Git
+
+- **Branch naming / commit convention:** no pattern is established yet — this
+  repo's `main` history is a single squashed commit (`update`). Ask before
+  assuming Conventional Commits or any branch prefix scheme.
+- **Never push or merge directly to `main`** — open a PR. CI (`.github/workflows/ci.yml`)
+  runs `ruff check` + `ruff format --check` then `manage.py test apps/` on every
+  push and PR; both jobs must pass before merging.
+
+## Commands allowed without confirmation
+
+Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
+`make format`, `make test`, `ruff check .`, `ruff format . --check`,
+`python manage.py check`, `python manage.py makemigrations --dry-run`.
+
+## Task done criteria
+
+- `make lint` (`ruff check .`) and `ruff format . --check` clean
+- `make test` (`python manage.py test apps/`, 494 tests as of this writing) passing
+- If models changed: a generated, descriptively-named migration committed alongside
+- CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,
+  routes, env vars, commands, or CI
+
 ## Do not
 
 - Do NOT use `django-rest-auth` or `dj-rest-auth`
