@@ -228,9 +228,7 @@ Flow: `dev -> stg -> main`. All new work starts from `dev`, never from `stg` or
   after the colon, no trailing period, under ~72 characters, no em-dash
   (U+2014). Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
   `build`, `ci`, `chore`, `revert`. Scopes: `api`, `ui`, `db`, `auth`, `ci`,
-  `deploy`, `docs`, `config`, `tests`, `security`, `deps`, `core`. The `main`
-  history is a single squashed commit (`update`), so it shows no pattern to
-  follow.
+  `deploy`, `docs`, `config`, `tests`, `security`, `deps`, `core`.
 - **Pull requests:** the title follows the commit convention above (PRs are
   squash-merged, so the title becomes the commit). The body is in English with
   `## What`, `## Why`, `## Test plan` and `## Not verified`. Only tick a
