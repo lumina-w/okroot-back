@@ -6,6 +6,7 @@ exclude = [
     "__pycache__",
     "*/migrations/*",
     ".venv",
+    ".agents",
 ]
 
 [tool.ruff.lint]
