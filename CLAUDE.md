@@ -214,9 +214,16 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
 
 ## Git
 
-- **Branch naming / commit convention:** no pattern is established yet — this
-  repo's `main` history is a single squashed commit (`update`). Ask before
-  assuming Conventional Commits or any branch prefix scheme.
+- **Branch naming:** `<type>/<short-kebab-case-description>`. Allowed types:
+  `feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`.
+- **Commits:** Conventional Commits in English,
+  `<type>(<scope>): <imperative summary>`, with a mandatory scope, lowercase
+  after the colon, no trailing period, under ~72 characters, no em-dash
+  (U+2014). Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
+  `build`, `ci`, `chore`, `revert`. Scopes: `api`, `ui`, `db`, `auth`, `ci`,
+  `deploy`, `docs`, `config`, `tests`, `security`, `deps`, `core`. The `main`
+  history is a single squashed commit (`update`), so it shows no pattern to
+  follow.
 - **Never push or merge directly to `main`** — open a PR. CI (`.github/workflows/ci.yml`)
   runs `ruff check` + `ruff format --check` then `manage.py test apps/` on every
   push and PR; both jobs must pass before merging.
