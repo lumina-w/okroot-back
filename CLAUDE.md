@@ -214,6 +214,13 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
 
 ## Git
 
+Flow: `dev -> stg -> main`. All new work starts from `dev`, never from `stg` or
+`main`.
+
+> Status: only `main` exists in this repo today, and there is no `claude.yml`
+> dev agent or PR-base check yet. Until `dev` and `stg` are created, branch
+> from `main` and target it. Remove this note once they exist.
+
 - **Branch naming:** `<type>/<short-kebab-case-description>`. Allowed types:
   `feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`.
 - **Commits:** Conventional Commits in English,
@@ -224,9 +231,38 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
   `deploy`, `docs`, `config`, `tests`, `security`, `deps`, `core`. The `main`
   history is a single squashed commit (`update`), so it shows no pattern to
   follow.
-- **Never push or merge directly to `main`** — open a PR. CI (`.github/workflows/ci.yml`)
-  runs `ruff check` + `ruff format --check` then `manage.py test apps/` on every
-  push and PR; both jobs must pass before merging.
+- **Pull requests:** the title follows the commit convention above (PRs are
+  squash-merged, so the title becomes the commit). The body is in English with
+  `## What`, `## Why`, `## Test plan` and `## Not verified`. Only tick a
+  test-plan item you ran, naming the real command and its result.
+- **CI:** `.github/workflows/ci.yml` runs on pull requests only (opened,
+  synchronize, reopened), not on push. Three jobs: `Lint (ruff)` (`ruff check`
+  + `ruff format --check`), then `Check migrations`
+  (`makemigrations --check --dry-run`) and `Tests` (`manage.py test apps/`),
+  which both wait for lint. All three must be green before merging.
+
+### Claude workflow
+
+Claude may commit, push and open pull requests in this repo, but only through
+this flow, with one branch and one PR per task:
+
+1. `git fetch`, then create the task branch from an up-to-date `dev` (never
+   from `stg` or `main`), named as described above.
+2. Commit on that branch following the commit convention above, run the done
+   criteria first, and push only that branch.
+3. Open the PR with base `dev`. Merging into `dev` is squash only.
+4. Promotion is also PR-only, one stage at a time: `dev -> stg`, then
+   `stg -> main`. Never open a PR that skips a stage.
+5. Never push to or merge into `dev`, `stg` or `main`, and never merge a PR
+   unless the user says so explicitly.
+
+### Issue labels
+
+- `dev-ft-ready`: triggers the dev agent (GitHub Actions)
+- `testing-qa-ready`: triggers QA E2E (OpenClaw)
+- `testing-sec-ready`: triggers security SAST/DAST
+- `priority:critical` / `priority:high` / `priority:medium` / `priority:low`
+- `feature`, `bug`
 
 ## Commands allowed without confirmation
 
@@ -238,7 +274,8 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
 - `make test` (`python manage.py test apps/`, 494 tests as of this writing) passing
-- If models changed: a generated, descriptively-named migration committed alongside
+- If models changed: a generated, descriptively-named migration committed alongside,
+  and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,
   routes, env vars, commands, or CI
 
