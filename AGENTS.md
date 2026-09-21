@@ -31,7 +31,7 @@ All apps live in `apps/` — never create one at the root.
 | App        | What it does                                           | State |
 | ---------- | ------------------------------------------------------ | ----- |
 | `users`    | Custom user (email login), JWT auth, TDEE, onboarding, UserTrigger | implemented |
-| `scanner`  | Anthropic-powered food-label analysis (brand + macros + unreadable reasons), 5/month free-tier quota | implemented |
+| `scanner`  | Anthropic-powered food-label analysis (brand + macros + unreadable reasons), 30/month free-tier quota | implemented |
 | `diary`    | DayLog + MealEntry (4 meal types) + DailyHealthLog + week summary | implemented |
 | `recipes`  | Recipe library auto-filtered by user conditions, favorites, shopping list, seed command | implemented |
 | `insights` | Weekly nutrition summary, streak, glycemic data (diabetic-gated), water log | implemented |
