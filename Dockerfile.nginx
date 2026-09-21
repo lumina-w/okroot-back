@@ -1,0 +1,7 @@
+# Stable branch (even minor); mainline (odd minor, e.g. 1.31.x) is not used
+# for production images.
+FROM nginx:1.30-alpine
+
+COPY nginx/nginx.prod.conf /etc/nginx/nginx.conf
+
+EXPOSE 80 443
