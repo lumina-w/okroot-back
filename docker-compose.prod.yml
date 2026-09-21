@@ -1,0 +1,72 @@
+# docker-compose.prod.yml — Root API production stack (VPS)
+#
+# Pattern source: terracore-back's docker-compose.prod.yml. Deliberate
+# differences: no celery/redis/scheduler (Root has no background task
+# queue) and no media volume (Cloudinary holds all images, see
+# nginx/nginx.prod.conf).
+#
+# nginx builds with Dockerfile.nginx, which bakes nginx/nginx.prod.conf
+# into the image (COPY, not a volume mount) — nothing to override here.
+# The /etc/letsencrypt mount below is what nginx.prod.conf's
+# ssl_certificate directives expect on disk.
+
+networks:
+  okroot:
+    driver: bridge
+
+volumes:
+  postgres_data:
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: okroot-db
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - okroot
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    container_name: okroot-web
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8000/api/schema/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - okroot
+
+  nginx:
+    build:
+      context: .
+      dockerfile: Dockerfile.nginx
+    container_name: okroot-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - web
+    networks:
+      - okroot
