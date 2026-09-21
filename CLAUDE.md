@@ -217,10 +217,6 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
 Flow: `dev -> stg -> main`. All new work starts from `dev`, never from `stg` or
 `main`.
 
-> Status: only `main` exists in this repo today, and there is no `claude.yml`
-> dev agent or PR-base check yet. Until `dev` and `stg` are created, branch
-> from `main` and target it. Remove this note once they exist.
-
 - **Branch naming:** `<type>/<short-kebab-case-description>`. Allowed types:
   `feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`.
 - **Commits:** Conventional Commits in English,
