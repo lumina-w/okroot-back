@@ -5,6 +5,13 @@
 # queue) and no media volume (Cloudinary holds all images, see
 # nginx/nginx.prod.conf).
 #
+# `web` pulls ghcr.io/lumina-w/okroot-back:${IMAGE_TAG} — built and pushed
+# by .github/workflows/cd-production.yml on push to main — instead of
+# building Dockerfile.prod locally. This is the opposite of terracore-back's
+# current compose files (still `build: context: .`), which is the pattern we
+# decided not to replicate here. Set IMAGE_TAG in .env.prod (see
+# .env.prod.example); the workflow tags images "main-<git-sha>".
+#
 # nginx builds with Dockerfile.nginx, which bakes nginx/nginx.prod.conf
 # into the image (COPY, not a volume mount) — nothing to override here.
 # The /etc/letsencrypt mount below is what nginx.prod.conf's
@@ -36,9 +43,7 @@ services:
       - okroot
 
   web:
-    build:
-      context: .
-      dockerfile: Dockerfile.prod
+    image: ghcr.io/lumina-w/okroot-back:${IMAGE_TAG}
     container_name: okroot-web
     restart: unless-stopped
     env_file:

@@ -6,6 +6,11 @@
 #   - nginx mounts nginx/nginx.stg.conf over the image's baked-in
 #     nginx.prod.conf (same pattern as TerraCore's staging compose file).
 #   - .env.stg instead of .env.prod.
+#   - `web` pulls ghcr.io/lumina-w/okroot-back:${IMAGE_TAG}, pushed by
+#     .github/workflows/cd-staging.yml on push to stg (tagged
+#     "stg-<git-sha>"), instead of building Dockerfile.prod locally — see
+#     docker-compose.prod.yml's header comment. Set IMAGE_TAG in .env.stg
+#     (see .env.stg.example).
 
 networks:
   okroot-stg:
@@ -33,9 +38,7 @@ services:
       - okroot-stg
 
   web:
-    build:
-      context: .
-      dockerfile: Dockerfile.prod
+    image: ghcr.io/lumina-w/okroot-back:${IMAGE_TAG}
     container_name: okroot-web-stg
     restart: unless-stopped
     env_file:
