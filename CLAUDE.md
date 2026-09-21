@@ -255,6 +255,8 @@ this flow, with one branch and one PR per task:
 pass. It needs a `PROMOTE_TOKEN` repo secret (PAT or GitHub App token; the
 default `GITHUB_TOKEN` cannot trigger PR checks). `stg -> main` stays manual.
 
+Merged branches are deleted by the repo's "automatically delete head branches" setting, and `.github/workflows/delete-merged-branches.yml` sweeps leftovers every 12 hours. Labeling a PR into `dev` with `automerge` enables auto-merge once the required checks pass (`automerge-labeled.yml`).
+
 ### Issue labels
 
 - `dev-ft-ready`: triggers the dev agent (GitHub Actions)
