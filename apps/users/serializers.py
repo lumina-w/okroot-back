@@ -3,6 +3,8 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
+from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
+
 from .models import User, UserTrigger
 from .utils import calculate_calorie_target, calculate_tdee
 
@@ -33,6 +35,8 @@ class LoginSerializer(serializers.Serializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
+    free_monthly_scan_limit = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = [
@@ -54,6 +58,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "onboarding_complete",
             "is_email_verified",
             "date_joined",
+            "free_monthly_scan_limit",
         ]
         read_only_fields = [
             "id",
@@ -63,6 +68,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "is_pro",
             "is_email_verified",
         ]
+
+    def get_free_monthly_scan_limit(self, obj):
+        return FREE_MONTHLY_SCAN_LIMIT
 
 
 class TokenResponseSerializer(serializers.Serializer):
