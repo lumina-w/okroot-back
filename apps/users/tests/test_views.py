@@ -7,6 +7,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
 from apps.users.models import User, UserTrigger
 from apps.users.utils import calculate_calorie_target, calculate_tdee
 
@@ -118,6 +119,14 @@ class MeViewTest(APITestCase):
         response = self.client.get("/api/auth/me/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["data"]["email"], self.user.email)
+
+    def test_me_includes_free_monthly_scan_limit(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get("/api/auth/me/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data["data"]["free_monthly_scan_limit"], FREE_MONTHLY_SCAN_LIMIT
+        )
 
 
 class OnboardingViewTest(APITestCase):
