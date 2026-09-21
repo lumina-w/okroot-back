@@ -250,6 +250,11 @@ this flow, with one branch and one PR per task:
 5. Never push to or merge into `dev`, `stg` or `main`, and never merge a PR
    unless the user says so explicitly.
 
+`.github/workflows/promote-dev-to-stg.yml` opens the `dev -> stg` PR daily
+(10:00 UTC, 05:00 Colombia) and squash-merges it once the required checks
+pass. It needs a `PROMOTE_TOKEN` repo secret (PAT or GitHub App token; the
+default `GITHUB_TOKEN` cannot trigger PR checks). `stg -> main` stays manual.
+
 ### Issue labels
 
 - `dev-ft-ready`: triggers the dev agent (GitHub Actions)
