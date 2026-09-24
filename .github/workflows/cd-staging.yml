@@ -35,50 +35,18 @@ jobs:
       - run: python manage.py migrate --run-syncdb
       - run: python manage.py test apps/ --verbosity=2
 
+  # Build, push to GHCR and self-dispatch backend-image-updated. Logic in
+  # lumina-w/agents (shared-cd-docker-publish.yml). GITHUB_TOKEN is exempt from
+  # the "events from GITHUB_TOKEN don't trigger new workflow runs" rule for
+  # repository_dispatch, so no PAT is needed; that dispatch needs contents: write.
   docker-publish:
-    name: Build & push image to GHCR
     needs: [test]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    uses: lumina-w/agents/.github/workflows/shared-cd-docker-publish.yml@v4
     permissions:
       contents: write
       packages: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract image metadata
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=raw,value=stg-${{ github.sha }}
-
-      - name: Build and push image
-        id: build
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: Dockerfile.prod
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-
-      # Same self-dispatch mechanism as cd-production.yml — see its comment
-      # for why GITHUB_TOKEN is sufficient here.
-      - name: Notify backend-image-updated
-        if: github.event_name == 'push'
-        uses: peter-evans/repository-dispatch@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          repository: ${{ github.repository }}
-          event-type: backend-image-updated
-          client-payload: |-
-            {"environment": "stg", "image_digest": "${{ steps.build.outputs.digest }}"}
+    with:
+      dockerfile: Dockerfile.prod
+      tag-prefix: stg
+      trivy-scan: false
+      dispatch-event: backend-image-updated
