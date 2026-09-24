@@ -1,0 +1,14 @@
+name: Commit lint
+
+# Thin caller. Logic in lumina-w/agents (shared-commitlint.yml).
+# Lints only the commits each push introduces, against .commitlintrc.json.
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  commitlint:
+    uses: lumina-w/agents/.github/workflows/shared-commitlint.yml@v4
