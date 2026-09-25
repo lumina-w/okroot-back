@@ -15,7 +15,7 @@ permissions:
 jobs:
   test:
     name: Lint & test (release)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build, lumina-w]
     timeout-minutes: 15
     env:
       DJANGO_SETTINGS_MODULE: config.settings.development
