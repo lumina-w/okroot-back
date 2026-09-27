@@ -1,6 +1,6 @@
-# API Reference — Root Backend
+# API Reference — OKroot Backend
 
-Base URL: `https://root-api.wavival.dev`
+Base URL: `https://app.okroot.co/api`
 
 ## Authentication
 
@@ -29,6 +29,7 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 | POST | `/register/` | Public | Register. Returns `{access, refresh, user}` |
 | POST | `/confirm-email/` | Public | Confirm email with `{uid, token}` |
 | POST | `/login/` | Public | Login. Returns `{access, refresh, user}` |
+| POST | `/google/` | Public | Verify `{credential}` from Google and return `{access, refresh, user}` |
 | POST | `/refresh/` | Public | Refresh access token. Body: `{refresh}` |
 | POST | `/logout/` | Yes | Blacklist refresh token. Body: `{refresh}` |
 | POST | `/password-reset/` | Public | Request reset email. Body: `{email}` |

@@ -2,7 +2,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.recipes.models import Recipe, RecipeFavorite
-from apps.users.models import User
+from apps.users.models import User, UserTrigger
 
 
 def create_recipe(**overrides):
@@ -122,6 +122,23 @@ class RecipeViewTest(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(response.data["results"][0]["id"], allowed.id)
+
+    def test_confirmed_user_triggers_are_excluded(self):
+        safe = create_recipe(name="Safe recipe")
+        create_recipe(name="Recipe with milk", ingredients=["oats", "milk"])
+        UserTrigger.objects.create(
+            user=self.user,
+            ingredient_name="milk",
+            condition=UserTrigger.CONDITION_LACTOSE,
+            confirmed=True,
+        )
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get("/api/recipes/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["id"], safe.id)
 
     def test_favorite_add_remove(self):
         recipe = create_recipe()

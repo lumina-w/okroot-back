@@ -2,6 +2,8 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import TextField
+from django.db.models.functions import Cast
 from django.utils import timezone
 
 from .models import Recipe, RecipeFavorite, ShoppingListItem
@@ -211,6 +213,18 @@ def get_available_recipes_for_user(*, user):
         recipes = recipes.filter(is_sin_azucar=True)
     if user.prefer_local_ingredients:
         recipes = recipes.filter(requires_specialty_ingredients=False)
+
+    # Confirmed user triggers are stronger exclusions than the broad profile
+    # flags above. Cast the JSON ingredient list to text so the same lookup
+    # works with both SQLite development databases and PostgreSQL production.
+    triggers = user.triggers.filter(confirmed=True).values_list(
+        "ingredient_name", flat=True
+    )
+    recipes = recipes.annotate(_ingredients_text=Cast("ingredients", TextField()))
+    for ingredient in triggers:
+        ingredient = ingredient.strip()
+        if ingredient:
+            recipes = recipes.exclude(_ingredients_text__icontains=ingredient)
 
     return recipes
 

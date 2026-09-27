@@ -1,14 +1,14 @@
 <h1 align="left">
-  <img src="assets/icon.png" width="32px" valign="middle" alt="Root logo">
-  Root • API
+  <img src="assets/icon.png" width="32px" valign="middle" alt="OKroot logo">
+  OKroot • API
 </h1>
 
 ![Main banner](assets/banner-main.png)
 
-> Root is the backend for a nutrition PWA built for people living with celiac disease, diabetes, and/or lactose intolerance. Authenticated users scan food labels for an AI risk verdict tailored to their conditions, log meals and health signals, discover safe recipes, and track weekly progress. It ships production-hardened and deploys to Railway out of the box.
+> OKroot is the backend for a nutrition PWA built for people living with celiac disease, diabetes, and/or lactose intolerance. Authenticated users scan food labels for an AI risk verdict tailored to their conditions, log meals and health signals, discover safe recipes, and track weekly progress. It ships production-hardened and deploys to Railway out of the box.
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-wavival.dev/root-407bff?style=for-the-badge&logo=railway&logoColor=white)](https://wavival.dev/root)
-[![API Docs](https://img.shields.io/badge/API_Docs-root--api.wavival.dev-407bff?style=for-the-badge&logo=swagger&logoColor=white)](https://root-api.wavival.dev/api/schema/swagger/)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-app.okroot.co-407bff?style=for-the-badge&logo=railway&logoColor=white)](https://app.okroot.co/root/)
+[![API Docs](https://img.shields.io/badge/API_Docs-app.okroot.co-407bff?style=for-the-badge&logo=swagger&logoColor=white)](https://app.okroot.co/api/schema/swagger/)
 [![Frontend Repo](https://img.shields.io/badge/Frontend_Repo-root--web-407bff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/wavival/root-web)
 
 ## Table of contents
@@ -32,7 +32,7 @@
 | **Language** | Python 3.12 |
 | **Framework** | Django 5.1 + Django REST Framework 3.15 |
 | **Database** | PostgreSQL (production), SQLite fallback for local dev |
-| **Authentication** | JSON Web Tokens via `djangorestframework-simplejwt` 5.3 (access + refresh, rotation, blacklist) |
+| **Authentication** | JWT via `djangorestframework-simplejwt` 5.3 + Google ID-token verification via `google-auth` 2 |
 | **AI** | Claude (`claude-sonnet-4`) via the official Anthropic Python SDK (`anthropic` 0.30) for food-label analysis |
 | **Image storage** | Cloudinary (`django-cloudinary-storage`) for recipe and avatar images |
 | **Payments** | Stripe + MercadoPago (hosted checkout + signed webhooks) |
@@ -47,7 +47,7 @@
 
 ## Features
 
-- **Authentication & accounts**, Email-only custom user model (no username). Registration with password validation, JWT login, token refresh with rotation + blacklist, logout, password reset, email confirmation, and an authenticated `/me/` profile with onboarding + TDEE targets.
+- **Authentication & accounts**, Email-only custom user model (no username). Registration with password validation, JWT login, verified Google ID-token login, token refresh with rotation + blacklist, logout, password reset, email confirmation, and an authenticated `/me/` profile with onboarding + TDEE targets.
 - **AI food-label scanner**, Submit a label photo (base64); Claude returns a condition-aware verdict (`safe / trace_risk / contains / needs_complement / unknown`), risk level, cross-contamination flag, hidden problematic ingredients, parsed nutrition macros, suggested complements, and, when a label is unreadable, a specific actionable reason. Per-condition prompting and personal trigger overrides.
 - **Monthly scan quota**, Free tier is capped at **30 scans per calendar month** (Pro is unlimited). The counter resets lazily on the 1st (no cron) and is consumed atomically under a row lock, concurrent requests can't oversubscribe the cap, and a failed analysis refunds the reserved scan.
 - **Diary**, Per-day food log (`DayLog` + `MealEntry`) with automatic macro totals, a daily health log (`DailyHealthLog`) for symptoms/water/sleep, and a rolling week summary.
@@ -58,7 +58,7 @@
 - **Offline-first sync**, The PWA buffers create operations (scans, meals, favorites, shopping ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
 - **Auto-generated API docs**, Swagger UI at `/api/schema/swagger/`, ReDoc at `/api/schema/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers.
 - **Production hardening**, Trusts `X-Forwarded-Proto` behind Railway's TLS proxy, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
-- **494 automated tests**, Covering every app's models, services, and views (auth flows, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). The Anthropic API and payment providers are always mocked, so the suite runs offline and deterministically.
+- **503 automated tests**, Covering every app's models, services, and views (auth flows, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
 
 ## Quick start
 
@@ -133,13 +133,13 @@ All variables load from a `.env` file in the project root (via `django-environ`)
 |---|---|---|---|
 | `DJANGO_SETTINGS_MODULE` | **Both** | Settings module to load. Railway sets it to `config.settings.production`. | `config.settings.development` |
 | `SECRET_KEY` | **Prod** | Django cryptographic key. Dev falls back to an insecure placeholder. Generate: `python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"`. | 50+ random chars |
-| `ALLOWED_HOSTS` | **Prod** | Comma-separated accepted host headers. Dev defaults to localhost. | `root-api.wavival.dev` |
+| `ALLOWED_HOSTS` | **Prod** | Comma-separated accepted host headers. Dev defaults to localhost. | `app.okroot.co` |
 | `DATABASE_URL` | **Prod** | PostgreSQL URL. Omitted in dev → local SQLite at `db.sqlite3`. | `postgres://user:pass@host:5432/db` |
 | `ANTHROPIC_API_KEY` | Scanner | Claude key from [console.anthropic.com](https://console.anthropic.com/settings/keys). Empty → scanner returns graceful `unknown`. | `sk-ant-...` |
 | `CLOUDINARY_URL` | Images | Combined Cloudinary URL (`cloudinary://key:secret@cloud`). Image uploads no-op without it. | `cloudinary://...` |
 | `CORS_ALLOWED_ORIGINS` | **Prod** | Comma-separated frontend origins (no spaces). Dev allows all. | `https://wavival.dev` |
 | `EMAIL_BACKEND` / `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` / `DEFAULT_FROM_EMAIL` | Prod email | SMTP config for password-reset / email-confirmation mail. Defaults to the console backend in dev. | SendGrid SMTP |
-| `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. | `https://wavival.dev/root/reset` |
+| `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. Development defaults to `http://localhost:5173/root/...`; configure the production app URLs in Railway. | `https://app.okroot.co/root/reset-password` |
 | `EMAIL_CONFIRMATION_TIMEOUT` | Optional | Email-confirmation link lifetime, seconds (default 24h). | `86400` |
 | `CONTENT_SECURITY_POLICY` | Optional | CSP header value (must allow Cloudinary `img-src`). Empty disables the header. | see `.env.example` |
 | `MERCADOPAGO_ACCESS_TOKEN` / `MERCADOPAGO_WEBHOOK_SECRET` | Payments | MercadoPago server credentials + webhook signing secret. | dashboard values |
@@ -164,6 +164,7 @@ Successful responses use the envelope `{"data": ..., "message": "..."}`; errors 
 |--------|------|:----:|-------------|
 | `POST` | `/api/auth/register/` | No | Register; returns access + refresh tokens |
 | `POST` | `/api/auth/login/` | No | Login; returns access + refresh tokens |
+| `POST` | `/api/auth/google/` | No | Verify a Google ID token; login or register and return access + refresh tokens |
 | `POST` | `/api/auth/refresh/` | No | Rotate refresh token (old one blacklisted) |
 | `POST` | `/api/auth/logout/` | Yes | Blacklist a refresh token |
 | `POST` | `/api/auth/password-reset/` | No | Request a password-reset email |
@@ -175,7 +176,7 @@ Successful responses use the envelope `{"data": ..., "message": "..."}`; errors 
 | `GET` `POST` | `/api/auth/triggers/` | Yes | List / create personal ingredient triggers |
 | `DELETE` | `/api/auth/triggers/{id}/` | Yes | Remove a trigger |
 
-`register`, `login`, and `refresh` are public; everything else requires auth. Login is protected by `django-axes` (lockout after 5 failures in 10 min per IP).
+`register`, `login`, `google`, and `refresh` are public; everything else requires auth. Password login is protected by `django-axes` (lockout after 5 failures in 10 min per IP).
 
 ### Scanner, `/api/scanner/`
 
@@ -287,7 +288,7 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 python manage.py test apps/
 ```
 
-Expected: **494 tests passing**.
+Expected: **503 tests passing**.
 
 ### Run one app or layer
 
@@ -300,7 +301,7 @@ python manage.py test apps.payments.tests.test_services
 
 | App | Tests | Focus |
 |---|---|---|
-| `users` | 80 | Register/login/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, security headers, axes lockout |
+| `users` | 88 | Register/login/Google/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, security headers, axes lockout |
 | `recipes` | 113 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
 | `diary` | 79 | Day log upsert, meal entries + macros, daily health log, week summary |
 | `scanner` | 77 | Layered verdicts, brand/macros parsing, unreadable reasons, monthly quota (reserve/refund/idempotency), complements |
@@ -340,7 +341,7 @@ root-api/
 │   │   ├── development.py  # DEBUG=True, SQLite fallback, throttles off
 │   │   └── production.py   # Strict: HSTS, proxy SSL header, DB cache, secure cookies
 │   ├── middleware.py       # ContentSecurityPolicyMiddleware
-│   ├── urls.py             # Root router (mounts apps + OpenAPI views)
+│   ├── urls.py             # OKroot router (mounts apps + OpenAPI views)
 │   └── wsgi.py
 ├── docs/
 │   ├── API.md              # Full public endpoint contract
@@ -399,8 +400,9 @@ The repo deploys on [Railway](https://railway.app/) via `railway.json` (NIXPACKS
 3. **Set the environment variables** in Railway's dashboard:
    - `DJANGO_SETTINGS_MODULE=config.settings.production`
    - `SECRET_KEY` (generate a fresh one)
-   - `ALLOWED_HOSTS`, your API domain (e.g. `root-api.wavival.dev`)
-   - `CORS_ALLOWED_ORIGINS`, your frontend origin (e.g. `https://wavival.dev`)
+   - `ALLOWED_HOSTS`, your API domain (e.g. `app.okroot.co`)
+   - `CORS_ALLOWED_ORIGINS`, your frontend origin (e.g. `https://app.okroot.co`)
+   - `GOOGLE_CLIENT_ID`, the same Google OAuth web client ID used by the frontend
    - `ANTHROPIC_API_KEY`, `CLOUDINARY_URL`
    - Stripe + MercadoPago keys and webhook secrets
    - Email SMTP variables (for password reset / email confirmation)
@@ -421,7 +423,7 @@ DJANGO_SETTINGS_MODULE=config.settings.production \
 
 **Proprietary, © 2026 Lúmina W S.A.S. All rights reserved.**
 
-Root is **not** open source. It is proprietary software owned by Lúmina W S.A.S and licensed to end users on a subscription basis. No permission is granted to copy, modify, redistribute, sublicense, or contribute to this codebase without explicit written authorization from Lúmina W S.A.S. See the [LICENSE](./LICENSE) file for the full notice.
+OKroot is **not** open source. It is proprietary software owned by Lúmina W S.A.S and licensed to end users on a subscription basis. No permission is granted to copy, modify, redistribute, sublicense, or contribute to this codebase without explicit written authorization from Lúmina W S.A.S. See the [LICENSE](./LICENSE) file for the full notice.
 
 ## Contact
 

@@ -122,9 +122,9 @@ AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_CALLABLE = "apps.users.utils.axes_lockout_response"
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Root API",
+    "TITLE": "OKroot API",
     "DESCRIPTION": (
-        "Django REST API for Root, a nutrition PWA for people with celiac "
+        "Django REST API for OKroot, a nutrition PWA for people with celiac "
         "disease, diabetes, and/or lactose intolerance."
     ),
     "VERSION": "0.1.0",
@@ -157,6 +157,7 @@ CORS_ALLOWED_ORIGINS = [o for o in env.list("CORS_ALLOWED_ORIGINS", default=[]) 
 
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 CLOUDINARY_URL = env("CLOUDINARY_URL", default="")
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
 
 # Email — used by the password reset flow. Defaults to the console backend so
 # dev never silently sends real mail; production overrides via env vars.
@@ -168,20 +169,20 @@ EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
-DEFAULT_FROM_EMAIL = env(
-    "DEFAULT_FROM_EMAIL", default="Root <no-reply@root.wavival.dev>"
-)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="OKroot <no-reply@okroot.co>")
 
 # Frontend URL the password reset email links to. The PWA reads ?uid & ?token
 # from the querystring and POSTs them to /api/auth/password-reset-confirm/.
 FRONTEND_PASSWORD_RESET_URL = env(
-    "FRONTEND_PASSWORD_RESET_URL", default="https://root.wavival.dev/reset"
+    "FRONTEND_PASSWORD_RESET_URL",
+    default="https://app.okroot.co/root/reset-password",
 )
 
 # Frontend URL the email-confirmation email links to. The PWA reads ?uid &
 # ?token and POSTs them to /api/auth/confirm-email/.
 FRONTEND_EMAIL_CONFIRM_URL = env(
-    "FRONTEND_EMAIL_CONFIRM_URL", default="https://root.wavival.dev/confirm-email"
+    "FRONTEND_EMAIL_CONFIRM_URL",
+    default="https://app.okroot.co/root/confirm-email",
 )
 
 # How long an email-confirmation token stays valid, in seconds. 24h default.
@@ -202,13 +203,15 @@ PRO_PRICE_ARS = env.int("PRO_PRICE_ARS", default=4999)
 # Where the hosted checkout sends the user back, and the public base URL the
 # MercadoPago webhook is registered against.
 PAYMENTS_SUCCESS_URL = env(
-    "PAYMENTS_SUCCESS_URL", default="https://root.wavival.dev/billing/success"
+    "PAYMENTS_SUCCESS_URL",
+    default="https://app.okroot.co/root/payments/success",
 )
 PAYMENTS_CANCEL_URL = env(
-    "PAYMENTS_CANCEL_URL", default="https://root.wavival.dev/billing/cancel"
+    "PAYMENTS_CANCEL_URL",
+    default="https://app.okroot.co/root/payments/error",
 )
 PAYMENTS_WEBHOOK_BASE_URL = env(
-    "PAYMENTS_WEBHOOK_BASE_URL", default="https://root.wavival.dev"
+    "PAYMENTS_WEBHOOK_BASE_URL", default="https://app.okroot.co"
 )
 
 # Content-Security-Policy header value, emitted by config.middleware.

@@ -88,7 +88,7 @@ letting a `DoesNotExist` turn into a 500.
 
 All endpoints require JWT unless explicitly stated otherwise. Public endpoints
 (no auth): `POST /api/auth/register/`, `POST /api/auth/login/`,
-`POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
+`POST /api/auth/google/`, `POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
 `POST /api/auth/password-reset-confirm/`, `POST /api/auth/confirm-email/`, and
 the two payment webhooks (`POST /api/payments/webhook/{stripe,mercadopago}/`,
 which authenticate by HMAC signature instead of JWT).
@@ -106,7 +106,7 @@ which authenticate by HMAC signature instead of JWT).
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `python manage.py test apps/` before any important commit (494 tests today)
+- Run `python manage.py test apps/` before any important commit (503 tests today)
 
 ### Linting and formatting
 
@@ -145,6 +145,7 @@ which authenticate by HMAC signature instead of JWT).
 ## Authentication
 
 - JWT via SimpleJWT
+- Google login verifies ID tokens server-side against `GOOGLE_CLIENT_ID`
 - Access token: 60 min
 - Refresh token: 7 days, rotates on use, blacklisted after rotation
 - Header format: `Authorization: Bearer <access_token>`

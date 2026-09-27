@@ -34,6 +34,10 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField()
 
 
+class GoogleAuthSerializer(serializers.Serializer):
+    credential = serializers.CharField(trim_whitespace=True)
+
+
 class UserProfileSerializer(serializers.ModelSerializer):
     free_monthly_scan_limit = serializers.SerializerMethodField()
 

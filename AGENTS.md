@@ -1,4 +1,4 @@
-# AGENTS.md — Root Backend
+# AGENTS.md — OKroot Backend
 
 Quick reference for AI agents (Codex, Claude Code, etc.) working in this
 repo. For longer-form architectural notes, see `CLAUDE.md`. For the
@@ -6,7 +6,7 @@ public API contract, see `docs/API.md`.
 
 ## What this project is
 
-Root is a nutrition PWA backend (Django 5 + DRF + PostgreSQL) for users
+OKroot is a nutrition PWA backend (Django 5 + DRF + PostgreSQL) for users
 with celiac disease, diabetes, and/or lactose intolerance. This repo is
 the API only; frontend lives in `wavival/root-web`. The codebase is
 proprietary (see `LICENSE`) — not open source.
@@ -16,6 +16,7 @@ proprietary (see `LICENSE`) — not open source.
 - Python 3.12, Django 5.1, Django REST Framework 3.15
 - PostgreSQL in prod; SQLite fallback in dev
 - SimpleJWT (60 min access / 7 day rotating refresh, blacklist-on-rotate)
+- google-auth for server-side Google ID-token verification
 - Anthropic SDK for label scanning (`anthropic.Anthropic`)
 - Cloudinary for image storage
 - Stripe + MercadoPago for subscription payments (hosted checkout + signed webhooks)
@@ -30,7 +31,7 @@ All apps live in `apps/` — never create one at the root.
 
 | App        | What it does                                           | State |
 | ---------- | ------------------------------------------------------ | ----- |
-| `users`    | Custom user (email login), JWT auth, TDEE, onboarding, UserTrigger | implemented |
+| `users`    | Custom user (email + Google login), JWT auth, TDEE, onboarding, UserTrigger | implemented |
 | `scanner`  | Anthropic-powered food-label analysis (brand + macros + unreadable reasons), 30/month free-tier quota | implemented |
 | `diary`    | DayLog + MealEntry (4 meal types) + DailyHealthLog + week summary | implemented |
 | `recipes`  | Recipe library auto-filtered by user conditions, favorites, shopping list, seed command | implemented |
@@ -101,7 +102,7 @@ migrations — investigate drift.
   `calculate_calorie_target()` — never inline the Mifflin-St Jeor
   formula anywhere else.
 - **All endpoints require auth** unless explicitly public. Public:
-  `register`, `login`, `refresh`, `password-reset`,
+  `register`, `login`, `google`, `refresh`, `password-reset`,
   `password-reset-confirm`, `confirm-email`, and the two payment webhooks
   (HMAC-authenticated, not JWT).
 - **Errors from the Anthropic API never bubble as 500.** The scanner
@@ -151,7 +152,7 @@ migrations — investigate drift.
 ## When you're done
 
 1. `make lint` and `make format` — both must exit 0
-2. `make test` — **494 OK** is the current baseline
+2. `make test` — **503 OK** is the current baseline
 3. `python manage.py makemigrations --dry-run` — should report
    "No changes detected"
 4. `python manage.py check --deploy` (with production settings) — no new
