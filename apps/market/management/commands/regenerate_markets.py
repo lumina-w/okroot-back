@@ -1,7 +1,7 @@
 """
 Regenerate the weekly market for every active user.
 
-Intended to run weekly via an external scheduler (Railway cron, system crontab,
+Intended to run weekly via an external scheduler (system crontab,
 GitHub Actions, etc.). Suggested schedule: Saturday 06:00 in America/Argentina/Buenos_Aires
 (UTC-3), which is 09:00 UTC.
 

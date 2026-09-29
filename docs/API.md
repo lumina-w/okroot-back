@@ -171,3 +171,6 @@ OpenAPI schema available at:
 - `GET /api/schema/` — raw YAML
 - `GET /api/schema/swagger/` — Swagger UI
 - `GET /api/schema/redoc/` — ReDoc
+
+Swagger UI and ReDoc assets are served by the backend itself, so the API reference
+works under the production Content Security Policy without third-party CDN access.

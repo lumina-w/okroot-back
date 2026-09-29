@@ -6,16 +6,19 @@ from rest_framework.response import Response
 
 from .models import BaseFood, MarketItem
 from .serializers import (
+    BaseFoodListResponseSerializer,
     BaseFoodSerializer,
+    MarketItemResponseSerializer,
     MarketItemSerializer,
     MarketItemWriteSerializer,
+    WeeklyMarketResponseSerializer,
     WeeklyMarketSerializer,
 )
 from .services import get_week_start, regenerate_weekly_market
 
 
 @extend_schema_view(
-    list=extend_schema(responses=WeeklyMarketSerializer),
+    list=extend_schema(responses=WeeklyMarketResponseSerializer),
 )
 class MarketViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
@@ -29,7 +32,7 @@ class MarketViewSet(viewsets.ViewSet):
             status=status.HTTP_200_OK,
         )
 
-    @extend_schema(request=None, responses=WeeklyMarketSerializer)
+    @extend_schema(request=None, responses=WeeklyMarketResponseSerializer)
     @action(detail=False, methods=["post"])
     def regenerate(self, request):
         force = bool(request.data.get("force", False))
@@ -43,7 +46,7 @@ class MarketViewSet(viewsets.ViewSet):
             status=status.HTTP_200_OK if existed else status.HTTP_201_CREATED,
         )
 
-    @extend_schema(responses=BaseFoodSerializer(many=True))
+    @extend_schema(responses=BaseFoodListResponseSerializer)
     @action(detail=False, methods=["get"])
     def base(self, request):
         foods = BaseFood.objects.filter(is_active=True)
@@ -56,13 +59,13 @@ class MarketViewSet(viewsets.ViewSet):
 
 @extend_schema_view(
     create=extend_schema(
-        request=MarketItemWriteSerializer, responses=MarketItemSerializer
+        request=MarketItemWriteSerializer, responses=MarketItemResponseSerializer
     ),
     update=extend_schema(
-        request=MarketItemWriteSerializer, responses=MarketItemSerializer
+        request=MarketItemWriteSerializer, responses=MarketItemResponseSerializer
     ),
     partial_update=extend_schema(
-        request=MarketItemWriteSerializer, responses=MarketItemSerializer
+        request=MarketItemWriteSerializer, responses=MarketItemResponseSerializer
     ),
     destroy=extend_schema(responses={204: None}),
 )

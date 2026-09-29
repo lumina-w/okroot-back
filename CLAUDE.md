@@ -4,7 +4,7 @@
 
 Root is a nutrition PWA backend built with Django + DRF + PostgreSQL.
 Target users: people with celiac disease, diabetes, and/or lactose intolerance.
-This repo is the API only. Frontend lives in `wavival/root-web` (React + Vite).
+This repo is the API only. Frontend lives in `lumina-w/okroot-front` (React + Vite).
 
 ## Owner
 
@@ -21,7 +21,7 @@ The codebase is proprietary (see `LICENSE`); not open source.
 - Anthropic API for AI-powered label scanning
 - Cloudinary for image storage
 - Stripe + MercadoPago for subscription payments
-- Railway for production deployment
+- Docker, GHCR, Nginx and Hostinger for production deployment
 
 ## Project structure
 
@@ -210,7 +210,7 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
   (a redelivery never grants a second period).
 - `activate_pro` mirrors the plan onto `User.is_pro` (a user-facing cache); the
   scanner quota keys off `Subscription.is_pro`.
-- `python manage.py expire_subscriptions` (Railway cron) downgrades expired Pro
+- `python manage.py expire_subscriptions` (VPS cron) downgrades expired Pro
   plans back to free.
 
 ## CI runner: ephemeral `[self-hosted, build, lumina-w]`
@@ -320,19 +320,25 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 - Phase 3 ✅ — Monetization: Payments backend (apps/payments — Subscription
   model, MercadoPago + Stripe checkout, signed webhooks, free/Pro plan limits,
   monthly scan quota, auto-downgrade via `expire_subscriptions`). Scanner v2
-  (brand + macros parsing + unreadable reasons). Frontend deploy integration ⏳.
+  (brand + macros parsing + unreadable reasons). Frontend deploy integration ✅.
 
 ## Deployment target
 
-- Platform: Railway. `railway.json` is authoritative over the `Procfile`.
-- Environment variables set in the Railway dashboard — never in code.
-- Predeploy: `migrate --noinput && createcachetable`. Start: `collectstatic
-  --noinput && gunicorn config.wsgi:application --workers 2 --bind 0.0.0.0:$PORT`.
+- Platform: Hostinger VPS with Docker Compose. CI builds and scans the separate
+  `okroot-front` and `okroot-back` images, pushes immutable digests to GHCR, and
+  the VPS only pulls them. No application image is built on the VPS.
+- Environment variables live in the untracked VPS `.env` file, never in code.
+- Deploy: pull both application images, back up PostgreSQL, run `migrate
+  --noinput` and `createcachetable`, then recreate the Compose services.
 - Health check: `/api/schema/`.
 - Production trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`) behind
-  Railway's TLS proxy, and uses `DatabaseCache` (the `django_cache` table) so DRF
+  Nginx, and uses `DatabaseCache` (the `django_cache` table) so DRF
   throttle counters are shared across Gunicorn workers.
 - Static files: WhiteNoise (`CompressedManifestStaticFilesStorage`).
+- Runbook: `docs/DEPLOYMENT.md`. Staging and production use isolated Compose
+  projects behind host Nginx. `ops/validate-production.sh` must pass before any
+  deploy; `ops/deploy-front.sh` restores the previous frontend digest if the
+  internal health check fails.
 
 ## Offline-first sync
 

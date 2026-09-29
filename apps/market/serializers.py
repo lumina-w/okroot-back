@@ -59,3 +59,18 @@ class WeeklyMarketSerializer(serializers.ModelSerializer):
         model = WeeklyMarket
         fields = ["id", "week_start", "generated_at", "items"]
         read_only_fields = ["id", "generated_at"]
+
+
+class WeeklyMarketResponseSerializer(serializers.Serializer):
+    data = WeeklyMarketSerializer()
+    message = serializers.CharField()
+
+
+class BaseFoodListResponseSerializer(serializers.Serializer):
+    data = BaseFoodSerializer(many=True)
+    message = serializers.CharField()
+
+
+class MarketItemResponseSerializer(serializers.Serializer):
+    data = MarketItemSerializer()
+    message = serializers.CharField()

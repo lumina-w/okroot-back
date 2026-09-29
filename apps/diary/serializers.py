@@ -188,6 +188,16 @@ class DayMealCreateResponseSerializer(serializers.Serializer):
     message = serializers.CharField()
 
 
+class DayLogResponseSerializer(serializers.Serializer):
+    data = DayLogSerializer()
+    message = serializers.CharField()
+
+
+class MealEntryResponseSerializer(serializers.Serializer):
+    data = MealEntrySerializer()
+    message = serializers.CharField()
+
+
 class WeekDaySerializer(serializers.Serializer):
     date = serializers.DateField()
     total_calories = serializers.IntegerField()
@@ -200,6 +210,11 @@ class WeekDaySerializer(serializers.Serializer):
 
 class WeekSummarySerializer(serializers.Serializer):
     days = WeekDaySerializer(many=True)
+
+
+class WeekSummaryResponseSerializer(serializers.Serializer):
+    data = WeekSummarySerializer()
+    message = serializers.CharField()
 
 
 class DailyHealthLogSerializer(serializers.ModelSerializer):

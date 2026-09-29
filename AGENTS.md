@@ -8,7 +8,7 @@ public API contract, see `docs/API.md`.
 
 OKroot is a nutrition PWA backend (Django 5 + DRF + PostgreSQL) for users
 with celiac disease, diabetes, and/or lactose intolerance. This repo is
-the API only; frontend lives in `wavival/root-web`. The codebase is
+the API only; frontend lives in `lumina-w/okroot-front`. The codebase is
 proprietary (see `LICENSE`) — not open source.
 
 ## Stack
@@ -20,7 +20,7 @@ proprietary (see `LICENSE`) — not open source.
 - Anthropic SDK for label scanning (`anthropic.Anthropic`)
 - Cloudinary for image storage
 - Stripe + MercadoPago for subscription payments (hosted checkout + signed webhooks)
-- WhiteNoise + Gunicorn on Railway; `DatabaseCache` for shared throttle counters
+- WhiteNoise + Gunicorn behind Nginx on a Hostinger VPS; `DatabaseCache` for shared throttle counters
 - django-axes (5 fails / 10 min IP lockout on `/api/auth/login/`)
 - DRF throttling: 20/h anon, 200/h user
 - Ruff for lint + format (no black / isort / flake8)
@@ -67,7 +67,7 @@ make lint-fix                # ruff check . --fix && ruff format .
 # Recipes seed
 python manage.py seed_recipes
 
-# Subscriptions: downgrade expired Pro plans (Railway cron)
+# Subscriptions: downgrade expired Pro plans (VPS cron)
 python manage.py expire_subscriptions
 ```
 
@@ -116,8 +116,12 @@ migrations — investigate drift.
 - `config/settings/production.py` — production hardening lives here. Do
   not lower SSL/HSTS settings, drop `SECURE_PROXY_SSL_HEADER`, or relax
   CORS without explicit ask.
-- `railway.json` — authoritative deploy config (build, predeploy,
-  start, health check). Keep it consistent with the `Procfile`.
+- `docker-compose.prod.yml`, `Dockerfile.prod`, and `nginx/nginx.prod.conf`
+  are the authoritative staging and production deployment files. Images are
+  built in CI; the VPS only pulls immutable GHCR digests. Host Nginx terminates
+  TLS and proxies the isolated Compose projects on loopback ports.
+- `docs/DEPLOYMENT.md` is the staging and production setup, verification,
+  rollback, and maintenance runbook.
 - `CLAUDE.md` and `AGENTS.md` themselves — only update when the user
   asks for a doc pass or when architectural state genuinely changes.
 - `.env` — never commit. `.env.example` is the canonical template.

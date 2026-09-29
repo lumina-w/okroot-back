@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
+    "drf_spectacular_sidecar",
     "corsheaders",
     "apps.users",
     "apps.scanner",
@@ -128,6 +129,9 @@ SPECTACULAR_SETTINGS = {
         "disease, diabetes, and/or lactose intolerance."
     ),
     "VERSION": "0.1.0",
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+    "REDOC_DIST": "SIDECAR",
     "ENUM_NAME_OVERRIDES": {
         "ActivityLevelEnum": "apps.users.models.User.ACTIVITY_CHOICES",
         "FitGoalEnum": "apps.users.models.User.FIT_GOAL_CHOICES",
@@ -175,21 +179,22 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="OKroot <no-reply@okroot.
 # from the querystring and POSTs them to /api/auth/password-reset-confirm/.
 FRONTEND_PASSWORD_RESET_URL = env(
     "FRONTEND_PASSWORD_RESET_URL",
-    default="https://app.okroot.co/root/reset-password",
+    default="https://app.okroot.co/reset-password",
 )
 
 # Frontend URL the email-confirmation email links to. The PWA reads ?uid &
 # ?token and POSTs them to /api/auth/confirm-email/.
 FRONTEND_EMAIL_CONFIRM_URL = env(
     "FRONTEND_EMAIL_CONFIRM_URL",
-    default="https://app.okroot.co/root/confirm-email",
+    default="https://app.okroot.co/confirm-email",
 )
 
 # How long an email-confirmation token stays valid, in seconds. 24h default.
 EMAIL_CONFIRMATION_TIMEOUT = env.int("EMAIL_CONFIRMATION_TIMEOUT", default=60 * 60 * 24)
 
 # --- Payments (MercadoPago + Stripe) ---------------------------------------
-# Provider credentials. Set in Railway; never hardcoded. Defaults are empty so
+# Provider credentials. Set in the production environment; never hardcoded.
+# Defaults are empty so
 # the app imports without them — calls fail loudly only when actually used.
 MERCADOPAGO_ACCESS_TOKEN = env("MERCADOPAGO_ACCESS_TOKEN", default="")
 MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", default="")
@@ -204,11 +209,11 @@ PRO_PRICE_ARS = env.int("PRO_PRICE_ARS", default=4999)
 # MercadoPago webhook is registered against.
 PAYMENTS_SUCCESS_URL = env(
     "PAYMENTS_SUCCESS_URL",
-    default="https://app.okroot.co/root/payments/success",
+    default="https://app.okroot.co/payments/success",
 )
 PAYMENTS_CANCEL_URL = env(
     "PAYMENTS_CANCEL_URL",
-    default="https://app.okroot.co/root/payments/error",
+    default="https://app.okroot.co/payments/error",
 )
 PAYMENTS_WEBHOOK_BASE_URL = env(
     "PAYMENTS_WEBHOOK_BASE_URL", default="https://app.okroot.co"

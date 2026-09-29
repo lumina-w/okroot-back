@@ -63,6 +63,11 @@ class RecipeFavoriteResponseSerializer(serializers.Serializer):
     message = serializers.CharField()
 
 
+class RecipeResponseSerializer(serializers.Serializer):
+    data = RecipeSerializer()
+    message = serializers.CharField()
+
+
 class RecipeShoppingListItemSerializer(serializers.Serializer):
     name = serializers.CharField()
     quantity = serializers.CharField(required=False, allow_blank=True)

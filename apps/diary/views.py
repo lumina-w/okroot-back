@@ -10,10 +10,13 @@ from .serializers import (
     DailyHealthLogResponseSerializer,
     DailyHealthLogSerializer,
     DailyHealthLogWeekResponseSerializer,
+    DayLogResponseSerializer,
     DayLogSerializer,
     DayMealCreateResponseSerializer,
+    MealEntryResponseSerializer,
     MealEntrySerializer,
     MealEntryWriteSerializer,
+    WeekSummaryResponseSerializer,
     WeekSummarySerializer,
     get_requested_date,
 )
@@ -39,7 +42,7 @@ class DiaryAPIView(APIView):
 
 class DayLogView(DiaryAPIView):
     @extend_schema(
-        responses={200: DayLogSerializer},
+        responses={200: DayLogResponseSerializer},
         summary="Get or create day log for a date",
     )
     def get(self, request):
@@ -88,7 +91,7 @@ class DayLogView(DiaryAPIView):
 class MealEntryCreateView(DiaryAPIView):
     @extend_schema(
         request=MealEntryWriteSerializer,
-        responses={201: MealEntrySerializer},
+        responses={201: MealEntryResponseSerializer},
         summary="Create diary meal entry",
     )
     def post(self, request):
@@ -126,7 +129,7 @@ class MealEntryDetailView(DiaryAPIView):
         return entry, None
 
     @extend_schema(
-        responses={200: MealEntrySerializer},
+        responses={200: MealEntryResponseSerializer},
         summary="Get diary meal entry",
     )
     def get(self, request, pk):
@@ -142,7 +145,7 @@ class MealEntryDetailView(DiaryAPIView):
 
     @extend_schema(
         request=MealEntryWriteSerializer,
-        responses={200: MealEntrySerializer},
+        responses={200: MealEntryResponseSerializer},
         summary="Update diary meal entry",
     )
     def patch(self, request, pk):
@@ -175,7 +178,7 @@ class MealEntryDetailView(DiaryAPIView):
 
 class WeekSummaryView(DiaryAPIView):
     @extend_schema(
-        responses={200: WeekSummarySerializer},
+        responses={200: WeekSummaryResponseSerializer},
         summary="Get last 7 days diary summary",
     )
     def get(self, request):
