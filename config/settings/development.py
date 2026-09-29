@@ -16,6 +16,17 @@ DATABASES = {
 
 CORS_ALLOW_ALL_ORIGINS = True
 
+# Local auth emails must return to the local PWA. Production keeps the defaults
+# from base.py unless the environment overrides them.
+FRONTEND_PASSWORD_RESET_URL = env(
+    "FRONTEND_PASSWORD_RESET_URL",
+    default="http://localhost:5173/reset-password",
+)
+FRONTEND_EMAIL_CONFIRM_URL = env(
+    "FRONTEND_EMAIL_CONFIRM_URL",
+    default="http://localhost:5173/confirm-email",
+)
+
 # Disable axes in development/tests to avoid interference
 AXES_ENABLED = False
 

@@ -14,6 +14,7 @@ from .serializers import (
     RecipeRecommendationResponseSerializer,
     RecipeRecommendationSerializer,
     RecipeRecommendFilterSerializer,
+    RecipeResponseSerializer,
     RecipeSerializer,
     RecipeShoppingListResponseSerializer,
     ShoppingListItemCreateSerializer,
@@ -142,7 +143,7 @@ class RecipeRecommendView(RecipesAPIView):
 
 class RecipeDetailView(RecipesAPIView):
     @extend_schema(
-        responses={200: RecipeSerializer},
+        responses={200: RecipeResponseSerializer},
         summary="Get recipe detail",
     )
     def get(self, request, pk):

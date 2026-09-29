@@ -4,7 +4,7 @@
 
 Root is a nutrition PWA backend built with Django + DRF + PostgreSQL.
 Target users: people with celiac disease, diabetes, and/or lactose intolerance.
-This repo is the API only. Frontend lives in `wavival/root-web` (React + Vite).
+This repo is the API only. Frontend lives in `lumina-w/okroot-front` (React + Vite).
 
 ## Owner
 
@@ -21,7 +21,7 @@ The codebase is proprietary (see `LICENSE`); not open source.
 - Anthropic API for AI-powered label scanning
 - Cloudinary for image storage
 - Stripe + MercadoPago for subscription payments
-- Railway for production deployment
+- Docker, GHCR, Nginx and Hostinger for production deployment
 
 ## Project structure
 
@@ -88,7 +88,7 @@ letting a `DoesNotExist` turn into a 500.
 
 All endpoints require JWT unless explicitly stated otherwise. Public endpoints
 (no auth): `POST /api/auth/register/`, `POST /api/auth/login/`,
-`POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
+`POST /api/auth/google/`, `POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
 `POST /api/auth/password-reset-confirm/`, `POST /api/auth/confirm-email/`, and
 the two payment webhooks (`POST /api/payments/webhook/{stripe,mercadopago}/`,
 which authenticate by HMAC signature instead of JWT).
@@ -106,7 +106,7 @@ which authenticate by HMAC signature instead of JWT).
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `python manage.py test apps/` before any important commit (494 tests today)
+- Run `python manage.py test apps/` before any important commit (503 tests today)
 
 ### Linting and formatting
 
@@ -145,6 +145,7 @@ which authenticate by HMAC signature instead of JWT).
 ## Authentication
 
 - JWT via SimpleJWT
+- Google login verifies ID tokens server-side against `GOOGLE_CLIENT_ID`
 - Access token: 60 min
 - Refresh token: 7 days, rotates on use, blacklisted after rotation
 - Header format: `Authorization: Bearer <access_token>`
@@ -209,8 +210,24 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
   (a redelivery never grants a second period).
 - `activate_pro` mirrors the plan onto `User.is_pro` (a user-facing cache); the
   scanner quota keys off `Subscription.is_pro`.
-- `python manage.py expire_subscriptions` (Railway cron) downgrades expired Pro
+- `python manage.py expire_subscriptions` (VPS cron) downgrades expired Pro
   plans back to free.
+
+## CI runner: ephemeral `[self-hosted, build, lumina-w]`
+
+CI and automation jobs run on ephemeral JIT runners of the `lumina-w` org on the build VPS
+(VPS A). One listener (`gha-listener-lumina-w.service`, system user `gha-runner`, rootless
+Docker) registers a single-use runner per job inside a `--rm` container with no volumes, no
+host Docker socket, `cap-drop ALL` and `no-new-privileges`. One job at a time: jobs from every
+repo in the org share one queue. The shared workflows in `lumina-w/agents` get the runner
+through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
+
+| Moved to `[self-hosted, build, lumina-w]` | Still on `ubuntu-latest` | Why |
+|---|---|---|
+| `ci.yml` → `lint`, `migrations`, `test`; `cd-*.yml` → `test`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | `cd-*.yml` → `docker-publish` | Image build: pending the kaniko design (builds without a Docker daemon) |
+
+A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
+`container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
 
 ## Git
 
@@ -303,19 +320,25 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 - Phase 3 ✅ — Monetization: Payments backend (apps/payments — Subscription
   model, MercadoPago + Stripe checkout, signed webhooks, free/Pro plan limits,
   monthly scan quota, auto-downgrade via `expire_subscriptions`). Scanner v2
-  (brand + macros parsing + unreadable reasons). Frontend deploy integration ⏳.
+  (brand + macros parsing + unreadable reasons). Frontend deploy integration ✅.
 
 ## Deployment target
 
-- Platform: Railway. `railway.json` is authoritative over the `Procfile`.
-- Environment variables set in the Railway dashboard — never in code.
-- Predeploy: `migrate --noinput && createcachetable`. Start: `collectstatic
-  --noinput && gunicorn config.wsgi:application --workers 2 --bind 0.0.0.0:$PORT`.
+- Platform: Hostinger VPS with Docker Compose. CI builds and scans the separate
+  `okroot-front` and `okroot-back` images, pushes immutable digests to GHCR, and
+  the VPS only pulls them. No application image is built on the VPS.
+- Environment variables live in the untracked VPS `.env` file, never in code.
+- Deploy: pull both application images, back up PostgreSQL, run `migrate
+  --noinput` and `createcachetable`, then recreate the Compose services.
 - Health check: `/api/schema/`.
 - Production trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`) behind
-  Railway's TLS proxy, and uses `DatabaseCache` (the `django_cache` table) so DRF
+  Nginx, and uses `DatabaseCache` (the `django_cache` table) so DRF
   throttle counters are shared across Gunicorn workers.
 - Static files: WhiteNoise (`CompressedManifestStaticFilesStorage`).
+- Runbook: `docs/DEPLOYMENT.md`. Staging and production use isolated Compose
+  projects behind host Nginx. `ops/validate-production.sh` must pass before any
+  deploy; `ops/deploy-front.sh` restores the previous frontend digest if the
+  internal health check fails.
 
 ## Offline-first sync
 

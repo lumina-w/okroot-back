@@ -1,0 +1,17 @@
+__pycache__
+*.pyc
+*.pyo
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+*.sqlite3
+.venv
+venv
+logs
+.pytest_cache
+.ruff_cache
+staticfiles
+node_modules
+.claude

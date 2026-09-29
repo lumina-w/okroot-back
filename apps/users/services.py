@@ -5,11 +5,75 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from google.auth.exceptions import TransportError
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token as google_id_token
 
 from .models import User
 from .tokens import email_confirmation_token_generator
 
 logger = logging.getLogger(__name__)
+
+
+class GoogleAuthenticationError(Exception):
+    """Raised when a Google credential cannot be trusted."""
+
+
+class GoogleAuthenticationUnavailable(GoogleAuthenticationError):
+    """Raised when Google authentication cannot be reached or configured."""
+
+
+def authenticate_google_user(*, credential):
+    """Verify a Google ID token and return the matching local user."""
+    if not settings.GOOGLE_CLIENT_ID:
+        logger.error("google_auth.missing_client_id")
+        raise GoogleAuthenticationUnavailable(
+            "Google authentication is not configured."
+        )
+
+    try:
+        claims = google_id_token.verify_oauth2_token(
+            credential,
+            google_requests.Request(),
+            settings.GOOGLE_CLIENT_ID,
+        )
+    except TransportError as exc:
+        logger.warning("google_auth.provider_unavailable")
+        raise GoogleAuthenticationUnavailable(
+            "Google authentication is temporarily unavailable."
+        ) from exc
+    except ValueError as exc:
+        logger.info("google_auth.invalid_credential")
+        raise GoogleAuthenticationError("Invalid Google credential.") from exc
+
+    email = claims.get("email")
+    if not email or claims.get("email_verified") is not True:
+        raise GoogleAuthenticationError("Google email is not verified.")
+
+    name = (claims.get("name") or email.split("@", 1)[0]).strip()
+    user = User.objects.filter(email__iexact=email).first()
+    if user is None:
+        user = User.objects.create_user(
+            email=email,
+            name=name,
+            password=None,
+            is_email_verified=True,
+        )
+        logger.info("google_auth.user_created user_id=%s", user.pk)
+        return user
+
+    update_fields = []
+    if not user.is_email_verified:
+        user.is_email_verified = True
+        update_fields.append("is_email_verified")
+    if not user.name and name:
+        user.name = name
+        update_fields.append("name")
+    if update_fields:
+        user.save(update_fields=update_fields)
+
+    logger.info("google_auth.success user_id=%s", user.pk)
+    return user
 
 
 def send_email_confirmation(*, user):
@@ -24,10 +88,10 @@ def send_email_confirmation(*, user):
     confirm_link = f"{settings.FRONTEND_EMAIL_CONFIRM_URL}?uid={uidb64}&token={token}"
 
     send_mail(
-        subject="Confirmá tu email — Root",
+        subject="Confirmá tu email · OKroot",
         message=(
             f"Hola {user.name},\n\n"
-            "¡Bienvenido/a a Root! Para activar tu cuenta confirmá tu email "
+            "¡Bienvenido/a a OKroot! Para activar tu cuenta confirmá tu email "
             f"entrando a este link:\n\n{confirm_link}\n\n"
             "El link vence en 24 horas. Si no creaste esta cuenta, ignorá "
             "este mensaje."
@@ -83,7 +147,7 @@ def request_password_reset(*, email):
     reset_link = f"{settings.FRONTEND_PASSWORD_RESET_URL}?uid={uidb64}&token={token}"
 
     send_mail(
-        subject="Restablecé tu contraseña — Root",
+        subject="Restablecé tu contraseña · OKroot",
         message=(
             f"Hola {user.name},\n\n"
             "Recibimos un pedido para restablecer tu contraseña. Entrá a este "

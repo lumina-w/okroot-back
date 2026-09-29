@@ -1,6 +1,6 @@
 """Downgrade Pro subscriptions whose billing period has ended.
 
-Run on a schedule (Railway cron, e.g. daily):
+Run on a schedule (system cron, e.g. daily):
 
     python manage.py expire_subscriptions
 

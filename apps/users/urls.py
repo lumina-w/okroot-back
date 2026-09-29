@@ -11,6 +11,7 @@ urlpatterns = [
         name="auth-confirm-email",
     ),
     path("login/", views.LoginView.as_view(), name="auth-login"),
+    path("google/", views.GoogleAuthView.as_view(), name="auth-google"),
     path("refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
     path("logout/", views.LogoutView.as_view(), name="auth-logout"),
     path(
