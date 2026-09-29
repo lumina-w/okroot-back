@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
 from django.test import override_settings
@@ -9,6 +11,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
 from apps.users.models import User, UserTrigger
+from apps.users.services import GoogleAuthenticationError
 from apps.users.utils import calculate_calorie_target, calculate_tdee
 
 
@@ -99,6 +102,44 @@ class LoginViewTest(APITestCase):
                 "password": "testpass123",
             },
         )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class GoogleAuthViewTest(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="google@example.com",
+            name="Google User",
+            password=None,
+            is_email_verified=True,
+        )
+
+    @patch("apps.users.views.authenticate_google_user")
+    def test_google_auth_success(self, authenticate_google_user):
+        authenticate_google_user.return_value = self.user
+
+        response = self.client.post(
+            "/api/auth/google/", {"credential": "google-id-token"}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+        self.assertEqual(response.data["user"]["email"], self.user.email)
+        authenticate_google_user.assert_called_once_with(credential="google-id-token")
+
+    def test_google_auth_requires_credential(self):
+        response = self.client.post("/api/auth/google/", {})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @patch("apps.users.views.authenticate_google_user")
+    def test_google_auth_rejects_invalid_credential(self, authenticate_google_user):
+        authenticate_google_user.side_effect = GoogleAuthenticationError(
+            "Invalid Google credential."
+        )
+
+        response = self.client.post("/api/auth/google/", {"credential": "invalid"})
+
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
 

@@ -143,7 +143,7 @@ def _validate_image(image_base64: str, media_type: str) -> None:
 
 def build_system_prompt(user, personal_triggers=None) -> str:
     lines = [
-        "Sos Root, un asistente de nutrición personalizado.",
+        "Sos OKroot, un asistente de nutrición personalizado.",
         "Analizás etiquetas de productos alimenticios para personas con restricciones alimentarias.",
         "Respondé siempre en español.",
         "",

@@ -254,7 +254,7 @@ def create_mercadopago_checkout(*, user, plan):
     preference = {
         "items": [
             {
-                "title": "Root Pro",
+                "title": "OKroot Pro",
                 "quantity": 1,
                 "unit_price": float(settings.PRO_PRICE_ARS),
                 "currency_id": MERCADOPAGO_CURRENCY,
@@ -301,7 +301,7 @@ def create_stripe_checkout(*, user, plan):
             {
                 "price_data": {
                     "currency": STRIPE_CURRENCY,
-                    "product_data": {"name": "Root Pro"},
+                    "product_data": {"name": "OKroot Pro"},
                     "unit_amount": _pro_price_cents(),
                     "recurring": {"interval": "month"},
                 },
@@ -493,12 +493,12 @@ def downgrade_expired_subscriptions():
 def _notify_expired(user):
     try:
         send_mail(
-            subject="Tu suscripción Pro expiró — Root",
+            subject="Tu suscripción Pro expiró · OKroot",
             message=(
                 f"Hola {user.name},\n\n"
                 "Tu suscripción Pro venció y tu cuenta volvió al plan gratuito. "
                 "Para seguir con escaneos ilimitados, renovala desde la app.\n\n"
-                "¡Gracias por usar Root!"
+                "¡Gracias por usar OKroot!"
             ),
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[user.email],

@@ -9,7 +9,7 @@ __all__ = ["Command", "RECIPES", "_has_specialty", "seed_recipes"]
 
 
 class Command(BaseCommand):
-    help = "Seed the curated Root recipe catalog (idempotent)."
+    help = "Seed the curated OKroot recipe catalog (idempotent)."
 
     def handle(self, *args, **options):
         created = seed_recipes(Recipe)

@@ -16,6 +16,7 @@ from .serializers import (
     EmailConfirmationSerializer,
     EmptyDataResponseSerializer,
     ErrorResponseSerializer,
+    GoogleAuthSerializer,
     LoginSerializer,
     LogoutSerializer,
     OnboardingSerializer,
@@ -31,6 +32,9 @@ from .serializers import (
     UserTriggerSerializer,
 )
 from .services import (
+    GoogleAuthenticationError,
+    GoogleAuthenticationUnavailable,
+    authenticate_google_user,
     confirm_email,
     confirm_password_reset,
     request_password_reset,
@@ -126,6 +130,45 @@ class LoginView(APIView):
                 },
                 status=status.HTTP_401_UNAUTHORIZED,
             )
+        return Response(_token_response(user))
+
+
+class GoogleAuthView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        request=GoogleAuthSerializer,
+        responses={
+            200: TokenResponseSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+            503: ErrorResponseSerializer,
+        },
+        summary="Log in or register with a Google ID token",
+    )
+    def post(self, request):
+        serializer = GoogleAuthSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid request", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            user = authenticate_google_user(
+                credential=serializer.validated_data["credential"]
+            )
+        except GoogleAuthenticationUnavailable as exc:
+            return Response(
+                {"error": "Google authentication failed", "detail": str(exc)},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        except GoogleAuthenticationError as exc:
+            return Response(
+                {"error": "Google authentication failed", "detail": str(exc)},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         return Response(_token_response(user))
 
 

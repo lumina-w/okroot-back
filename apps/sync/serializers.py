@@ -41,14 +41,15 @@ class PendingOperationSerializer(serializers.ModelSerializer):
 
 
 class BatchSyncedItemSerializer(serializers.Serializer):
+    index = serializers.IntegerField()
     idempotency_key = serializers.UUIDField()
     type = serializers.CharField()
-    entity_id = serializers.IntegerField(required=False, allow_null=True)
+    result = serializers.DictField(required=False, allow_null=True)
 
 
 class BatchFailedItemSerializer(serializers.Serializer):
+    index = serializers.IntegerField()
     idempotency_key = serializers.UUIDField()
-    type = serializers.CharField()
     error = serializers.CharField()
 
 

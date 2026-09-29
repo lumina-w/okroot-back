@@ -9,7 +9,11 @@ from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
 from apps.payments.services import ScanQuotaExceeded, check_scan_quota
 
 from .models import ScanEntry
-from .serializers import ScanEntryCreateSerializer, ScanEntrySerializer
+from .serializers import (
+    ScanEntryCreateSerializer,
+    ScanEntryResponseSerializer,
+    ScanEntrySerializer,
+)
 from .services import analyze_scan_image
 
 
@@ -33,7 +37,7 @@ def _quota_exceeded_response():
 class ScanAnalyzeView(APIView):
     @extend_schema(
         request=ScanEntryCreateSerializer,
-        responses={201: ScanEntrySerializer},
+        responses={201: ScanEntryResponseSerializer},
         summary="Analyze a food label image",
     )
     def post(self, request):
@@ -99,7 +103,7 @@ class ScanEntryDetailView(APIView):
     serializer_class = ScanEntrySerializer
 
     @extend_schema(
-        responses={200: ScanEntrySerializer, 403: None, 404: None},
+        responses={200: ScanEntryResponseSerializer, 403: None, 404: None},
         summary="Get a scan entry detail",
     )
     def get(self, request, pk):

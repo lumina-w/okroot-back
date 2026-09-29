@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: Root API
+  title: OKroot API
   version: 0.1.0
-  description: Django REST API for Root, a nutrition PWA for people with celiac disease,
-    diabetes, and/or lactose intolerance.
+  description: Django REST API for OKroot, a nutrition PWA for people with celiac
+    disease, diabetes, and/or lactose intolerance.
 paths:
   /api/auth/confirm-email/:
     post:
@@ -34,6 +34,52 @@ paths:
                 $ref: '#/components/schemas/EmptyDataResponse'
           description: ''
         '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/google/:
+    post:
+      operationId: auth_google_create
+      summary: Log in or register with a Google ID token
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleAuth'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GoogleAuth'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GoogleAuth'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '503':
           content:
             application/json:
               schema:
@@ -422,7 +468,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DayLog'
+                $ref: '#/components/schemas/DayLogResponse'
           description: ''
     post:
       operationId: diary_create
@@ -462,7 +508,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DayLog'
+                $ref: '#/components/schemas/DayLogResponse'
           description: ''
     post:
       operationId: diary_day_create
@@ -513,7 +559,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MealEntry'
+                $ref: '#/components/schemas/MealEntryResponse'
           description: ''
   /api/diary/entries/{id}/:
     get:
@@ -534,7 +580,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MealEntry'
+                $ref: '#/components/schemas/MealEntryResponse'
           description: ''
     patch:
       operationId: diary_entries_partial_update
@@ -565,7 +611,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MealEntry'
+                $ref: '#/components/schemas/MealEntryResponse'
           description: ''
     delete:
       operationId: diary_entries_destroy
@@ -657,7 +703,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WeekSummary'
+                $ref: '#/components/schemas/WeekSummaryResponse'
           description: ''
   /api/insights/glycemic/:
     get:
@@ -672,7 +718,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GlycemicResponse'
+                $ref: '#/components/schemas/GlycemicEnvelope'
           description: ''
         '403':
           content:
@@ -693,7 +739,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ShoppingListResponse'
+                $ref: '#/components/schemas/ShoppingListEnvelope'
           description: ''
   /api/insights/streak/:
     get:
@@ -708,7 +754,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StreakResponse'
+                $ref: '#/components/schemas/StreakEnvelope'
           description: ''
   /api/insights/water/:
     get:
@@ -723,7 +769,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WaterLog'
+                $ref: '#/components/schemas/WaterLogResponse'
           description: ''
     patch:
       operationId: insights_water_partial_update
@@ -748,14 +794,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WaterLog'
+                $ref: '#/components/schemas/WaterLogResponse'
           description: ''
         '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WaterLog'
-          description: ''
+          description: No response body
   /api/insights/weekly/:
     get:
       operationId: insights_weekly_retrieve
@@ -769,7 +811,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WeeklySummaryResponse'
+                $ref: '#/components/schemas/WeeklySummaryEnvelope'
           description: ''
   /api/market/:
     get:
@@ -785,11 +827,11 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/WeeklyMarket'
+                  $ref: '#/components/schemas/WeeklyMarketResponse'
           description: ''
   /api/market/base/:
     get:
-      operationId: market_base_list
+      operationId: market_base_retrieve
       tags:
       - market
       security:
@@ -799,9 +841,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/BaseFood'
+                $ref: '#/components/schemas/BaseFoodListResponse'
           description: ''
   /api/market/items/:
     post:
@@ -826,7 +866,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MarketItem'
+                $ref: '#/components/schemas/MarketItemResponse'
           description: ''
   /api/market/items/{id}/:
     put:
@@ -857,7 +897,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MarketItem'
+                $ref: '#/components/schemas/MarketItemResponse'
           description: ''
     patch:
       operationId: market_items_partial_update
@@ -887,7 +927,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MarketItem'
+                $ref: '#/components/schemas/MarketItemResponse'
           description: ''
     delete:
       operationId: market_items_destroy
@@ -916,7 +956,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WeeklyMarket'
+                $ref: '#/components/schemas/WeeklyMarketResponse'
           description: ''
   /api/payments/checkout/mercadopago/:
     post:
@@ -1129,7 +1169,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Recipe'
+                $ref: '#/components/schemas/RecipeResponse'
           description: ''
   /api/recipes/{id}/favorite/:
     post:
@@ -1384,7 +1424,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ScanEntry'
+                $ref: '#/components/schemas/ScanEntryResponse'
           description: ''
   /api/scanner/history/:
     get:
@@ -1422,7 +1462,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ScanEntry'
+                $ref: '#/components/schemas/ScanEntryResponse'
           description: ''
         '403':
           description: No response body
@@ -1674,20 +1714,32 @@ components:
       - default_unit
       - id
       - name
+    BaseFoodListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BaseFood'
+        message:
+          type: string
+      required:
+      - data
+      - message
     BatchFailedItem:
       type: object
       properties:
+        index:
+          type: integer
         idempotency_key:
           type: string
           format: uuid
-        type:
-          type: string
         error:
           type: string
       required:
       - error
       - idempotency_key
-      - type
+      - index
     BatchSyncRequest:
       type: object
       properties:
@@ -1724,20 +1776,32 @@ components:
     BatchSyncedItem:
       type: object
       properties:
+        index:
+          type: integer
         idempotency_key:
           type: string
           format: uuid
         type:
           type: string
-        entity_id:
-          type: integer
+        result:
+          type: object
+          additionalProperties: {}
           nullable: true
       required:
       - idempotency_key
+      - index
       - type
     BlankEnum:
       enum:
       - ''
+    CheckoutData:
+      type: object
+      properties:
+        checkout_url:
+          type: string
+          format: uri
+      required:
+      - checkout_url
     CheckoutRequest:
       type: object
       description: Body for both checkout endpoints. Only the Pro plan is purchasable.
@@ -1754,11 +1818,13 @@ components:
     CheckoutResponse:
       type: object
       properties:
-        checkout_url:
+        data:
+          $ref: '#/components/schemas/CheckoutData'
+        message:
           type: string
-          format: uri
       required:
-      - checkout_url
+      - data
+      - message
     ConditionEnum:
       enum:
       - celiac
@@ -1888,6 +1954,16 @@ components:
       - total_fat
       - total_fiber
       - total_protein
+    DayLogResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DayLog'
+        message:
+          type: string
+      required:
+      - data
+      - message
     DayMealCreateData:
       type: object
       properties:
@@ -1995,6 +2071,16 @@ components:
       - estimated_gl
       - has_recipe_data
       - total_carbs_g
+    GlycemicEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/GlycemicResponse'
+        message:
+          type: string
+      required:
+      - data
+      - message
     GlycemicError:
       type: object
       properties:
@@ -2022,6 +2108,13 @@ components:
       - days
       - weekly_avg_gl
       - weekly_classification
+    GoogleAuth:
+      type: object
+      properties:
+        credential:
+          type: string
+      required:
+      - credential
     Login:
       type: object
       properties:
@@ -2088,6 +2181,16 @@ components:
       - id
       - name
       - source
+    MarketItemResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/MarketItem'
+        message:
+          type: string
+      required:
+      - data
+      - message
     MarketItemWrite:
       type: object
       properties:
@@ -2191,6 +2294,16 @@ components:
       - recipe
       - synced_at
       - unit
+    MealEntryResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/MealEntry'
+        message:
+          type: string
+      required:
+      - data
+      - message
     MealEntryWrite:
       type: object
       properties:
@@ -2771,6 +2884,16 @@ components:
       required:
       - data
       - message
+    RecipeResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Recipe'
+        message:
+          type: string
+      required:
+      - data
+      - message
     RecipeShoppingListData:
       type: object
       properties:
@@ -2925,6 +3048,16 @@ components:
           nullable: true
       required:
       - image_base64
+    ScanEntryResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ScanEntry'
+        message:
+          type: string
+      required:
+      - data
+      - message
     ShoppingCategoryEnum:
       enum:
       - granos
@@ -2947,6 +3080,16 @@ components:
         * `bebidas` - Bebidas
         * `snacks` - Snacks
         * `otros` - Otros
+    ShoppingListEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ShoppingListResponse'
+        message:
+          type: string
+      required:
+      - data
+      - message
     ShoppingListItem:
       type: object
       description: Output representation of a persisted shopping-list item.
@@ -3123,6 +3266,16 @@ components:
         * `favorite` - De receta favorita
         * `diary` - De diario reciente
         * `custom` - Agregado por usuario
+    StreakEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StreakResponse'
+        message:
+          type: string
+      required:
+      - data
+      - message
     StreakResponse:
       type: object
       properties:
@@ -3451,6 +3604,16 @@ components:
       - goal_reached
       - id
       - percentage
+    WaterLogResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/WaterLog'
+        message:
+          type: string
+      required:
+      - data
+      - message
     WeekDay:
       type: object
       properties:
@@ -3494,6 +3657,16 @@ components:
             $ref: '#/components/schemas/WeekDay'
       required:
       - days
+    WeekSummaryResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/WeekSummary'
+        message:
+          type: string
+      required:
+      - data
+      - message
     WeeklyMarket:
       type: object
       properties:
@@ -3517,6 +3690,16 @@ components:
       - id
       - items
       - week_start
+    WeeklyMarketResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/WeeklyMarket'
+        message:
+          type: string
+      required:
+      - data
+      - message
     WeeklySummaryDay:
       type: object
       properties:
@@ -3541,6 +3724,16 @@ components:
       - skin_status
       - total_calories
       - total_protein
+    WeeklySummaryEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/WeeklySummaryResponse'
+        message:
+          type: string
+      required:
+      - data
+      - message
     WeeklySummaryResponse:
       type: object
       properties:

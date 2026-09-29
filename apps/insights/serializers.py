@@ -109,3 +109,28 @@ class WeeklySummaryResponseSerializer(serializers.Serializer):
     alerts = serializers.ListField(child=serializers.CharField())
     skin_alert = SkinAlertSerializer(allow_null=True)
     avg_glucose = serializers.FloatField(required=False, allow_null=True)
+
+
+class WeeklySummaryEnvelopeSerializer(serializers.Serializer):
+    data = WeeklySummaryResponseSerializer()
+    message = serializers.CharField()
+
+
+class StreakEnvelopeSerializer(serializers.Serializer):
+    data = StreakResponseSerializer()
+    message = serializers.CharField()
+
+
+class GlycemicEnvelopeSerializer(serializers.Serializer):
+    data = GlycemicResponseSerializer()
+    message = serializers.CharField()
+
+
+class WaterLogResponseSerializer(serializers.Serializer):
+    data = WaterLogSerializer()
+    message = serializers.CharField()
+
+
+class ShoppingListEnvelopeSerializer(serializers.Serializer):
+    data = ShoppingListResponseSerializer()
+    message = serializers.CharField()

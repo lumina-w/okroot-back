@@ -1,4 +1,4 @@
-"""Curated Root recipe seed data.
+"""Curated OKroot recipe seed data.
 
 Single source of truth for the recipe library. Consumed by both the
 ``seed_recipes`` management command and the data migration so the catalog
