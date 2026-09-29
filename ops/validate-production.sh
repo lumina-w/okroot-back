@@ -21,23 +21,8 @@ required=(
   COMPOSE_PROJECT_NAME
   OKROOT_DOMAIN
   OKROOT_HTTP_PORT
-  GOOGLE_CLIENT_ID
-  ANTHROPIC_API_KEY
-  CLOUDINARY_URL
-  EMAIL_BACKEND
-  EMAIL_HOST
-  EMAIL_HOST_USER
-  EMAIL_HOST_PASSWORD
-  DEFAULT_FROM_EMAIL
-  FRONTEND_PASSWORD_RESET_URL
-  FRONTEND_EMAIL_CONFIRM_URL
-  MERCADOPAGO_ACCESS_TOKEN
-  MERCADOPAGO_WEBHOOK_SECRET
-  STRIPE_SECRET_KEY
-  STRIPE_WEBHOOK_SECRET
-  PAYMENTS_SUCCESS_URL
-  PAYMENTS_CANCEL_URL
-  PAYMENTS_WEBHOOK_BASE_URL
+  OKROOT_DEPLOYMENT_ENV
+  OKROOT_EDGE_ALIAS
   FRONT_IMAGE_DIGEST
   BACK_IMAGE_DIGEST
 )
@@ -49,14 +34,37 @@ for name in "${required[@]}"; do
   fi
 done
 
-if grep -Eqi '=(replace-me|sha256:replace-|.*example\.apps\.googleusercontent\.com|sk-ant-\.\.\.|cloudinary://api_key:api_secret@cloud_name)' "$ENV_FILE"; then
-  echo "ERROR: $ENV_FILE still contains example production values" >&2
+deployment_env="$(sed -n 's/^OKROOT_DEPLOYMENT_ENV=//p' "$ENV_FILE" | tail -n 1)"
+if [[ "$deployment_env" != "staging" && "$deployment_env" != "production" ]]; then
+  echo "ERROR: OKROOT_DEPLOYMENT_ENV must be staging or production" >&2
   exit 1
 fi
 
-if grep -Eq '^EMAIL_BACKEND=django\.core\.mail\.backends\.console\.EmailBackend$' "$ENV_FILE"; then
-  echo "ERROR: production email cannot use the console backend" >&2
-  exit 1
+if [[ "$deployment_env" == "production" ]]; then
+  integration_required=(
+    GOOGLE_CLIENT_ID ANTHROPIC_API_KEY CLOUDINARY_URL EMAIL_BACKEND EMAIL_HOST
+    EMAIL_HOST_USER EMAIL_HOST_PASSWORD DEFAULT_FROM_EMAIL
+    FRONTEND_PASSWORD_RESET_URL FRONTEND_EMAIL_CONFIRM_URL
+    MERCADOPAGO_ACCESS_TOKEN MERCADOPAGO_WEBHOOK_SECRET STRIPE_SECRET_KEY
+    STRIPE_WEBHOOK_SECRET PAYMENTS_SUCCESS_URL PAYMENTS_CANCEL_URL
+    PAYMENTS_WEBHOOK_BASE_URL
+  )
+  for name in "${integration_required[@]}"; do
+    if ! grep -Eq "^${name}=.+$" "$ENV_FILE"; then
+      echo "ERROR: $name is missing or empty in $ENV_FILE" >&2
+      exit 1
+    fi
+  done
+
+  if grep -Eqi '=(replace-me|sha256:replace-|.*example\.apps\.googleusercontent\.com|sk-ant-\.\.\.|cloudinary://api_key:api_secret@cloud_name)' "$ENV_FILE"; then
+    echo "ERROR: $ENV_FILE still contains example production values" >&2
+    exit 1
+  fi
+
+  if grep -Eq '^EMAIL_BACKEND=django\.core\.mail\.backends\.console\.EmailBackend$' "$ENV_FILE"; then
+    echo "ERROR: production email cannot use the console backend" >&2
+    exit 1
+  fi
 fi
 
 domain="$(sed -n 's/^OKROOT_DOMAIN=//p' "$ENV_FILE" | tail -n 1)"
