@@ -6,6 +6,7 @@ Integration coverage of the ``analyze_scan_image`` pipeline lives in
 This file only covers ``build_system_prompt`` directly.
 """
 
+import anthropic
 from django.test import TestCase
 
 from apps.scanner.services import _parse_macros, build_system_prompt
@@ -100,3 +101,10 @@ class ParseMacrosTest(TestCase):
 
     def test_garbage_returns_none(self):
         self.assertIsNone(_parse_macros("totalmente ilegible"))
+
+
+class AnthropicClientCompatibilityTest(TestCase):
+    def test_client_builds_with_installed_httpx(self):
+        """Guards the anthropic/httpx pairing: a mismatch breaks every scan."""
+        client = anthropic.Anthropic(api_key="sk-ant-test", timeout=30.0)
+        self.assertIsNotNone(client)

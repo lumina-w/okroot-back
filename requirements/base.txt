@@ -11,6 +11,8 @@ Pillow==10.*
 cloudinary==1.40.*
 django-cloudinary-storage==0.3.*
 anthropic==0.30.*
+# anthropic 0.30 passes `proxies` to httpx, which httpx 0.28 removed.
+httpx<0.28
 django-axes==7.*
 stripe==15.*
 mercadopago==2.*
