@@ -235,8 +235,6 @@ A job can only move to the ephemeral runner if it needs no Docker daemon (`servi
 
 ### Shared git flow
 
-<!-- shared-git-flow:start -->
-
 @.claude/shared-git-flow.md
 
 <!-- shared-git-flow:end -->
