@@ -1,9 +1,11 @@
 import hashlib
 import hmac
 import json
+import time
 from datetime import timedelta
 from unittest.mock import patch
 
+from django.test import override_settings
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
@@ -226,6 +228,41 @@ class StripeWebhookViewTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.user.refresh_from_db()
         self.assertTrue(self.user.is_pro)
+
+    @override_settings(
+        STRIPE_SECRET_KEY="sk_test_x", STRIPE_WEBHOOK_SECRET="whsec_test"
+    )
+    def test_signed_event_parsed_by_real_stripe_activates_pro(self):
+        """Exercise the real stripe parser, whose events are not dicts."""
+        payload = json.dumps(
+            {
+                "id": "evt_1",
+                "object": "event",
+                "type": "checkout.session.completed",
+                "data": {
+                    "object": {
+                        "id": "cs_1",
+                        "object": "checkout.session",
+                        "client_reference_id": str(self.user.id),
+                        "subscription": "sub_real",
+                    }
+                },
+            }
+        )
+        timestamp = int(time.time())
+        digest = hmac.new(
+            b"whsec_test", f"{timestamp}.{payload}".encode(), hashlib.sha256
+        ).hexdigest()
+        response = self.client.post(
+            STRIPE_WEBHOOK_URL,
+            data=payload,
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE=f"t={timestamp},v1={digest}",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.is_pro)
+        self.assertEqual(self.user.subscription.external_subscription_id, "sub_real")
 
     @patch("apps.payments.services.stripe")
     def test_invalid_signature_returns_400(self, mock_stripe):
