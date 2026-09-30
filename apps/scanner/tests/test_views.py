@@ -385,6 +385,28 @@ class RiskLevelTests(APITestCase):
         self.assertIn("almidón modificado", entry.hidden_ingredients)
         self.assertIn("Contiene suero de leche", entry.analysis_text)
 
+    def test_analysis_requests_the_current_scan_model(self):
+        mock_message = MagicMock()
+        mock_message.content = [MagicMock(text="NOMBRE: Yogurt\nVEREDICTO: safe")]
+        mock_message.usage.input_tokens = 1
+        mock_message.usage.output_tokens = 1
+        mock_client = MagicMock()
+        mock_client.messages.create.return_value = mock_message
+
+        with patch(
+            "apps.scanner.services.anthropic.Anthropic", return_value=mock_client
+        ):
+            from apps.scanner.services import analyze_scan_image
+
+            analyze_scan_image(
+                user=self.user,
+                image_base64=VALID_JPEG_B64,
+                media_type="image/jpeg",
+            )
+
+        model = mock_client.messages.create.call_args.kwargs["model"]
+        self.assertEqual(model, "claude-sonnet-5-5")
+
 
 class TriggerIntegrationTests(APITestCase):
     """
