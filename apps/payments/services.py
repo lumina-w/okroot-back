@@ -406,9 +406,12 @@ def verify_and_parse_stripe_event(*, payload, sig_header):
     """
     client = _stripe()
     try:
-        return client.Webhook.construct_event(
+        event = client.Webhook.construct_event(
             payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
         )
+        # stripe>=15 returns StripeObject instances that are not dicts, so
+        # nested ``.get`` calls in process_stripe_webhook would raise.
+        return event.to_dict() if hasattr(event, "to_dict") else event
     except Exception as exc:  # ValueError (bad payload) or SignatureVerificationError
         logger.warning("payments.webhook.stripe.invalid_signature error=%s", exc)
         return None
