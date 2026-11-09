@@ -1,0 +1,115 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Plus, Upload } from "lucide-react";
+
+import { BackButton, Spinner, Alert } from "@/shared/ui";
+import { ShoppingListItem } from "@/features/shopping/components/ShoppingListItem";
+import { AddItemForm } from "@/features/shopping/components/AddItemForm";
+import { useShoppingItems } from "@/features/shopping/hooks/useShoppingItems";
+import { downloadShoppingTemplate } from "@/features/shopping/lib/shoppingCsv";
+import { usePageTitle } from "@/shared/lib/usePageTitle";
+import { isApiError } from "@/shared/api";
+
+export default function ShoppingList() {
+  usePageTitle("Mi lista");
+  const {
+    visibleItems: visible,
+    weekNumber,
+    isLoading: loading,
+    isError,
+    error,
+    toggleChecked,
+    updateQuantity,
+    removeItem,
+  } = useShoppingItems();
+
+  const [addOpen, setAddOpen] = useState(false);
+
+  const errMsg =
+    isError && error && isApiError(error)
+      ? error.message
+      : isError
+        ? "No se pudo cargar la lista."
+        : null;
+
+  const checkedCount = visible.filter((i) => i.checked).length;
+
+  return (
+    <div className="screen min-h-dvh pb-[120px]">
+      <div className="flex flex-col gap-4 px-5 pt-14">
+        <BackButton label="Volver" className="self-start" />
+
+        <h1 className="m-0 font-display text-title-detail font-extrabold text-ink">
+          Mi lista
+        </h1>
+
+        {/* Actions: manual add · CSV upload */}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setAddOpen((o) => !o)}
+            aria-expanded={addOpen}
+            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary font-sans text-body font-semibold text-white transition-colors duration-200 hover:bg-primary-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          >
+            <Plus size={16} strokeWidth={2} aria-hidden="true" />
+            Agregar ítem
+          </button>
+          <Link
+            to="/shopping-list/upload"
+            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full border border-line bg-white font-sans text-body font-semibold text-primary transition-[border-color,transform] duration-200 hover:border-primary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <Upload size={16} strokeWidth={1.8} aria-hidden="true" />
+            Subir CSV
+          </Link>
+        </div>
+
+        {addOpen && <AddItemForm onAdded={() => setAddOpen(false)} />}
+
+        <div className="flex items-center justify-between">
+          <span className="font-sans text-body-sm text-muted">
+            {!loading && visible.length > 0
+              ? `${checkedCount} de ${visible.length} comprados · Semana ${weekNumber}`
+              : ""}
+          </span>
+          <button
+            type="button"
+            onClick={downloadShoppingTemplate}
+            className="rounded-full font-sans text-label font-semibold text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            Descargar plantilla
+          </button>
+        </div>
+
+        {loading && (
+          <div className="flex justify-center py-10">
+            <Spinner size={32} />
+          </div>
+        )}
+
+        {!loading && errMsg && <Alert variant="destructive">{errMsg}</Alert>}
+
+        {!loading && !errMsg && visible.length === 0 && (
+          <div className="rounded-card border border-line bg-white">
+            <p className="m-0 p-6 text-center font-sans text-body-sm text-muted">
+              Todavía no tienes ítems. Agrega uno o sube un CSV.
+            </p>
+          </div>
+        )}
+
+        {!loading && visible.length > 0 && (
+          <ul className="m-0 list-none overflow-hidden rounded-card border border-line bg-white p-0">
+            {visible.map((item) => (
+              <ShoppingListItem
+                key={item.id}
+                item={item}
+                onToggleChecked={(id) => void toggleChecked(id)}
+                onUpdateQuantity={(id, q) => void updateQuantity(id, q)}
+                onRemove={(id) => void removeItem(id)}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

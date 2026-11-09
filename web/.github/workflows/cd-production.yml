@@ -1,0 +1,124 @@
+name: CD Images and Deployment
+
+on:
+  push:
+    branches: [stg, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, typecheck, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Validate production build configuration
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          OKROOT_BACK_DISPATCH_TOKEN: ${{ secrets.OKROOT_BACK_DISPATCH_TOKEN }}
+          EXPECTED_API_BASE_URL: ${{ github.ref_name == 'main' && 'https://app.okroot.co/api' || 'https://stg.okroot.co/api' }}
+          DEPLOY_ENABLED: ${{ vars.DEPLOY_ENABLED }}
+        run: |
+          if [[ "$VITE_API_BASE_URL" != "$EXPECTED_API_BASE_URL" ]]; then
+            echo "::error::VITE_API_BASE_URL must be $EXPECTED_API_BASE_URL"
+            exit 1
+          fi
+          if [[ "$DEPLOY_ENABLED" == "true" && -z "$OKROOT_BACK_DISPATCH_TOKEN" ]]; then
+            echo "::error::OKROOT_BACK_DISPATCH_TOKEN is not configured"
+            exit 1
+          fi
+      - run: pnpm build
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+
+  docker-publish:
+    name: Build, scan and push image to GHCR
+    needs: [verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ github.ref_name }}-${{ github.sha }}
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL }}
+            VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID }}
+            VITE_APP_ENV=${{ github.ref_name == 'main' && 'production' || 'staging' }}
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: Push image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL }}
+            VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID }}
+            VITE_APP_ENV=${{ github.ref_name == 'main' && 'production' || 'staging' }}
+
+      - name: Notify backend of the new image
+        if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.OKROOT_BACK_DISPATCH_TOKEN }}
+          repository: lumina-w/okroot-back
+          event-type: front-image-updated
+          client-payload: |-
+            {"image_digest": "${{ steps.build.outputs.digest }}", "environment": "${{ github.ref_name == 'main' && 'production' || 'staging' }}"}
