@@ -1,0 +1,307 @@
+---
+import { EARLY_ACCESS_SPOTS } from "@/lib/consts";
+---
+
+<section id="lista-de-espera" class="px-5 py-12 sm:px-6 lg:py-20">
+  <div class="reveal mx-auto w-full max-w-[1200px]" data-waitlist>
+    <div
+      class="overflow-hidden rounded-[32px] border p-8 sm:p-12"
+      style="background:var(--root-violet-soft);border-color:var(--root-violet-mist)"
+    >
+      {/* Success state — hidden until the submit resolves */}
+      <div data-wl-success hidden class="py-8 text-center">
+        <div
+          class="mx-auto flex h-16 w-16 items-center justify-center rounded-full text-3xl text-white"
+          style="background:var(--root-violet)"
+          aria-hidden
+        >
+          ✓
+        </div>
+        <h2
+          class="mt-6 font-display font-extrabold leading-tight tracking-[-0.035em]"
+          style="font-size:clamp(1.75rem, 3.5vw, 2.5rem);color:var(--root-ink)"
+        >
+          Ya estás dentro.
+        </h2>
+        <p class="mt-3 text-[17px] leading-relaxed" style="color:var(--root-mute)">
+          Te avisamos cuando abra acceso.
+        </p>
+      </div>
+
+      {/* Form state */}
+      <div data-wl-form-wrap>
+        <div class="text-center">
+          <h2
+            class="font-display font-extrabold leading-[1.05] tracking-[-0.04em]"
+            style="font-size:clamp(2rem, 4.5vw, 3.25rem);color:var(--root-ink)"
+          >
+            Quiero acceso <span style="font-style:italic;color:var(--root-violet-deep)">anticipado</span>
+          </h2>
+          <p
+            class="mx-auto mt-4 max-w-[460px] text-[17px] leading-relaxed"
+            style="color:var(--root-mute)"
+          >
+            Entra a la lista de espera. Te escribimos cuando abramos los primeros cupos.
+          </p>
+
+          {
+            EARLY_ACCESS_SPOTS > 0 && (
+              <div
+                class="mx-auto mt-5 inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold"
+                style="background:#fff;color:var(--root-purple);border:1px solid var(--root-violet-mist)"
+              >
+                <span class="relative flex h-2 w-2">
+                  <span
+                    class="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                    style="background:var(--root-violet)"
+                  />
+                  <span
+                    class="relative inline-flex h-2 w-2 rounded-full"
+                    style="background:var(--root-violet)"
+                  />
+                </span>
+                Solo quedan {EARLY_ACCESS_SPOTS} cupos de acceso anticipado
+              </div>
+            )
+          }
+
+        </div>
+
+        <form data-wl-form class="mx-auto mt-9 max-w-[460px]" novalidate>
+          {/* Name */}
+          <label for="wl-name" class="block text-sm font-semibold" style="color:var(--root-ink)">
+            Nombre <span aria-hidden="true" style="color:var(--root-danger)">*</span>
+          </label>
+          <input
+            id="wl-name"
+            name="name"
+            type="text"
+            required
+            autocomplete="name"
+            placeholder="Tu nombre"
+            aria-describedby="wl-error"
+            class="mt-2 w-full rounded-2xl px-4 py-3.5 text-[15px] outline-none transition-colors focus:border-[var(--root-violet)]"
+            style="background:#fff;border:2px solid var(--root-line-strong);color:var(--root-ink)"
+          />
+
+          {/* Email */}
+          <label for="wl-email" class="mt-6 block text-sm font-semibold" style="color:var(--root-ink)">
+            Correo <span aria-hidden="true" style="color:var(--root-danger)">*</span>
+          </label>
+          <input
+            id="wl-email"
+            name="email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="tu@correo.com"
+            aria-describedby="wl-error"
+            class="mt-2 w-full rounded-2xl px-4 py-3.5 text-[15px] outline-none transition-colors focus:border-[var(--root-violet)]"
+            style="background:#fff;border:2px solid var(--root-line-strong);color:var(--root-ink)"
+          />
+
+          {/* Honeypot anti-spam: off-screen for people, bots fill it */}
+          <div class="wl-hp" aria-hidden="true">
+            <label for="wl-website">No llenar este campo</label>
+            <input
+              id="wl-website"
+              name="website"
+              type="text"
+              tabindex="-1"
+              autocomplete="off"
+            />
+          </div>
+
+          {/* Consent (required) */}
+          <label
+            for="wl-consent"
+            class="mt-6 flex cursor-pointer items-start gap-3 text-[14px] leading-relaxed"
+            style="color:var(--root-ink-2)"
+          >
+            <input
+              id="wl-consent"
+              name="consent"
+              type="checkbox"
+              required
+              aria-describedby="wl-error"
+              class="mt-0.5 h-4 w-4 shrink-0 accent-[var(--root-violet)]"
+            />
+            <span>
+              Acepto la{" "}
+              <a
+                href="/privacidad/"
+                target="_blank"
+                rel="noopener"
+                class="font-semibold underline"
+                style="color:var(--root-violet-deep)"
+                >Política de privacidad<span class="sr-only">
+                  (abre en una pestaña nueva)</span
+                ></a
+              >{" "}
+              y la{" "}
+              <a
+                href="/habeas-data/"
+                target="_blank"
+                rel="noopener"
+                class="font-semibold underline"
+                style="color:var(--root-violet-deep)"
+                >Política de Habeas Data<span class="sr-only">
+                  (abre en una pestaña nueva)</span
+                ></a
+              >.{" "}
+              <span aria-hidden="true" style="color:var(--root-danger)">*</span>
+            </span>
+          </label>
+
+          {/* Submit */}
+          <button type="submit" data-wl-submit class="btn btn-primary btn-lg mt-7 w-full">
+            Quiero comer sin adivinar
+          </button>
+
+          <p
+            id="wl-error"
+            data-wl-error
+            hidden
+            role="alert"
+            class="mt-3 text-center text-[13px]"
+            style="color:var(--root-danger)"
+          >
+            Algo falló. Intenta de nuevo en un momento.
+          </p>
+
+          <p
+            class="mt-4 text-center text-[12.5px] leading-relaxed"
+            style="color:var(--root-faint)"
+          >
+            Sin spam. Sin tarjeta. Solo te escribimos cuando hay algo que vale.
+          </p>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // Posts to the own backend /api/lead (Vercel Function, api/lead.ts), which
+  // stores the signup server-side in the shared Supabase table public.leads.
+  // No Supabase key or URL ever reaches the browser. The server sets product
+  // and consent_at itself; the form shows success only when the API says the
+  // signup is stored (or was already there).
+  // Re-inicializa en la carga inicial y tras cada navegación SPA.
+  document.addEventListener("astro:page-load", () => {
+  const root = document.querySelector<HTMLElement>("[data-waitlist]");
+  if (root) {
+    const form = root.querySelector<HTMLFormElement>("[data-wl-form]")!;
+    const submit = root.querySelector<HTMLButtonElement>("[data-wl-submit]")!;
+    const errEl = root.querySelector<HTMLElement>("[data-wl-error]")!;
+    const formWrap = root.querySelector<HTMLElement>("[data-wl-form-wrap]")!;
+    const success = root.querySelector<HTMLElement>("[data-wl-success]")!;
+
+    type WaitlistPayload = {
+      name: string;
+      email: string;
+      consent: boolean;
+      website: string;
+      source: string;
+    };
+
+    async function joinWaitlist(payload: WaitlistPayload) {
+      const res = await fetch("/api/lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      // A repeated email answers 200 with duplicate: true: "you're already in".
+      if (!res.ok) throw new Error(`/api/lead ${res.status}`);
+    }
+
+    const input = form.elements.namedItem("email") as HTMLInputElement;
+    const nameInput = form.elements.namedItem("name") as HTMLInputElement;
+    const consentInput = form.elements.namedItem("consent") as HTMLInputElement;
+    const honeypot = form.elements.namedItem("website") as HTMLInputElement;
+
+    function showError(msg: string, field?: HTMLInputElement) {
+      errEl.textContent = msg;
+      errEl.hidden = false;
+      field?.setAttribute("aria-invalid", "true");
+    }
+    function clearError() {
+      errEl.hidden = true;
+      input.removeAttribute("aria-invalid");
+      nameInput.removeAttribute("aria-invalid");
+      consentInput.removeAttribute("aria-invalid");
+    }
+    input.addEventListener("input", clearError);
+    nameInput.addEventListener("input", clearError);
+    consentInput.addEventListener("change", clearError);
+
+    let loading = false;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (loading) return;
+
+      const name = nameInput.value.trim();
+      const email = input.value.trim();
+
+      // All fields required. `novalidate` disables the native bubble, so we
+      // surface each error in the live region instead.
+      if (!name) {
+        showError("Escribe tu nombre para continuar.", nameInput);
+        nameInput.focus();
+        return;
+      }
+      if (!email || !input.checkValidity()) {
+        showError("Escribe un correo válido para continuar.", input);
+        input.focus();
+        return;
+      }
+      if (!consentInput.checked) {
+        showError(
+          "Acepta la Política de privacidad y la de Habeas Data para continuar.",
+          consentInput,
+        );
+        consentInput.focus();
+        return;
+      }
+      clearError();
+
+      loading = true;
+      submit.disabled = true;
+      submit.textContent = "Enviando…";
+
+      try {
+        await joinWaitlist({
+          name,
+          email,
+          consent: true,
+          website: honeypot.value,
+          source: window.location.pathname,
+        });
+        formWrap.hidden = true;
+        success.hidden = false;
+        // Move focus into the success panel so AT users learn it worked.
+        success.setAttribute("tabindex", "-1");
+        success.focus();
+      } catch (err) {
+        console.error("[OKroot] waitlist submit failed", err);
+        showError("Algo falló. Intenta de nuevo en un momento.");
+        submit.disabled = false;
+        submit.textContent = "Quiero comer sin adivinar";
+        loading = false;
+      }
+    });
+  }
+  });
+</script>
+
+<style>
+  /* Honeypot: off-screen, not display:none, so bots that fill every field
+     still see it while people and assistive tech never reach it. */
+  .wl-hp {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+</style>
