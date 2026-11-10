@@ -1,0 +1,116 @@
+# Data model: OKroot
+
+Última actualización: 2026-10-25
+
+Fuente: `okroot-back/apps/*/models.py`, `okroot-front/src/shared/db/db.ts`, `okroot-page/supabase/leads.sql`. Sin cambios de modelos, migraciones ni esquema Dexie desde el 2026-09-23.
+
+## Backend (PostgreSQL, Django)
+
+### users
+
+**User** (`AUTH_USER_MODEL = users.User`, login por `email`)
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| email | Email, único | USERNAME_FIELD |
+| name | Char(150) | requerido |
+| is_celiaca, is_diabetica, is_lactosa | Bool | condiciones |
+| fit_goal | Char | `none`, `reduce_fat`, `build_muscle`, `maintain` |
+| weight_kg, height_cm | Float, null | entradas TDEE |
+| age | Int, null | |
+| activity_level | Char | `sedentary`, `light`, `moderate`, `active`, `very_active` |
+| tdee_kcal, daily_calorie_target | Int, null | calculados |
+| is_pro | Bool | espejo de la suscripción |
+| prefer_local_ingredients | Bool | |
+| is_active, is_staff, is_email_verified, onboarding_complete | Bool | |
+| date_joined | DateTime | |
+
+**UserTrigger**: user (FK, `triggers`), ingredient_name, condition (`celiac`, `diabetes`, `lactose`), confirmed, notes, created_at. Único `(user, ingredient_name, condition)`.
+
+### scanner
+
+**ScanEntry**: user (FK, `scan_entries`), product_name, brand, verdict (`ok`, `caution`, `no`, `needs_complement`, `unknown`), analysis_text, thumbnail_url, risk_level (`safe`, `trace_risk`, `contains`, `needs_complement`, `unknown`), unreadable_reason (`blurry`, `low_resolution`, `poor_lighting`, `glare`, `cropped_text`, `no_ingredients_list`, null), cross_contamination_warning, triggered_conditions (JSON), hidden_ingredients (JSON), suggested_complements (JSON), macros (JSON null; claves `serving`, `kcal`, `protein_g`, `carbs_g`, `fat_g`, `fiber_g`, `sugars_g`), tokens_used, idempotency_key (UUID único null), synced_at, created_at.
+
+### diary
+
+| Modelo | Campos | Restricciones |
+|---|---|---|
+| DayLog | user, date; totales calculados (calorías, proteína, carbs, grasa, fibra) | único `(user, date)` |
+| MealEntry | day_log (FK, `entries`), meal_type (`breakfast`, `lunch`, `dinner`, `snack`), food_name, quantity, unit, estimated_calories, protein_g, carbs_g, fat_g, fiber_g, recipe (FK null a Recipe), notes, idempotency_key, synced_at | |
+| DailyHealthLog | user, date, skin_status (`clear`, `mild`, `moderate`, `severe`), glucose_mg_dl, energy_level (1 a 5), notes, created_at, updated_at | único `(user, date)` |
+
+### recipes
+
+| Modelo | Campos | Restricciones |
+|---|---|---|
+| Recipe | name, description, meal_type, prep_time_min, difficulty (`easy`, `medium`), calories, protein_g, carbs_g, fat_g, fiber_g, is_sin_tacc, is_sin_lactosa, is_sin_azucar, is_bajo_ig, ingredients (JSON), steps (JSON), image_url, is_published, requires_specialty_ingredients, created_at | `clean()`: almuerzo/cena >= 35 g proteína y >= 5 g fibra; desayuno >= 20 g proteína; snack >= 10 g proteína y <= 250 kcal; siempre sin TACC, sin lactosa, sin azúcar |
+| RecipeFavorite | user (`favorites`), recipe (`favorited_by`), idempotency_key, synced_at | único `(user, recipe)` |
+| ShoppingListItem | user, name, quantity (> 0), unit, category (`granos`, `proteinas`, `verduras`, `frutas`, `lacteos`, `condimentos`, `bebidas`, `snacks`, `otros`), is_rotative, rotation_index, bought, idempotency_key (obligatorio), created_at, updated_at | único `(user, idempotency_key)`; rotación 100 % en el cliente |
+
+### insights
+
+**WaterLog**: user, date, glasses. Único `(user, date)`. Meta fija de 8 vasos (`goal_reached`, `percentage`).
+
+### market
+
+| Modelo (tabla) | Campos |
+|---|---|
+| BaseFood (`market_base_food`) | name (único), category (`protein`, `vegetable`, `grain`, `dairy`, `fruit`, `other`), default_unit, is_sin_tacc, is_sin_lactosa, is_sin_azucar, is_bajo_ig, is_active, created_at |
+| WeeklyMarket (`market_weekly_market`) | user, week_start, generated_at; único `(user, week_start)` |
+| MarketItem (`market_item`) | market (FK, `items`), base_food (FK null), name, quantity, unit, source (`base`, `favorite`, `diary`, `custom`), is_purchased, created_at |
+
+### payments
+
+**Subscription** (OneToOne con User, `subscription`): plan (`free`, `pro`), status (`active`, `cancelled`, `expired`), current_period_start, current_period_end, payment_method (`mercadopago`, `stripe`), scans_used, scans_period_start, external_subscription_id (indexado, dedupe de webhooks), created_at, updated_at. Propiedad `is_pro` = plan pro y status activo.
+
+Constantes (`apps/payments/constants.py`): `PRO_PERIOD_DAYS = 30`, `FREE_MONTHLY_SCAN_LIMIT = 30` por mes calendario UTC, MercadoPago en ARS, Stripe en USD. Precios por env: `PRO_PRICE_USD` (default 4.99), `PRO_PRICE_ARS` (default 4999).
+
+### sync
+
+**PendingOperation** (log de auditoría, sin payload): user, idempotency_key (único), operation_type (`scan`, `meal`, `favorite`, `shopping`), endpoint, status (`synced`, `failed`), result_id, error, created_at, synced_at.
+
+### Migraciones
+
+| App | Archivos |
+|---|---|
+| users | 0001, 0002_usertrigger, 0003, 0004_alter_usertrigger_condition, 0004_merge_leaves, 0005 |
+| scanner | 0001 a 0007 |
+| diary | 0001, 0002_dailyhealthlog, 0002_rename_macro_fields_add_recipe, 0003, 0005, 0006, 0007 (no hay 0004) |
+| recipes | 0001, 0002_align_fields_and_related_names, 0002_recipeingredient_recipefavorite, 0003, 0005, 0006_seed_recipes, 0007_shoppinglistitem (no hay 0004) |
+| insights, market | 0001 |
+| payments | 0001, 0002 |
+| sync | 0001, 0002 |
+
+## Frontend (IndexedDB, Dexie)
+
+Base `root`, versión 5 (`src/shared/db/db.ts`):
+
+| Tabla | Índices | Estado |
+|---|---|---|
+| scans | `id, scanned_at, verdict` | en uso |
+| meals | `id, date, mealType` | en uso |
+| healthLogs | `id, date` | en uso |
+| recipes | `id, mealType, isFavorited` | en uso |
+| favorites | `id, recipe` | en uso |
+| shopping_items | `++id, category, bought, isRotative, rotationGroup, idempotencyKey, synced` | legado, solo se limpia al cerrar sesión |
+| pending_ops | `++id, idempotencyKey, status, type, [status+createdAt]` | cola offline, se drena con `POST /api/sync/batch/` |
+
+## Landing (Supabase)
+
+Tabla compartida `public.leads` (`supabase/leads.sql`, proyecto de producción, misma tabla para TerraCore, OKroot y Lúmina W):
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK, `gen_random_uuid()` |
+| created_at | timestamptz | `now()` |
+| product | text | `terracore`, `okroot` o `luminaw`; lo fija el servidor |
+| email | text | recortado y en minúsculas; único por `(product, email)` |
+| name | text | requerido |
+| consent_at | timestamptz | hora del servidor al aceptar el consentimiento |
+| phone, company, message, source, locale, user_agent, region, operation_size, need, stage | text, null | opcionales; cada API exige los de su formulario |
+
+RLS activo sin políticas y `revoke all` para `anon` y `authenticated`: solo escribe `api/lead.ts` con la llave `service_role`. No guarda IP ni datos de salud. No hay base de staging.
+
+Colección de contenido `recetas` (Astro, `src/content.config.ts`): 16 archivos `.md`, validados con Zod (categoría, tiempos, porciones, dificultad, restricciones, ingredientes, beneficios con fuente, `destacada`, `ancho`).
+
+*Sincronizado: 2026-10-25 | Commits revisados: okroot-back d7cc29f, okroot-front 392f1db, okroot-page f19c377*

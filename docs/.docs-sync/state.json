@@ -1,0 +1,16 @@
+{
+  "sources": {
+    "okroot-back": {
+      "branch": "dev",
+      "sha": "e204f9722db943f76af434f119b53ca8a03e09d5"
+    },
+    "okroot-front": {
+      "branch": "dev",
+      "sha": "f919380ca24290b0a69b06c8146fbf2a6fe01c6b"
+    },
+    "okroot-page": {
+      "branch": "dev",
+      "sha": "e3524ada4fe50f1855136e5dc05b546c411e4a9f"
+    }
+  }
+}
