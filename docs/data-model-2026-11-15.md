@@ -1,6 +1,6 @@
 # Data model: OKroot
 
-Última actualización: 2026-10-25
+Última actualización: 2026-11-15
 
 Fuente: `okroot-back/apps/*/models.py`, `okroot-front/src/shared/db/db.ts`, `okroot-page/supabase/leads.sql`. Sin cambios de modelos, migraciones ni esquema Dexie desde el 2026-09-23.
 
@@ -111,6 +111,16 @@ Tabla compartida `public.leads` (`supabase/leads.sql`, proyecto de producción, 
 
 RLS activo sin políticas y `revoke all` para `anon` y `authenticated`: solo escribe `api/lead.ts` con la llave `service_role`. No guarda IP ni datos de salud. No hay base de staging.
 
+Esquema real según `okroot-page/README.md` (Pendientes): el 2026-11-08 se aplicó la migración `wavival_quote_leads` en el proyecto compartido y `supabase/leads.sql` ya no describe la tabla real. La migración en la base: No verificado.
+
+| Cambio | Detalle |
+|---|---|
+| `leads_product_check` | acepta también `wavival` |
+| Unicidad | `leads_product_email_key` reemplazado por el índice único parcial `leads_product_email_unique_idx` en `(product, email) where product <> 'wavival'`; para OKroot un email repetido sigue dando 409 (`23505`) |
+| Columnas nuevas | `services text[]`, `country` (ISO-2), `geo_country`, `budget_range`, `currency` (`COP` o `USD`), `how_found`, `preferred_channel`, `timeline`, `status` (not null, default `new`; `new`, `contacted`, `qualified`, `proposal`, `won`, `lost`), `contacted_at`, `notes` |
+| Índices nuevos | `leads_product_created_at_idx`, `leads_product_status_idx` |
+| RLS y grants | sin cambios |
+
 Colección de contenido `recetas` (Astro, `src/content.config.ts`): 16 archivos `.md`, validados con Zod (categoría, tiempos, porciones, dificultad, restricciones, ingredientes, beneficios con fuente, `destacada`, `ancho`).
 
-*Sincronizado: 2026-10-25 | Commits revisados: okroot-back d7cc29f, okroot-front 392f1db, okroot-page f19c377*
+*Sincronizado: 2026-11-15 | Commits revisados: okroot-back e204f97, okroot-front f919380, okroot-page e3524ad*
