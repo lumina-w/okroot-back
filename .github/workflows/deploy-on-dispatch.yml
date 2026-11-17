@@ -23,7 +23,7 @@ permissions:
 jobs:
   validate:
     name: Validate image digest
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build, lumina-w]
     timeout-minutes: 5
     outputs:
       digest: ${{ steps.validate.outputs.digest }}
@@ -51,7 +51,12 @@ jobs:
   deploy:
     name: Deploy updated front image
     needs: [validate]
-    runs-on: ubuntu-latest
+    # Persistent runner registered on the OKroot VPS itself, like TerraCore's
+    # terracore-vps: Hostinger drops inbound SSH from cloud IP ranges, so a
+    # hosted runner never reaches the VPS. This runner only dials out to
+    # github.com. Its user is in the docker group (root-equivalent): keep it on
+    # this job only, never on a job that runs for pull_request.
+    runs-on: [self-hosted, okroot-vps]
     timeout-minutes: 15
     environment: ${{ needs.validate.outputs.environment }}
     concurrency:
@@ -66,34 +71,26 @@ jobs:
       - name: Validate deployment configuration
         if: vars.DEPLOY_ENABLED == 'true'
         env:
-          HOSTINGER_HOST: ${{ vars.HOSTINGER_HOST }}
-          HOSTINGER_USER: ${{ vars.HOSTINGER_USER }}
           OKROOT_REPO_PATH: ${{ vars.OKROOT_REPO_PATH }}
           OKROOT_ENV_FILE: ${{ vars.OKROOT_ENV_FILE }}
           COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
-          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
         run: |
-          for name in HOSTINGER_HOST HOSTINGER_USER OKROOT_REPO_PATH OKROOT_ENV_FILE COMPOSE_PROJECT_NAME HOSTINGER_SSH_KEY; do
+          for name in OKROOT_REPO_PATH OKROOT_ENV_FILE COMPOSE_PROJECT_NAME; do
             if [[ -z "${!name}" ]]; then
               echo "::error::$name is not configured in the selected environment"
               exit 1
             fi
           done
 
-      - name: Update image digest on Hostinger
+      # No SSH hop: this step runs on the VPS as the runner user, in place.
+      - name: Update image digest on the VPS
         if: vars.DEPLOY_ENABLED == 'true'
-        uses: appleboy/ssh-action@master
         env:
           OKROOT_REPO_PATH: ${{ vars.OKROOT_REPO_PATH }}
           OKROOT_ENV_FILE: ${{ vars.OKROOT_ENV_FILE }}
           COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
           FRONT_IMAGE_DIGEST: ${{ needs.validate.outputs.digest }}
-        with:
-          host: ${{ vars.HOSTINGER_HOST }}
-          username: ${{ vars.HOSTINGER_USER }}
-          key: ${{ secrets.HOSTINGER_SSH_KEY }}
-          envs: OKROOT_REPO_PATH,OKROOT_ENV_FILE,COMPOSE_PROJECT_NAME,FRONT_IMAGE_DIGEST
-          script: |
-            set -euo pipefail
-            cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH no esta definida}"
-            OKROOT_ENV_FILE="$OKROOT_ENV_FILE" COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" bash ops/deploy-front.sh "$FRONT_IMAGE_DIGEST"
+        run: |
+          set -euo pipefail
+          cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH no esta definida}"
+          bash ops/deploy-front.sh "$FRONT_IMAGE_DIGEST"
