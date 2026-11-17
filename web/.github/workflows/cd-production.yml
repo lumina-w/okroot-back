@@ -12,9 +12,14 @@ jobs:
   verify:
     name: Lint, typecheck, test and build
     runs-on: [self-hosted, build, lumina-w]
-    # VITE_API_BASE_URL and VITE_GOOGLE_CLIENT_ID are environment variables
-    # (staging / production): without this the job only sees repo-level vars.
-    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    # Repository variables with a _PROD / _STG suffix instead of GitHub
+    # environments: environments and organization secrets do not reach private
+    # repositories on the Free plan. The suffix is a literal, so a missing
+    # _PROD value stays empty instead of falling back to the staging one.
+    env:
+      VITE_API_BASE_URL: ${{ vars[format('VITE_API_BASE_URL_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
+      VITE_GOOGLE_CLIENT_ID: ${{ vars[format('VITE_GOOGLE_CLIENT_ID_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
+      DEPLOY_ENABLED: ${{ vars[format('DEPLOY_ENABLED_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -36,10 +41,10 @@ jobs:
       - run: pnpm test
       - name: Validate production build configuration
         env:
-          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_API_BASE_URL: ${{ env.VITE_API_BASE_URL }}
           OKROOT_BACK_DISPATCH_TOKEN: ${{ secrets.OKROOT_BACK_DISPATCH_TOKEN }}
           EXPECTED_API_BASE_URL: ${{ github.ref_name == 'main' && 'https://app.okroot.co/api' || 'https://stg.okroot.co/api' }}
-          DEPLOY_ENABLED: ${{ vars.DEPLOY_ENABLED }}
+          DEPLOY_ENABLED: ${{ env.DEPLOY_ENABLED }}
         run: |
           if [[ "$VITE_API_BASE_URL" != "$EXPECTED_API_BASE_URL" ]]; then
             echo "::error::VITE_API_BASE_URL must be $EXPECTED_API_BASE_URL"
@@ -51,13 +56,20 @@ jobs:
           fi
       - run: pnpm build
         env:
-          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_API_BASE_URL: ${{ env.VITE_API_BASE_URL }}
 
   docker-publish:
     name: Build, scan and push image to GHCR
     needs: [verify]
     runs-on: ubuntu-latest
-    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    # Repository variables with a _PROD / _STG suffix instead of GitHub
+    # environments: environments and organization secrets do not reach private
+    # repositories on the Free plan. The suffix is a literal, so a missing
+    # _PROD value stays empty instead of falling back to the staging one.
+    env:
+      VITE_API_BASE_URL: ${{ vars[format('VITE_API_BASE_URL_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
+      VITE_GOOGLE_CLIENT_ID: ${{ vars[format('VITE_GOOGLE_CLIENT_ID_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
+      DEPLOY_ENABLED: ${{ vars[format('DEPLOY_ENABLED_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -90,8 +102,8 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL }}
-            VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID }}
+            VITE_API_BASE_URL=${{ env.VITE_API_BASE_URL }}
+            VITE_GOOGLE_CLIENT_ID=${{ env.VITE_GOOGLE_CLIENT_ID }}
             VITE_APP_ENV=${{ github.ref_name == 'main' && 'production' || 'staging' }}
 
       - name: Scan image with Trivy
@@ -113,12 +125,12 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL }}
-            VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID }}
+            VITE_API_BASE_URL=${{ env.VITE_API_BASE_URL }}
+            VITE_GOOGLE_CLIENT_ID=${{ env.VITE_GOOGLE_CLIENT_ID }}
             VITE_APP_ENV=${{ github.ref_name == 'main' && 'production' || 'staging' }}
 
       - name: Notify backend of the new image
-        if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+        if: github.event_name == 'push' && env.DEPLOY_ENABLED == 'true'
         uses: peter-evans/repository-dispatch@v3
         with:
           token: ${{ secrets.OKROOT_BACK_DISPATCH_TOKEN }}
