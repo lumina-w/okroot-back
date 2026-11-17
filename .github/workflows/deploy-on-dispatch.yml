@@ -51,7 +51,12 @@ jobs:
   deploy:
     name: Deploy updated front image
     needs: [validate]
-    runs-on: [self-hosted, build, lumina-w]
+    # Persistent runner registered on the OKroot VPS itself, like TerraCore's
+    # terracore-vps: Hostinger drops inbound SSH from cloud IP ranges, so a
+    # hosted runner never reaches the VPS. This runner only dials out to
+    # github.com. Its user is in the docker group (root-equivalent): keep it on
+    # this job only, never on a job that runs for pull_request.
+    runs-on: [self-hosted, okroot-vps]
     timeout-minutes: 15
     environment: ${{ needs.validate.outputs.environment }}
     concurrency:
@@ -66,45 +71,26 @@ jobs:
       - name: Validate deployment configuration
         if: vars.DEPLOY_ENABLED == 'true'
         env:
-          HOSTINGER_HOST: ${{ vars.HOSTINGER_HOST }}
-          HOSTINGER_USER: ${{ vars.HOSTINGER_USER }}
           OKROOT_REPO_PATH: ${{ vars.OKROOT_REPO_PATH }}
           OKROOT_ENV_FILE: ${{ vars.OKROOT_ENV_FILE }}
           COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
-          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
         run: |
-          for name in HOSTINGER_HOST HOSTINGER_USER OKROOT_REPO_PATH OKROOT_ENV_FILE COMPOSE_PROJECT_NAME HOSTINGER_SSH_KEY; do
+          for name in OKROOT_REPO_PATH OKROOT_ENV_FILE COMPOSE_PROJECT_NAME; do
             if [[ -z "${!name}" ]]; then
               echo "::error::$name is not configured in the selected environment"
               exit 1
             fi
           done
 
-      # Plain ssh instead of appleboy/ssh-action: that action is a Docker
-      # container action and the ephemeral runner has no Docker daemon.
-      - name: Update image digest on Hostinger
+      # No SSH hop: this step runs on the VPS as the runner user, in place.
+      - name: Update image digest on the VPS
         if: vars.DEPLOY_ENABLED == 'true'
         env:
-          HOSTINGER_HOST: ${{ vars.HOSTINGER_HOST }}
-          HOSTINGER_USER: ${{ vars.HOSTINGER_USER }}
-          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
           OKROOT_REPO_PATH: ${{ vars.OKROOT_REPO_PATH }}
           OKROOT_ENV_FILE: ${{ vars.OKROOT_ENV_FILE }}
           COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
           FRONT_IMAGE_DIGEST: ${{ needs.validate.outputs.digest }}
         run: |
           set -euo pipefail
-          key_file="$RUNNER_TEMP/deploy_key"
-          trap 'rm -f "$key_file"' EXIT
-          install -m 600 /dev/null "$key_file"
-          printf '%s\n' "$HOSTINGER_SSH_KEY" > "$key_file"
-          printf -v remote_args '%q ' "$OKROOT_REPO_PATH" "$OKROOT_ENV_FILE" \
-            "$COMPOSE_PROJECT_NAME" "$FRONT_IMAGE_DIGEST"
-          ssh -i "$key_file" -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
-            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
-            "$HOSTINGER_USER@$HOSTINGER_HOST" "bash -s -- $remote_args" <<'REMOTE'
-          set -euo pipefail
-          repo_path=$1 env_file=$2 project=$3 digest=$4
-          cd "${repo_path:?OKROOT_REPO_PATH no esta definida}"
-          OKROOT_ENV_FILE="$env_file" COMPOSE_PROJECT_NAME="$project" bash ops/deploy-front.sh "$digest"
-          REMOTE
+          cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH no esta definida}"
+          bash ops/deploy-front.sh "$FRONT_IMAGE_DIGEST"

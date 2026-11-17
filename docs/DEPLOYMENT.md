@@ -251,6 +251,60 @@ both payment webhook signatures. The Stripe webhook endpoint must send
 `checkout.session.completed` and `invoice.paid`; without `invoice.paid`, Pro
 expires 30 days after checkout even though Stripe keeps billing.
 
+## Deploy runner
+
+`deploy-on-dispatch.yml` (frontend digest updates) runs its `deploy` job on a
+persistent runner on the VPS, labelled `okroot-vps`, the same model TerraCore
+uses with `terracore-vps`. Hostinger drops inbound SSH from cloud IP ranges, so
+a GitHub-hosted runner never reaches the VPS; this runner only dials out to
+github.com and runs `ops/deploy-front.sh` in place. `cd-production.yml` →
+`deploy` still deploys over SSH from `ubuntu-latest`, as TerraCore's `cd-*`
+workflows do.
+
+The runner user is in the `docker` group, which is root-equivalent on the VPS.
+Register it on `lumina-w/okroot-back` only, keep the `okroot-vps` label on that
+one job, and never use it for `ci.yml` or any `pull_request` job. Use its own
+system user, not TerraCore's `gh-runner`, so neither product's runner can write
+the other's files.
+
+1. Create the user and give it Docker access:
+
+   ```bash
+   sudo useradd --system --create-home --shell /bin/bash okroot-runner
+   sudo usermod -aG docker okroot-runner
+   ```
+
+2. In `lumina-w/okroot-back` → Settings → Actions → Runners → New self-hosted
+   runner, follow GitHub's Linux steps as `okroot-runner`, add the label
+   `okroot-vps` when `config.sh` asks, and install it as a service
+   (`sudo ./svc.sh install okroot-runner && sudo ./svc.sh start`).
+
+3. Let it read the checkouts and rewrite only the digest in each `.env`.
+   `ops/set-image-digest.sh` rewrites the file in place, so it keeps its owner,
+   mode and ACL. Run `setfacl` after any `chmod`, never before: `chmod` resets
+   the ACL mask.
+
+   ```bash
+   for env in staging production; do
+     f=/opt/okroot/$env/app/.env
+     sudo chmod 640 "$f"
+     sudo setfacl -m u:okroot-runner:rw "$f"
+     getfacl -p "$f"    # must show user:okroot-runner:rw-
+   done
+   ```
+
+   `/opt/okroot` and both checkouts must stay traversable and readable (`755`).
+
+4. If the GHCR packages are private, log in once as the runner user with a
+   token that can only read packages, typed at the prompt:
+
+   ```bash
+   sudo -u okroot-runner -H docker login ghcr.io -u <github-user>
+   ```
+
+The backend environments no longer need `HOSTINGER_*` for this job; they still
+need them for `cd-production.yml` → `deploy`.
+
 ## Deployment flow
 
 For both repositories:

@@ -250,12 +250,20 @@ through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
 
 | Moved to `[self-hosted, build, lumina-w]` | Still on `ubuntu-latest` | Why |
 |---|---|---|
-| `ci.yml` → `lint`, `migrations`, `test`, `gitleaks`; `cd-production.yml` → `verify`, `deploy`; `deploy-on-dispatch.yml` → `validate`, `deploy`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | `ci.yml` → `docker-build`; `cd-production.yml` → `docker-publish` | Image build: pending the kaniko design (builds without a Docker daemon) |
+| `ci.yml` → `lint`, `migrations`, `test`, `gitleaks`; `cd-production.yml` → `verify`; `deploy-on-dispatch.yml` → `validate`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | `ci.yml` → `docker-build`; `cd-production.yml` → `docker-publish` | Image build: pending the kaniko design (builds without a Docker daemon) |
+| | `cd-production.yml` → `deploy` | Carries the SSH deploy keys; not moved to the build VPS without an explicit decision (same as TerraCore) |
 
 A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
 `container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
-That is why the two deploy jobs call `ssh` from a `run:` step instead of
-`appleboy/ssh-action`, which is a Docker container action.
+## Deploy runner: persistent `[self-hosted, okroot-vps]`
+
+`deploy-on-dispatch.yml` → `deploy` runs on a persistent runner registered on the
+OKroot VPS itself, the same model as TerraCore's `terracore-vps`. Hostinger drops
+inbound SSH from cloud IP ranges, so a hosted runner never reaches the VPS; this
+runner only dials out to github.com and runs `ops/deploy-front.sh` in place, with
+no SSH. Its system user is in the `docker` group, which is root-equivalent on the
+VPS: keep `okroot-vps` on that job only, never on `ci.yml` or any job that runs
+for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy runner.
 
 ## Git
 
