@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     name: Lint, migrations and tests
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build, lumina-w]
     timeout-minutes: 20
 
     env:
@@ -98,7 +98,7 @@ jobs:
   deploy:
     name: Deploy to Hostinger
     needs: [docker-publish]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build, lumina-w]
     timeout-minutes: 20
     environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
     concurrency:
@@ -127,24 +127,35 @@ jobs:
             fi
           done
 
+      # Plain ssh instead of appleboy/ssh-action: that action is a Docker
+      # container action and the ephemeral runner has no Docker daemon.
       - name: Deploy over SSH
         if: vars.DEPLOY_ENABLED == 'true'
-        uses: appleboy/ssh-action@master
         env:
+          HOSTINGER_HOST: ${{ vars.HOSTINGER_HOST }}
+          HOSTINGER_USER: ${{ vars.HOSTINGER_USER }}
+          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
           OKROOT_REPO_PATH: ${{ vars.OKROOT_REPO_PATH }}
           OKROOT_ENV_FILE: ${{ vars.OKROOT_ENV_FILE }}
           COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
           DEPLOY_BRANCH: ${{ github.ref_name }}
           BACK_IMAGE_DIGEST: ${{ needs.docker-publish.outputs.digest }}
-        with:
-          host: ${{ vars.HOSTINGER_HOST }}
-          username: ${{ vars.HOSTINGER_USER }}
-          key: ${{ secrets.HOSTINGER_SSH_KEY }}
-          envs: OKROOT_REPO_PATH,OKROOT_ENV_FILE,COMPOSE_PROJECT_NAME,DEPLOY_BRANCH,BACK_IMAGE_DIGEST
-          script: |
-            set -euo pipefail
-            cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH no esta definida}"
-            git fetch origin "$DEPLOY_BRANCH"
-            git reset --hard "origin/$DEPLOY_BRANCH"
-            OKROOT_ENV_FILE="$OKROOT_ENV_FILE" bash ops/set-image-digest.sh back "$BACK_IMAGE_DIGEST"
-            OKROOT_ENV_FILE="$OKROOT_ENV_FILE" COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" bash deploy.sh
+        run: |
+          set -euo pipefail
+          key_file="$RUNNER_TEMP/deploy_key"
+          trap 'rm -f "$key_file"' EXIT
+          install -m 600 /dev/null "$key_file"
+          printf '%s\n' "$HOSTINGER_SSH_KEY" > "$key_file"
+          printf -v remote_args '%q ' "$OKROOT_REPO_PATH" "$OKROOT_ENV_FILE" \
+            "$COMPOSE_PROJECT_NAME" "$DEPLOY_BRANCH" "$BACK_IMAGE_DIGEST"
+          ssh -i "$key_file" -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            "$HOSTINGER_USER@$HOSTINGER_HOST" "bash -s -- $remote_args" <<'REMOTE'
+          set -euo pipefail
+          repo_path=$1 env_file=$2 project=$3 branch=$4 digest=$5
+          cd "${repo_path:?OKROOT_REPO_PATH no esta definida}"
+          git fetch origin "$branch"
+          git reset --hard "origin/$branch"
+          OKROOT_ENV_FILE="$env_file" bash ops/set-image-digest.sh back "$digest"
+          OKROOT_ENV_FILE="$env_file" COMPOSE_PROJECT_NAME="$project" bash deploy.sh
+          REMOTE
