@@ -275,6 +275,8 @@ Highlights:
 - `ScanMacros` field names are assumed; confirm them with the backend serializer.
 - `ErrorBoundary` observability is console-only; wire Sentry or an alternative.
 - No end-to-end tests; most pages lack component-level render tests.
+- The native app (Android/iOS) has not been tested on a real device yet: camera and gallery in the scanner, Google and Apple sign-in, the Apple authorization code used for revocation, and offline sync inside the WebView.
+- The native app does not tell the user when signing in cancelled a pending account deletion (the API returns `account_reactivated`).
 
 ## License
 
