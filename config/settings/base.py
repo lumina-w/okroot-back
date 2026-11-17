@@ -95,7 +95,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.users.authentication.ActiveAccountJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
@@ -178,6 +178,17 @@ APPLE_CLIENT_IDS = [c for c in env.list("APPLE_CLIENT_IDS", default=[]) if c]
 # its values are set.
 NATIVE_APP_ID = env("NATIVE_APP_ID", default="co.okroot.app")
 APPLE_TEAM_ID = env("APPLE_TEAM_ID", default="")
+# Sign in with Apple key (.p8) used to sign the client secret for Apple's token
+# and revoke endpoints. Needed to revoke Apple tokens when an account is
+# deleted; without it the revoke is skipped and logged. The PEM can be given
+# with literal "\\n" sequences in place of newlines.
+APPLE_KEY_ID = env("APPLE_KEY_ID", default="")
+APPLE_PRIVATE_KEY = env("APPLE_PRIVATE_KEY", default="").replace("\\n", "\n")
+
+# Account deletion: days between the request and the permanent purge run by
+# `manage.py purge_deleted_accounts`. Signing in again within the window
+# cancels the deletion.
+ACCOUNT_DELETION_GRACE_DAYS = env.int("ACCOUNT_DELETION_GRACE_DAYS", default=30)
 ANDROID_SHA256_CERT_FINGERPRINTS = [
     f for f in env.list("ANDROID_SHA256_CERT_FINGERPRINTS", default=[]) if f
 ]

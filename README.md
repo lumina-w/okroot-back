@@ -140,6 +140,8 @@ All variables load from a `.env` file in the project root (via `django-environ`)
 | `CORS_ALLOWED_ORIGINS` | **Prod** | Comma-separated frontend origins (no spaces). Dev allows all. Add `capacitor://localhost` and `https://localhost` for the native app. | `https://app.okroot.co,capacitor://localhost,https://localhost` |
 | `GOOGLE_NATIVE_CLIENT_IDS` | Optional | Extra Google client IDs (iOS/Android) accepted as ID token audience, besides `GOOGLE_CLIENT_ID`. | `123-ios.apps.googleusercontent.com` |
 | `APPLE_CLIENT_IDS` | Apple login | Accepted Sign in with Apple audiences (iOS bundle ID). Empty disables `/api/auth/apple/`. | `co.okroot.app` |
+| `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY` | Account deletion | Sign in with Apple key (.p8) used to revoke the Apple grant when an account is purged. Empty skips the revoke (logged). | `ABC123DEFG` / `-----BEGIN PRIVATE KEY-----\n...` |
+| `ACCOUNT_DELETION_GRACE_DAYS` | Account deletion | Days between a deletion request and the purge. | `30` |
 | `NATIVE_APP_ID` / `APPLE_TEAM_ID` / `ANDROID_SHA256_CERT_FINGERPRINTS` | App links | Values for `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`; each answers 404 until set. | `co.okroot.app` / `ABCDE12345` / `AA:BB:...` |
 | `EMAIL_BACKEND` / `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` / `DEFAULT_FROM_EMAIL` | Prod email | SMTP config for password-reset / email-confirmation mail. Defaults to the console backend in dev. | SendGrid SMTP |
 | `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. Development defaults to `http://localhost:5173/...`; configure the production app URLs in `.env`. | `https://app.okroot.co/reset-password` |
@@ -175,7 +177,9 @@ Successful responses use the envelope `{"data": ..., "message": "..."}`; errors 
 | `POST` | `/api/auth/password-reset/` | No | Request a password-reset email |
 | `POST` | `/api/auth/password-reset-confirm/` | No | Set a new password from the emailed token |
 | `POST` | `/api/auth/confirm-email/` | No | Confirm email from the emailed token |
-| `GET` | `/api/auth/me/` | Yes | Return the authenticated user |
+| `GET` | `/api/auth/me/` | Yes | Return the authenticated user (includes `has_password`) |
+| `POST` | `/api/auth/set-password/` | Yes | Set the first password of a Google/Apple account (409 if one exists) |
+| `POST` | `/api/auth/delete-account/` | Yes | Confirm with the password and schedule the account for deletion after the grace period (202) |
 | `PATCH` | `/api/auth/profile/` | Yes | Update profile fields |
 | `POST` | `/api/auth/onboarding/` | Yes | Complete onboarding (computes TDEE + calorie target) |
 | `GET` `POST` | `/api/auth/triggers/` | Yes | List / create personal ingredient triggers |
@@ -293,7 +297,7 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 python manage.py test apps/
 ```
 
-Expected: **530 tests passing**.
+Expected: **556 tests passing**.
 
 ### Run one app or layer
 

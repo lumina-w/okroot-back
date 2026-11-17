@@ -14,7 +14,9 @@ from rest_framework_simplejwt.views import (  # noqa: F401 — re-exported for u
 
 from .models import UserTrigger
 from .serializers import (
+    AccountDeletionResponseSerializer,
     AppleAuthSerializer,
+    DeleteAccountSerializer,
     EmailConfirmationSerializer,
     EmptyDataResponseSerializer,
     ErrorResponseSerializer,
@@ -26,6 +28,7 @@ from .serializers import (
     PasswordResetRequestSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
+    SetPasswordSerializer,
     TokenResponseSerializer,
     UserProfileResponseSerializer,
     UserProfileSerializer,
@@ -34,28 +37,38 @@ from .serializers import (
     UserTriggerSerializer,
 )
 from .services import (
+    AccountDeletionError,
+    AccountDeletionUnavailable,
     AppleAuthenticationError,
     AppleAuthenticationUnavailable,
     GoogleAuthenticationError,
     GoogleAuthenticationUnavailable,
+    PasswordAlreadySet,
     authenticate_apple_user,
     authenticate_google_user,
     build_android_asset_links,
     build_apple_app_site_association,
+    cancel_account_deletion,
     confirm_email,
     confirm_password_reset,
+    request_account_deletion,
     request_password_reset,
     send_email_confirmation,
+    set_initial_password,
 )
 from .utils import calculate_calorie_target, calculate_tdee
 
 
 def _token_response(user):
+    # Every sign-in path (password, Google, Apple) lands here, so this is
+    # where a pending account deletion is cancelled.
+    reactivated = cancel_account_deletion(user)
     refresh = RefreshToken.for_user(user)
     return {
         "access": str(refresh.access_token),
         "refresh": str(refresh),
         "user": UserProfileSerializer(user).data,
+        "account_reactivated": reactivated,
     }
 
 
@@ -317,6 +330,80 @@ class PasswordResetConfirmView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return Response({"data": None, "message": "Password reset successful."})
+
+
+class SetPasswordView(APIView):
+    @extend_schema(
+        request=SetPasswordSerializer,
+        responses={
+            200: UserProfileResponseSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+            409: ErrorResponseSerializer,
+        },
+        summary="Set the first password of a Google/Apple account",
+    )
+    def post(self, request):
+        serializer = SetPasswordSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid data", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            user = set_initial_password(
+                user=request.user, password=serializer.validated_data["password"]
+            )
+        except PasswordAlreadySet as exc:
+            return Response(
+                {"error": "Password already set", "detail": str(exc)},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(
+            {"data": UserProfileSerializer(user).data, "message": "Password set."}
+        )
+
+
+class DeleteAccountView(APIView):
+    @extend_schema(
+        request=DeleteAccountSerializer,
+        responses={
+            202: AccountDeletionResponseSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+            403: ErrorResponseSerializer,
+            503: ErrorResponseSerializer,
+        },
+        summary="Schedule the current account for deletion",
+    )
+    def post(self, request):
+        serializer = DeleteAccountSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid data", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            scheduled_for = request_account_deletion(
+                user=request.user, password=serializer.validated_data["password"]
+            )
+        except AccountDeletionUnavailable as exc:
+            return Response(
+                {"error": "Account deletion failed", "detail": str(exc)},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        except AccountDeletionError as exc:
+            return Response(
+                {"error": "Invalid password", "detail": str(exc)},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return Response(
+            {
+                "data": {"deletion_scheduled_for": scheduled_for},
+                "message": "Account scheduled for deletion.",
+            },
+            status=status.HTTP_202_ACCEPTED,
+        )
 
 
 class MeView(APIView):

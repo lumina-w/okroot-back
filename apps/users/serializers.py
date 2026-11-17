@@ -46,10 +46,18 @@ class AppleAuthSerializer(serializers.Serializer):
     name = serializers.CharField(
         required=False, allow_blank=True, max_length=150, default=""
     )
+    # One-time code from the native flow. The backend exchanges it for a
+    # refresh token so the grant can be revoked when the account is deleted.
+    authorization_code = serializers.CharField(
+        required=False, allow_blank=True, max_length=2048, default=""
+    )
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
     free_monthly_scan_limit = serializers.SerializerMethodField()
+    # False for accounts created through Google/Apple until they set one; the
+    # app blocks every screen behind a "create your password" step until then.
+    has_password = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -73,6 +81,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "is_email_verified",
             "date_joined",
             "free_monthly_scan_limit",
+            "has_password",
         ]
         read_only_fields = [
             "id",
@@ -86,10 +95,14 @@ class UserProfileSerializer(serializers.ModelSerializer):
     def get_free_monthly_scan_limit(self, obj):
         return FREE_MONTHLY_SCAN_LIMIT
 
+    def get_has_password(self, obj) -> bool:
+        return obj.has_usable_password()
+
 
 class TokenResponseSerializer(serializers.Serializer):
     access = serializers.CharField()
     refresh = serializers.CharField()
+    account_reactivated = serializers.BooleanField()
     user = UserProfileSerializer()
 
 
@@ -114,6 +127,30 @@ class LogoutSerializer(serializers.Serializer):
 
 class PasswordResetRequestSerializer(serializers.Serializer):
     email = serializers.EmailField()
+
+
+class SetPasswordSerializer(serializers.Serializer):
+    password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_password(self, value):
+        try:
+            validate_password(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages)) from exc
+        return value
+
+
+class DeleteAccountSerializer(serializers.Serializer):
+    password = serializers.CharField(write_only=True, max_length=128)
+
+
+class AccountDeletionSerializer(serializers.Serializer):
+    deletion_scheduled_for = serializers.DateTimeField()
+
+
+class AccountDeletionResponseSerializer(serializers.Serializer):
+    data = AccountDeletionSerializer()
+    message = serializers.CharField()
 
 
 class PasswordResetConfirmSerializer(serializers.Serializer):

@@ -71,6 +71,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_email_verified = models.BooleanField(default=False)
     date_joined = models.DateTimeField(auto_now_add=True)
     onboarding_complete = models.BooleanField(default=False)
+    # Set when the user asks to delete their account. The account is purged
+    # ACCOUNT_DELETION_GRACE_DAYS later; signing in before that clears it.
+    deletion_requested_at = models.DateTimeField(null=True, blank=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["name"]
@@ -130,6 +133,9 @@ class SocialAccount(models.Model):
     )
     provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES)
     subject = models.CharField(max_length=255)
+    # Provider refresh token, encrypted at rest (see apps/users/crypto.py).
+    # Only kept so the grant can be revoked when the account is deleted.
+    refresh_token_encrypted = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

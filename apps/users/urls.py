@@ -26,6 +26,12 @@ urlpatterns = [
         name="auth-password-reset-confirm",
     ),
     path("me/", views.MeView.as_view(), name="auth-me"),
+    path("set-password/", views.SetPasswordView.as_view(), name="auth-set-password"),
+    path(
+        "delete-account/",
+        views.DeleteAccountView.as_view(),
+        name="auth-delete-account",
+    ),
     path("profile/", views.ProfileUpdateView.as_view(), name="auth-profile"),
     path("onboarding/", views.OnboardingView.as_view(), name="auth-onboarding"),
     path("triggers/", views.UserTriggerListCreateView.as_view(), name="user-triggers"),

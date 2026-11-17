@@ -511,3 +511,38 @@ def _notify_expired(user):
         logger.warning(
             "payments.subscription.email_failed user=%s error=%s", user.pk, exc
         )
+
+
+# ---------------------------------------------------------------------------
+# Account deletion
+# ---------------------------------------------------------------------------
+
+
+def cancel_stripe_renewal(user):
+    """Stop future Stripe charges for ``user`` without refunding the period.
+
+    Sets ``cancel_at_period_end`` on the Stripe subscription, so the paid
+    period runs out and Stripe never bills the card again. A no-op for free
+    users, MercadoPago (one-off payments) and rows without a Stripe
+    subscription id. Returns True when Stripe was called.
+
+    Raises ``stripe.StripeError`` when the call fails, so the caller can abort
+    the deletion instead of leaving an orphaned recurring charge.
+    """
+    subscription = Subscription.objects.filter(user=user).first()
+    if (
+        subscription is None
+        or subscription.payment_method != Subscription.PAYMENT_STRIPE
+        or not (subscription.external_subscription_id or "").startswith("sub_")
+    ):
+        return False
+
+    _stripe().Subscription.modify(
+        subscription.external_subscription_id, cancel_at_period_end=True
+    )
+    logger.info(
+        "payments.stripe.renewal_cancelled user=%s external_id=%s",
+        user.pk,
+        subscription.external_subscription_id,
+    )
+    return True
