@@ -36,10 +36,9 @@ host Docker socket, `cap-drop ALL` and `no-new-privileges`. One job at a time: j
 repo in the org share one queue. The shared workflows in `lumina-w/agents` get the runner
 through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
 
-| Moved to `[self-hosted, build, lumina-w]`                                                                                                                        | Still on `ubuntu-latest` | Why                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | --------------------------------------------------------------- |
-| `ci.yml` → `verify`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `promote-dev-to-stg.yml` | `cd-production.yml`       | Image build: needs a Docker daemon, pending the kaniko design |
-|                                                                                                                                                                    | `claude.yml`, `claude-code-review.yml` | Not yet verified against the runner image's current `gh` support |
+| Moved to `[self-hosted, build, lumina-w]` | Still on `ubuntu-latest` | Why |
+| --- | --- | --- |
+| `ci.yml` → `verify`, `gitleaks`; `cd-production.yml` → `verify`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `promote-dev-to-stg.yml`, `claude.yml`, `claude-code-review.yml` | `ci.yml` → `docker-build`; `cd-production.yml` → `docker-publish` | Image build: needs a Docker daemon, pending the kaniko design |
 
 A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
 `container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
