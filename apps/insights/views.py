@@ -8,11 +8,16 @@ from rest_framework.views import APIView
 from . import services
 from .models import WaterLog
 from .serializers import (
+    GlycemicEnvelopeSerializer,
     GlycemicErrorSerializer,
     GlycemicResponseSerializer,
+    ShoppingListEnvelopeSerializer,
     ShoppingListResponseSerializer,
+    StreakEnvelopeSerializer,
     StreakResponseSerializer,
+    WaterLogResponseSerializer,
     WaterLogSerializer,
+    WeeklySummaryEnvelopeSerializer,
     WeeklySummaryResponseSerializer,
 )
 
@@ -25,7 +30,7 @@ class WeeklySummaryView(InsightsAPIView):
     serializer_class = WeeklySummaryResponseSerializer
 
     @extend_schema(
-        responses={200: WeeklySummaryResponseSerializer},
+        responses={200: WeeklySummaryEnvelopeSerializer},
         summary="Weekly nutrition summary for current user",
     )
     def get(self, request):
@@ -37,7 +42,7 @@ class StreakView(InsightsAPIView):
     serializer_class = StreakResponseSerializer
 
     @extend_schema(
-        responses={200: StreakResponseSerializer},
+        responses={200: StreakEnvelopeSerializer},
         summary="Current and longest logging streak",
     )
     def get(self, request):
@@ -50,7 +55,7 @@ class GlycemicView(InsightsAPIView):
 
     @extend_schema(
         responses={
-            200: GlycemicResponseSerializer,
+            200: GlycemicEnvelopeSerializer,
             403: GlycemicErrorSerializer,
         },
         summary="Weekly glycemic load (diabetic users only)",
@@ -72,7 +77,7 @@ class WaterLogView(InsightsAPIView):
     serializer_class = WaterLogSerializer
 
     @extend_schema(
-        responses={200: WaterLogSerializer},
+        responses={200: WaterLogResponseSerializer},
         summary="Get today's water log",
     )
     def get(self, request):
@@ -84,7 +89,7 @@ class WaterLogView(InsightsAPIView):
 
     @extend_schema(
         request=WaterLogSerializer,
-        responses={200: WaterLogSerializer, 400: WaterLogSerializer},
+        responses={200: WaterLogResponseSerializer, 400: None},
         summary="Update today's water log",
     )
     def patch(self, request):
@@ -104,7 +109,7 @@ class ShoppingListView(InsightsAPIView):
     serializer_class = ShoppingListResponseSerializer
 
     @extend_schema(
-        responses={200: ShoppingListResponseSerializer},
+        responses={200: ShoppingListEnvelopeSerializer},
         summary="Shopping list from favorite recipes",
     )
     def get(self, request):

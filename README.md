@@ -1,15 +1,15 @@
 <h1 align="left">
-  <img src="assets/icon.png" width="32px" valign="middle" alt="Root logo">
-  Root • API
+  <img src="assets/icon.png" width="32px" valign="middle" alt="OKroot logo">
+  OKroot • API
 </h1>
 
 ![Main banner](assets/banner-main.png)
 
-> Root is the backend for a nutrition PWA built for people living with celiac disease, diabetes, and/or lactose intolerance. Authenticated users scan food labels for an AI risk verdict tailored to their conditions, log meals and health signals, discover safe recipes, and track weekly progress. It ships production-hardened and deploys to Railway out of the box.
+> OKroot is the backend for a nutrition PWA built for people living with celiac disease, diabetes, and/or lactose intolerance. Authenticated users scan food labels for an AI risk verdict tailored to their conditions, log meals and health signals, discover safe recipes, and track weekly progress. It deploys to a Hostinger VPS with Docker Compose and Nginx.
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-wavival.dev/root-407bff?style=for-the-badge&logo=railway&logoColor=white)](https://wavival.dev/root)
-[![API Docs](https://img.shields.io/badge/API_Docs-root--api.wavival.dev-407bff?style=for-the-badge&logo=swagger&logoColor=white)](https://root-api.wavival.dev/api/schema/swagger/)
-[![Frontend Repo](https://img.shields.io/badge/Frontend_Repo-root--web-407bff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/wavival/root-web)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-app.okroot.co-407bff?style=for-the-badge&logo=docker&logoColor=white)](https://app.okroot.co/)
+[![API Docs](https://img.shields.io/badge/API_Docs-app.okroot.co-407bff?style=for-the-badge&logo=swagger&logoColor=white)](https://app.okroot.co/api/schema/swagger/)
+[![Frontend Repo](https://img.shields.io/badge/Frontend_Repo-okroot--front-407bff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/lumina-w/okroot-front)
 
 ## Table of contents
 
@@ -32,7 +32,7 @@
 | **Language** | Python 3.12 |
 | **Framework** | Django 5.1 + Django REST Framework 3.15 |
 | **Database** | PostgreSQL (production), SQLite fallback for local dev |
-| **Authentication** | JSON Web Tokens via `djangorestframework-simplejwt` 5.3 (access + refresh, rotation, blacklist) |
+| **Authentication** | JWT via `djangorestframework-simplejwt` 5.3 + Google ID-token verification via `google-auth` 2 |
 | **AI** | Claude (`claude-sonnet-4`) via the official Anthropic Python SDK (`anthropic` 0.30) for food-label analysis |
 | **Image storage** | Cloudinary (`django-cloudinary-storage`) for recipe and avatar images |
 | **Payments** | Stripe + MercadoPago (hosted checkout + signed webhooks) |
@@ -43,22 +43,25 @@
 | **CORS** | `django-cors-headers` 4.4 |
 | **Config** | `django-environ` (env-driven, `dj-database-url`-style DB URLs) |
 | **Lint / format** | Ruff (replaces black + isort + flake8) |
-| **Deployment** | Railway (`railway.json` + `Procfile`) |
+| **Deployment** | Hostinger VPS, Docker Compose, Nginx, GHCR |
 
 ## Features
 
-- **Authentication & accounts**, Email-only custom user model (no username). Registration with password validation, JWT login, token refresh with rotation + blacklist, logout, password reset, email confirmation, and an authenticated `/me/` profile with onboarding + TDEE targets.
+- **Authentication & accounts**, Email-only custom user model (no username). Registration with password validation, JWT login, verified Google ID-token login (web and native clients), Sign in with Apple (identity token checked against Apple's JWKS with a nonce, identities linked through `SocialAccount`), token refresh with rotation + blacklist, logout, password reset, email confirmation, and an authenticated `/me/` profile with onboarding + TDEE targets.
+- **Password for social accounts**, Google/Apple accounts start without a password; `has_password` in the profile drives a mandatory "create your password" step served by `/api/auth/set-password/`.
+- **Account deletion**, In-app deletion confirmed with the password (`/api/auth/delete-account/`): cancels the Stripe renewal (no refund), ends every session and schedules the purge after a 30-day grace period. Signing in again within the period cancels it; afterwards a daily cron revokes the Apple grant and deletes the user with all their data.
+- **Native app support**, The Capacitor app (`co.okroot.app`) calls the same API: native CORS origins, Google native client IDs, and the `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` app-link files. Pro is sold on the web only.
 - **AI food-label scanner**, Submit a label photo (base64); Claude returns a condition-aware verdict (`safe / trace_risk / contains / needs_complement / unknown`), risk level, cross-contamination flag, hidden problematic ingredients, parsed nutrition macros, suggested complements, and, when a label is unreadable, a specific actionable reason. Per-condition prompting and personal trigger overrides.
 - **Monthly scan quota**, Free tier is capped at **30 scans per calendar month** (Pro is unlimited). The counter resets lazily on the 1st (no cron) and is consumed atomically under a row lock, concurrent requests can't oversubscribe the cap, and a failed analysis refunds the reserved scan.
 - **Diary**, Per-day food log (`DayLog` + `MealEntry`) with automatic macro totals, a daily health log (`DailyHealthLog`) for symptoms/water/sleep, and a rolling week summary.
 - **Recipes**, Curated recipe library auto-filtered by the user's conditions, recommendations, favorites, a per-recipe shopping list, and a persistent shopping-list with checkable items. Optional local-ingredient availability filtering.
 - **Insights**, Weekly nutrition summary, logging streak, glycemic classification, and a water tracker.
 - **Weekly market**, Generated weekly shopping market from a base-food catalog, with editable per-user items.
-- **Payments & subscriptions**, Pro plan purchasable via Stripe (USD) or MercadoPago (LATAM/ARS). Hosted checkout, HMAC-verified webhooks (idempotent by external id), and auto-downgrade of expired subscriptions.
+- **Payments & subscriptions**, Pro plan purchasable via Stripe (USD) or MercadoPago (LATAM/ARS). Hosted checkout, HMAC-verified webhooks (idempotent by external id), monthly Stripe renewals through `invoice.paid`, and auto-downgrade of expired subscriptions.
 - **Offline-first sync**, The PWA buffers create operations (scans, meals, favorites, shopping ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
 - **Auto-generated API docs**, Swagger UI at `/api/schema/swagger/`, ReDoc at `/api/schema/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers.
-- **Production hardening**, Trusts `X-Forwarded-Proto` behind Railway's TLS proxy, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
-- **494 automated tests**, Covering every app's models, services, and views (auth flows, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). The Anthropic API and payment providers are always mocked, so the suite runs offline and deterministically.
+- **Production hardening**, Trusts `X-Forwarded-Proto` behind Nginx, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
+- **565 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
 
 ## Quick start
 
@@ -71,8 +74,8 @@
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/wavival/root-api.git
-cd root-api
+git clone https://github.com/lumina-w/okroot-back.git
+cd okroot-back
 
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
@@ -131,22 +134,28 @@ All variables load from a `.env` file in the project root (via `django-environ`)
 
 | Variable | Required | Description | Example |
 |---|---|---|---|
-| `DJANGO_SETTINGS_MODULE` | **Both** | Settings module to load. Railway sets it to `config.settings.production`. | `config.settings.development` |
+| `DJANGO_SETTINGS_MODULE` | **Both** | Settings module to load. Compose sets it to `config.settings.production`. | `config.settings.development` |
 | `SECRET_KEY` | **Prod** | Django cryptographic key. Dev falls back to an insecure placeholder. Generate: `python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"`. | 50+ random chars |
-| `ALLOWED_HOSTS` | **Prod** | Comma-separated accepted host headers. Dev defaults to localhost. | `root-api.wavival.dev` |
+| `ALLOWED_HOSTS` | **Prod** | Comma-separated accepted host headers. Dev defaults to localhost. | `app.okroot.co` |
 | `DATABASE_URL` | **Prod** | PostgreSQL URL. Omitted in dev → local SQLite at `db.sqlite3`. | `postgres://user:pass@host:5432/db` |
 | `ANTHROPIC_API_KEY` | Scanner | Claude key from [console.anthropic.com](https://console.anthropic.com/settings/keys). Empty → scanner returns graceful `unknown`. | `sk-ant-...` |
 | `CLOUDINARY_URL` | Images | Combined Cloudinary URL (`cloudinary://key:secret@cloud`). Image uploads no-op without it. | `cloudinary://...` |
-| `CORS_ALLOWED_ORIGINS` | **Prod** | Comma-separated frontend origins (no spaces). Dev allows all. | `https://wavival.dev` |
+| `CORS_ALLOWED_ORIGINS` | **Prod** | Comma-separated frontend origins (no spaces). Dev allows all. Add `capacitor://localhost` and `https://localhost` for the native app. | `https://app.okroot.co,capacitor://localhost,https://localhost` |
+| `GOOGLE_NATIVE_CLIENT_IDS` | Optional | Extra Google client IDs (iOS/Android) accepted as ID token audience, besides `GOOGLE_CLIENT_ID`. | `123-ios.apps.googleusercontent.com` |
+| `APPLE_CLIENT_IDS` | Apple login | Accepted Sign in with Apple audiences (iOS bundle ID). Empty disables `/api/auth/apple/`. | `co.okroot.app` |
+| `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY` | Account deletion | Sign in with Apple key (.p8) used to revoke the Apple grant when an account is purged. Empty skips the revoke (logged). | `ABC123DEFG` / `-----BEGIN PRIVATE KEY-----\n...` |
+| `ACCOUNT_DELETION_GRACE_DAYS` | Account deletion | Days between a deletion request and the purge. | `30` |
+| `NATIVE_APP_ID` / `APPLE_TEAM_ID` / `ANDROID_SHA256_CERT_FINGERPRINTS` | App links | Values for `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`; each answers 404 until set. | `co.okroot.app` / `ABCDE12345` / `AA:BB:...` |
 | `EMAIL_BACKEND` / `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` / `DEFAULT_FROM_EMAIL` | Prod email | SMTP config for password-reset / email-confirmation mail. Defaults to the console backend in dev. | SendGrid SMTP |
-| `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. | `https://wavival.dev/root/reset` |
+| `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. Development defaults to `http://localhost:5173/...`; configure the production app URLs in `.env`. | `https://app.okroot.co/reset-password` |
 | `EMAIL_CONFIRMATION_TIMEOUT` | Optional | Email-confirmation link lifetime, seconds (default 24h). | `86400` |
 | `CONTENT_SECURITY_POLICY` | Optional | CSP header value (must allow Cloudinary `img-src`). Empty disables the header. | see `.env.example` |
 | `MERCADOPAGO_ACCESS_TOKEN` / `MERCADOPAGO_WEBHOOK_SECRET` | Payments | MercadoPago server credentials + webhook signing secret. | dashboard values |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Payments | Stripe secret key + webhook signing secret. | `sk_live_...` / `whsec_...` |
 | `PRO_PRICE_USD` / `PRO_PRICE_ARS` | Optional | Pro plan price per provider. Defaults `$4.99` / `4999 ARS`. | `4.99` |
-| `PAYMENTS_SUCCESS_URL` / `PAYMENTS_CANCEL_URL` / `PAYMENTS_WEBHOOK_BASE_URL` | Optional | Hosted-checkout return URLs + public base for the MercadoPago webhook. | `https://wavival.dev/root/...` |
+| `PAYMENTS_SUCCESS_URL` / `PAYMENTS_CANCEL_URL` / `PAYMENTS_WEBHOOK_BASE_URL` | Optional | Hosted-checkout return URLs + public base for the MercadoPago webhook. | `https://app.okroot.co/payments/...` |
 | `SECURE_SSL_REDIRECT` | Optional (prod) | Force HTTPS redirect. Defaults `True`; set `False` only behind a proxy that redirects itself. | `True` |
+| `FRONT_IMAGE_DIGEST` / `BACK_IMAGE_DIGEST` | **Prod** | Immutable GHCR digests consumed by Compose. Tags are not accepted. | `sha256:<64 hex>` |
 
 ## API reference
 
@@ -164,18 +173,22 @@ Successful responses use the envelope `{"data": ..., "message": "..."}`; errors 
 |--------|------|:----:|-------------|
 | `POST` | `/api/auth/register/` | No | Register; returns access + refresh tokens |
 | `POST` | `/api/auth/login/` | No | Login; returns access + refresh tokens |
+| `POST` | `/api/auth/google/` | No | Verify a Google ID token; login or register and return access + refresh tokens |
+| `POST` | `/api/auth/apple/` | No | Verify a Sign in with Apple identity token + nonce; login or register and return access + refresh tokens |
 | `POST` | `/api/auth/refresh/` | No | Rotate refresh token (old one blacklisted) |
 | `POST` | `/api/auth/logout/` | Yes | Blacklist a refresh token |
 | `POST` | `/api/auth/password-reset/` | No | Request a password-reset email |
 | `POST` | `/api/auth/password-reset-confirm/` | No | Set a new password from the emailed token |
 | `POST` | `/api/auth/confirm-email/` | No | Confirm email from the emailed token |
-| `GET` | `/api/auth/me/` | Yes | Return the authenticated user |
+| `GET` | `/api/auth/me/` | Yes | Return the authenticated user (includes `has_password`) |
+| `POST` | `/api/auth/set-password/` | Yes | Set the first password of a Google/Apple account (409 if one exists) |
+| `POST` | `/api/auth/delete-account/` | Yes | Confirm with the password and schedule the account for deletion after the grace period (202) |
 | `PATCH` | `/api/auth/profile/` | Yes | Update profile fields |
 | `POST` | `/api/auth/onboarding/` | Yes | Complete onboarding (computes TDEE + calorie target) |
 | `GET` `POST` | `/api/auth/triggers/` | Yes | List / create personal ingredient triggers |
 | `DELETE` | `/api/auth/triggers/{id}/` | Yes | Remove a trigger |
 
-`register`, `login`, and `refresh` are public; everything else requires auth. Login is protected by `django-axes` (lockout after 5 failures in 10 min per IP).
+`register`, `login`, `google`, and `refresh` are public; everything else requires auth. Password login is protected by `django-axes` (lockout after 5 failures in 10 min per IP).
 
 ### Scanner, `/api/scanner/`
 
@@ -241,7 +254,7 @@ When the free monthly cap is reached, `analyze` returns `429` with the limit and
 | `POST` | `/api/payments/webhook/mercadopago/` | No (HMAC) | MercadoPago webhook (signature-verified) |
 | `GET` | `/api/payments/subscription/` | Yes | Current plan + monthly scan quota snapshot |
 
-Webhooks are unauthenticated but verify the provider's HMAC signature and are idempotent by external subscription/payment id (a redelivery never grants a second period).
+Webhooks are unauthenticated but verify the provider's HMAC signature and are idempotent by external subscription/payment id (a redelivery never grants a second period). The Stripe endpoint handles `checkout.session.completed` (activation) and `invoice.paid` (monthly renewal: the period is set to the one Stripe billed, and only ever moves forward).
 
 ### Sync, `/api/sync/`
 
@@ -266,7 +279,7 @@ Each app owns its models; all use `BigAutoField` PKs and `USE_TZ=True`. Email is
 
 | App | Models | Notes |
 |---|---|---|
-| `users` | `User`, `UserTrigger` | Custom email user (conditions, fit goal, TDEE/calorie targets, `is_pro`, `is_email_verified`, onboarding). `UserTrigger` = personal ingredient overrides for the scanner. |
+| `users` | `User`, `UserTrigger`, `SocialAccount` | Custom email user (conditions, fit goal, TDEE/calorie targets, `is_pro`, `is_email_verified`, onboarding, `deletion_requested_at`). `UserTrigger` = personal ingredient overrides for the scanner. `SocialAccount` = external identity (`provider`, `subject`) plus the encrypted Apple refresh token used for revocation. |
 | `scanner` | `ScanEntry` | One analyzed label: `verdict`, `risk_level`, `brand`, `macros` (JSON), `unreadable_reason`, `hidden_ingredients`, `suggested_complements`, `idempotency_key`. |
 | `diary` | `DayLog`, `MealEntry`, `DailyHealthLog` | Per-day food log + meal rows (with macros + `idempotency_key`) + daily symptom/water/sleep log. |
 | `recipes` | `Recipe`, `RecipeFavorite`, `ShoppingListItem` | Curated recipes (condition flags, ingredients), favorites (`idempotency_key`), persistent shopping items. |
@@ -287,7 +300,7 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 python manage.py test apps/
 ```
 
-Expected: **494 tests passing**.
+Expected: **565 tests passing**.
 
 ### Run one app or layer
 
@@ -300,11 +313,11 @@ python manage.py test apps.payments.tests.test_services
 
 | App | Tests | Focus |
 |---|---|---|
-| `users` | 80 | Register/login/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, security headers, axes lockout |
-| `recipes` | 113 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
+| `users` | 140 | Register/login/Google/Apple/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, set password, account deletion + purge, app-link files, security headers, axes lockout |
+| `recipes` | 114 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
 | `diary` | 79 | Day log upsert, meal entries + macros, daily health log, week summary |
 | `scanner` | 77 | Layered verdicts, brand/macros parsing, unreadable reasons, monthly quota (reserve/refund/idempotency), complements |
-| `payments` | 49 | Subscription state, scan-quota reserve/refund/reset, Stripe + MercadoPago checkout, signed webhooks, expiry downgrade |
+| `payments` | 66 | Subscription state, scan-quota reserve/refund/reset, Stripe + MercadoPago checkout, signed webhooks, Stripe renewals, expiry downgrade |
 | `insights` | 44 | Weekly summary, streak, glycemic classification, water tracker |
 | `sync` | 29 | Batch idempotency, per-op failure isolation, shopping ops |
 | `market` | 16 | Weekly market generation, base catalog, item CRUD |
@@ -324,7 +337,7 @@ Configuration lives in `pyproject.toml` (`[tool.ruff]`). Migrations are excluded
 ### Project structure
 
 ```
-root-api/
+okroot-back/
 ├── apps/
 │   ├── users/        # Custom email user, JWT auth, profile, onboarding, triggers
 │   ├── scanner/      # Anthropic food-label analysis + verdicts + monthly quota
@@ -340,18 +353,24 @@ root-api/
 │   │   ├── development.py  # DEBUG=True, SQLite fallback, throttles off
 │   │   └── production.py   # Strict: HSTS, proxy SSL header, DB cache, secure cookies
 │   ├── middleware.py       # ContentSecurityPolicyMiddleware
-│   ├── urls.py             # Root router (mounts apps + OpenAPI views)
+│   ├── urls.py             # OKroot router (mounts apps + OpenAPI views)
 │   └── wsgi.py
 ├── docs/
 │   ├── API.md              # Full public endpoint contract
+│   ├── DEPLOYMENT.md       # VPS setup, operations and rollback runbook
 │   └── AUDIT-2026-05-24.md # Repository state audit
 ├── requirements/           # base.txt · development.txt · production.txt
 ├── .env.example
 ├── CLAUDE.md               # Architecture + conventions for AI assistants
 ├── AGENTS.md               # Quick reference for AI agents
+├── Dockerfile.prod         # Backend image built and published by CI
+├── docker-compose.prod.yml # PostgreSQL, API, frontend and reverse proxy
+├── deploy.sh               # Pull-only VPS deployment entry point
+├── nginx/                  # TLS reverse proxy configuration
+├── ops/                    # PostgreSQL backup and restore scripts
 ├── manage.py
-├── Procfile                # Heroku-style process declaration
-├── railway.json            # Railway build + deploy config (authoritative)
+├── Procfile                # Legacy Railway process declaration
+├── railway.json            # Legacy Railway deployment configuration
 ├── pyproject.toml          # Ruff + project config
 └── schema.yml              # Generated OpenAPI 3 schema
 ```
@@ -381,32 +400,23 @@ See [CLAUDE.md](CLAUDE.md) for the full conventions (response envelope, auth def
 
 ## Deployment
 
-The repo deploys on [Railway](https://railway.app/) via `railway.json` (NIXPACKS builder), which is authoritative over the `Procfile`:
-
-```jsonc
-// railway.json
-"preDeployCommand": "python manage.py migrate --noinput && python manage.py createcachetable",
-"startCommand": "python manage.py collectstatic --noinput && gunicorn config.wsgi:application --workers 2 --bind 0.0.0.0:$PORT",
-"healthcheckPath": "/api/schema/"
-```
-
-> **Why `createcachetable`?** Production uses `DatabaseCache` so DRF throttle counters are shared across Gunicorn workers (the default per-process cache would let N workers serve N× the configured rate). The predeploy step creates the `django_cache` table once; subsequent deploys are no-ops.
+Staging and production run as isolated Compose projects on the same Hostinger
+VPS. Host Nginx terminates TLS for `stg.okroot.co` and `app.okroot.co`, then
+proxies to loopback ports 8081 and 8080. Both application images are built,
+scanned, and published by GitHub Actions. `deploy.sh` only pulls immutable GHCR
+digests, backs up PostgreSQL, applies migrations, and checks `/api/schema/`.
 
 ### Steps
 
-1. **Create a Railway project** and link it to this repository.
-2. **Add a PostgreSQL plugin**, Railway injects `DATABASE_URL` automatically.
-3. **Set the environment variables** in Railway's dashboard:
-   - `DJANGO_SETTINGS_MODULE=config.settings.production`
-   - `SECRET_KEY` (generate a fresh one)
-   - `ALLOWED_HOSTS`, your API domain (e.g. `root-api.wavival.dev`)
-   - `CORS_ALLOWED_ORIGINS`, your frontend origin (e.g. `https://wavival.dev`)
-   - `ANTHROPIC_API_KEY`, `CLOUDINARY_URL`
-   - Stripe + MercadoPago keys and webhook secrets
-   - Email SMTP variables (for password reset / email confirmation)
-4. **Deploy.** Railway runs the predeploy (`migrate` + `createcachetable`), then collects static files and starts Gunicorn. WhiteNoise serves static assets with manifest caching. Health checks hit `/api/schema/`.
-5. **Register provider webhooks** pointing at `/api/payments/webhook/stripe/` and `/api/payments/webhook/mercadopago/`, and copy their signing secrets into the env.
-6. **Schedule** `python manage.py expire_subscriptions` (Railway cron) to auto-downgrade expired Pro plans.
+1. Point `stg.okroot.co` and `app.okroot.co` to the VPS and install the prerequisites.
+2. Create separate `stg` and `main` checkouts, `.env` files, Compose project names, databases, volumes, and backup directories.
+3. Configure host Nginx and TLS for both domains.
+4. Configure the `staging` and `production` GitHub environments in both repositories.
+5. Deploy staging first, verify it, then deploy production and install production maintenance cron.
+6. Register payment webhooks at `/api/payments/webhook/stripe/` (events `checkout.session.completed` and `invoice.paid`) and `/api/payments/webhook/mercadopago/`.
+
+The complete first-deploy, verification, rollback and maintenance runbook is in
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ### Test the production build locally
 
@@ -421,7 +431,7 @@ DJANGO_SETTINGS_MODULE=config.settings.production \
 
 **Proprietary, © 2026 Lúmina W S.A.S. All rights reserved.**
 
-Root is **not** open source. It is proprietary software owned by Lúmina W S.A.S and licensed to end users on a subscription basis. No permission is granted to copy, modify, redistribute, sublicense, or contribute to this codebase without explicit written authorization from Lúmina W S.A.S. See the [LICENSE](./LICENSE) file for the full notice.
+OKroot is **not** open source. It is proprietary software owned by Lúmina W S.A.S and licensed to end users on a subscription basis. No permission is granted to copy, modify, redistribute, sublicense, or contribute to this codebase without explicit written authorization from Lúmina W S.A.S. See the [LICENSE](./LICENSE) file for the full notice.
 
 ## Contact
 

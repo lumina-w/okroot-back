@@ -1,14 +1,30 @@
 from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
+from django.views.decorators.http import require_GET
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularRedocView,
     SpectacularSwaggerView,
 )
 
+from apps.users.views import (
+    android_asset_links_view,
+    apple_app_site_association_view,
+)
+
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path(
+        ".well-known/apple-app-site-association",
+        require_GET(apple_app_site_association_view),
+        name="apple-app-site-association",
+    ),
+    path(
+        ".well-known/assetlinks.json",
+        require_GET(android_asset_links_view),
+        name="android-asset-links",
+    ),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
         "api/schema/swagger/",

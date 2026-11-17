@@ -1,32 +1,34 @@
 .PHONY: install run migrate makemigrations shell superuser test lint format lint-fix
 
+VENV_BIN := $(if $(wildcard .venv/bin/python),.venv/bin/,)
+
 install:
-	pip install -r requirements/development.txt
+	$(VENV_BIN)pip install -r requirements/development.txt
 
 run:
-	python manage.py runserver
+	$(VENV_BIN)python manage.py runserver
 
 migrate:
-	python manage.py migrate
+	$(VENV_BIN)python manage.py migrate
 
 makemigrations:
-	python manage.py makemigrations
+	$(VENV_BIN)python manage.py makemigrations
 
 shell:
-	python manage.py shell_plus
+	$(VENV_BIN)python manage.py shell_plus
 
 superuser:
-	python manage.py createsuperuser
+	$(VENV_BIN)python manage.py createsuperuser
 
 test:
-	python manage.py test apps/
+	$(VENV_BIN)python manage.py test apps/
 
 lint:
-	ruff check .
+	$(VENV_BIN)ruff check .
 
 format:
-	ruff format .
+	$(VENV_BIN)ruff format .
 
 lint-fix:
-	ruff check . --fix
-	ruff format .
+	$(VENV_BIN)ruff check . --fix
+	$(VENV_BIN)ruff format .

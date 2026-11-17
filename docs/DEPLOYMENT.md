@@ -1,0 +1,305 @@
+# Staging and production deployment
+
+This is the source of truth for the OKroot application stacks:
+
+- `stg.okroot.co`: staging app and API under `/api`.
+- `app.okroot.co`: production app and API under `/api`.
+- `okroot.co`: marketing site, deployed separately from `lumina-w/okroot-page`.
+
+## Invariant
+
+The VPS never builds application code. GitHub Actions builds and scans backend
+and frontend images, pushes them to GHCR, and records immutable `sha256:`
+digests. The VPS only pulls images, runs database operations, and recreates
+containers.
+
+## Architecture
+
+Both environments can share one VPS without sharing state:
+
+- Production Compose project: `okroot-production`, bound to `127.0.0.1:8080`.
+- Staging Compose project: `okroot-staging`, bound to `127.0.0.1:8081`.
+- Each project has its own PostgreSQL container, volume, network, `.env`, image
+  digests, and backup directory.
+- Host Nginx owns ports 80 and 443, terminates TLS, and proxies each hostname to
+  its loopback port.
+- Compose Nginx routes `/api` to Django and all other paths to the frontend.
+
+No database, Django, frontend, or Compose gateway port is public.
+
+## GitHub environments
+
+The `staging` and `production` environments must exist in both
+`lumina-w/okroot-back` and `lumina-w/okroot-front`.
+
+Backend variables per environment:
+
+- `DEPLOY_ENABLED`: `false` until the VPS and secrets are ready, then `true`.
+- `HOSTINGER_HOST`: VPS hostname or IP.
+- `HOSTINGER_USER`: non-root deployment user in the Docker group.
+- `OKROOT_REPO_PATH`: `/opt/okroot/staging/app` or
+  `/opt/okroot/production/app`.
+- `OKROOT_ENV_FILE`: absolute `.env` path inside the matching checkout.
+- `COMPOSE_PROJECT_NAME`: `okroot-staging` or `okroot-production`.
+- `OKROOT_DOMAIN`: `stg.okroot.co` or `app.okroot.co`.
+- `OKROOT_HTTP_PORT`: `8081` or `8080`.
+
+Backend secret per environment:
+
+- `HOSTINGER_SSH_KEY`: private key for the deployment user.
+
+Frontend variables per environment:
+
+- `DEPLOY_ENABLED`: same state as the matching backend environment.
+- `VITE_API_BASE_URL`: `https://stg.okroot.co/api` or
+  `https://app.okroot.co/api`.
+- `VITE_GOOGLE_CLIENT_ID`: public Google OAuth web client ID, if enabled.
+
+Frontend secret per environment:
+
+- `OKROOT_BACK_DISPATCH_TOKEN`: fine-grained token allowed to send repository
+  dispatch events to `lumina-w/okroot-back`.
+
+Pushes to `stg` publish staging images. Pushes to `main` publish production
+images. Image publication still works while `DEPLOY_ENABLED=false`; SSH and
+repository dispatch are skipped.
+
+## VPS prerequisites
+
+- DNS records for `stg.okroot.co` and `app.okroot.co` point to the VPS.
+- Docker Engine and the Compose plugin are installed.
+- Host Nginx, Git, curl, cron, and Certbot are installed.
+- The deployment user can run Docker without `sudo`.
+- The firewall exposes only required SSH, TCP 80, and TCP 443 ports.
+- Loopback ports 8080 and 8081 are not exposed by the firewall.
+
+If GHCR packages are private, log in once with a read-only package token:
+
+```bash
+docker login ghcr.io -u <github-user>
+```
+
+Do not store that token in `.env`, shell history, or this repository.
+
+## Directory preparation
+
+Create isolated checkouts and backup directories:
+
+```bash
+sudo install -d -o "$USER" -g "$USER" \
+  /opt/okroot/staging/app \
+  /opt/okroot/production/app \
+  /opt/backups/okroot/okroot-staging/postgres \
+  /opt/backups/okroot/okroot-production/postgres
+
+git clone --branch stg git@github.com:lumina-w/okroot-back.git /opt/okroot/staging/app
+git clone --branch main git@github.com:lumina-w/okroot-back.git /opt/okroot/production/app
+
+cp /opt/okroot/staging/app/.env.example /opt/okroot/staging/app/.env
+cp /opt/okroot/production/app/.env.example /opt/okroot/production/app/.env
+chmod 600 /opt/okroot/staging/app/.env /opt/okroot/production/app/.env
+```
+
+## Environment files
+
+Set real values in each untracked `.env`. At minimum, verify:
+
+- `DJANGO_SETTINGS_MODULE=config.settings.production`.
+- `COMPOSE_PROJECT_NAME`, `OKROOT_DOMAIN`, and `OKROOT_HTTP_PORT` match the
+  environment.
+- `ALLOWED_HOSTS` contains only the matching app hostname.
+- `CORS_ALLOWED_ORIGINS` contains the matching HTTPS origin, plus
+  `capacitor://localhost` and `https://localhost` for the native app.
+- For account deletion with Apple: `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`
+  are set, so purged accounts get their Apple grant revoked. Re-run
+  `ops/install-cron.sh` once so the purge job is installed.
+- For the native app: `GOOGLE_NATIVE_CLIENT_IDS`, `APPLE_CLIENT_IDS`,
+  `APPLE_TEAM_ID` and `ANDROID_SHA256_CERT_FINGERPRINTS` are set. The last two
+  feed `/.well-known/apple-app-site-association` and
+  `/.well-known/assetlinks.json`, which answer 404 until configured. Check both
+  with `curl -i https://app.okroot.co/.well-known/assetlinks.json`.
+- `DATABASE_URL` uses host `db` and matches the three `POSTGRES_` values.
+- `FRONT_IMAGE_DIGEST` and `BACK_IMAGE_DIGEST` are published 64-character
+  `sha256:` digests, never mutable tags.
+- Auth email and payment URLs use the matching app hostname.
+- Provider, SMTP, storage, payment, and AI credentials are correct for that
+  environment.
+- Production email uses SMTP, not Django's console backend.
+
+URL-encode reserved characters in the PostgreSQL password inside
+`DATABASE_URL`.
+
+Validate each environment without starting or building anything:
+
+```bash
+cd /opt/okroot/staging/app
+OKROOT_ENV_FILE=/opt/okroot/staging/app/.env bash ops/validate-production.sh
+
+cd /opt/okroot/production/app
+OKROOT_ENV_FILE=/opt/okroot/production/app/.env bash ops/validate-production.sh
+```
+
+## Host Nginx and TLS
+
+Create `/etc/nginx/sites-available/okroot`:
+
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name stg.okroot.co app.okroot.co;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name stg.okroot.co;
+
+    ssl_certificate /etc/letsencrypt/live/stg.okroot.co/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/stg.okroot.co/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name app.okroot.co;
+
+    ssl_certificate /etc/letsencrypt/live/app.okroot.co/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/app.okroot.co/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+```
+
+Obtain both certificates in standalone mode before enabling the HTTPS
+configuration. Port 80 must be free during these two commands. Then enable the
+site, validate Nginx, and reload it:
+
+```bash
+sudo certbot certonly --standalone -d stg.okroot.co
+sudo certbot certonly --standalone -d app.okroot.co
+sudo ln -s /etc/nginx/sites-available/okroot /etc/nginx/sites-enabled/okroot
+sudo nginx -t
+sudo systemctl reload nginx
+sudo certbot renew --dry-run
+```
+
+## First deployment
+
+Deploy staging first:
+
+```bash
+cd /opt/okroot/staging/app
+OKROOT_ENV_FILE=/opt/okroot/staging/app/.env \
+COMPOSE_PROJECT_NAME=okroot-staging \
+bash deploy.sh --first-deploy
+```
+
+After staging verification, deploy production:
+
+```bash
+cd /opt/okroot/production/app
+OKROOT_ENV_FILE=/opt/okroot/production/app/.env \
+COMPOSE_PROJECT_NAME=okroot-production \
+bash deploy.sh --first-deploy
+
+OKROOT_ENV_FILE=/opt/okroot/production/app/.env \
+COMPOSE_PROJECT_NAME=okroot-production \
+bash ops/install-cron.sh
+```
+
+The first deployment skips backup because no database container exists. Every
+later backend deployment creates and validates a backup before migrations.
+Install the maintenance cron only for production unless staging maintenance is
+explicitly required.
+
+## Verification
+
+```bash
+docker compose --project-name okroot-staging \
+  --env-file /opt/okroot/staging/app/.env \
+  -f /opt/okroot/staging/app/docker-compose.prod.yml ps
+
+docker compose --project-name okroot-production \
+  --env-file /opt/okroot/production/app/.env \
+  -f /opt/okroot/production/app/docker-compose.prod.yml ps
+
+curl -fsS https://stg.okroot.co/
+curl -fsS https://stg.okroot.co/api/schema/
+curl -fsS https://app.okroot.co/
+curl -fsS https://app.okroot.co/api/schema/
+```
+
+Before opening production access, verify login, refresh, password email,
+Google login if enabled, one image upload, one scan with quota accounting, and
+both payment webhook signatures. The Stripe webhook endpoint must send
+`checkout.session.completed` and `invoice.paid`; without `invoice.paid`, Pro
+expires 30 days after checkout even though Stripe keeps billing.
+
+## Deployment flow
+
+For both repositories:
+
+1. Feature branches merge into `dev` through a pull request.
+2. `dev` promotes to `stg` through a pull request.
+3. GitHub builds, scans, and publishes staging images from `stg`.
+4. After staging validation, `stg` promotes to `main` through a pull request.
+5. GitHub builds, scans, and publishes production images from `main`.
+6. With `DEPLOY_ENABLED=true`, backend CD updates its digest over SSH and the
+   frontend CD dispatches its digest to the backend deployment workflow.
+
+No deployment command contains `docker compose build` or `docker build`.
+
+## Rollback
+
+Frontend rollback is automatic after a failed internal health check. Manual
+frontend rollback:
+
+```bash
+OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> \
+bash ops/deploy-front.sh sha256:<previous-front-digest>
+```
+
+Backend rollback:
+
+```bash
+OKROOT_ENV_FILE=<environment-file> \
+bash ops/set-image-digest.sh back sha256:<previous-back-digest>
+
+OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> bash deploy.sh
+```
+
+Migrations are not automatically reversed. Restore a matching backup only
+after reviewing the migration and accepting that newer data will be replaced:
+
+```bash
+OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> \
+bash ops/restore-pg.sh /opt/backups/okroot/<project>/postgres/daily/<backup>.sql.gz
+```
+
+## Maintenance
+
+`ops/install-cron.sh` installs daily PostgreSQL backup at 02:00 server time and
+`expire_subscriptions` at 02:15 and `purge_deleted_accounts` (accounts past
+the deletion grace period) at 02:30. Logs use
+`logs/<compose-project>-maintenance.log`. Backups default to
+`/opt/backups/okroot/<compose-project>/postgres`, retain seven daily copies,
+and retain weekly copies for 28 days.
+
+Use `bash ops/install-cron.sh --dry-run` to inspect entries and
+`bash ops/install-cron.sh --remove` to remove them.

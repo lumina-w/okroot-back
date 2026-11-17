@@ -46,3 +46,8 @@ class ScanEntryCreateSerializer(serializers.Serializer):
         if not value.strip():
             raise serializers.ValidationError("Image data is required.")
         return value
+
+
+class ScanEntryResponseSerializer(serializers.Serializer):
+    data = ScanEntrySerializer()
+    message = serializers.CharField()

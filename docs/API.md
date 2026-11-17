@@ -1,6 +1,6 @@
-# API Reference — Root Backend
+# API Reference — OKroot Backend
 
-Base URL: `https://root-api.wavival.dev`
+Base URL: `https://app.okroot.co/api`
 
 ## Authentication
 
@@ -28,12 +28,16 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 |--------|----------|------|-------------|
 | POST | `/register/` | Public | Register. Returns `{access, refresh, user}` |
 | POST | `/confirm-email/` | Public | Confirm email with `{uid, token}` |
-| POST | `/login/` | Public | Login. Returns `{access, refresh, user}` |
+| POST | `/login/` | Public | Login. Returns `{access, refresh, user, account_reactivated}` (`account_reactivated` is true when the sign-in cancelled a pending deletion; Google and Apple return it too) |
+| POST | `/google/` | Public | Verify `{credential}` from Google (web or native client) and return `{access, refresh, user}` |
+| POST | `/apple/` | Public | Verify `{identity_token, nonce, name?, authorization_code?}` from Sign in with Apple and return `{access, refresh, user}`. `authorization_code` is exchanged for an Apple refresh token (stored encrypted) so the grant can be revoked when the account is deleted. `nonce` is the raw nonce the client generated; the token must carry it or its SHA-256 hex. Users are matched by Apple `sub`, then by verified email on first sign-in. |
 | POST | `/refresh/` | Public | Refresh access token. Body: `{refresh}` |
 | POST | `/logout/` | Yes | Blacklist refresh token. Body: `{refresh}` |
 | POST | `/password-reset/` | Public | Request reset email. Body: `{email}` |
 | POST | `/password-reset-confirm/` | Public | Apply reset. Body: `{uid, token, new_password}` |
-| GET | `/me/` | Yes | Current user profile |
+| GET | `/me/` | Yes | Current user profile. `has_password` is false for Google/Apple accounts that have not set one |
+| POST | `/set-password/` | Yes | First password for a Google/Apple account. Body: `{password}`. 409 if the account already has one |
+| POST | `/delete-account/` | Yes | Schedule deletion. Body: `{password}`. 202 `{deletion_scheduled_for}`; 403 wrong password; 503 if the Stripe renewal could not be cancelled. Ends every session; signing in again before the date cancels it |
 | PATCH | `/profile/` | Yes | Update profile (recalculates TDEE if needed) |
 | POST | `/onboarding/` | Yes | Complete nutritional onboarding |
 | GET | `/triggers/` | Yes | List user triggers |
@@ -131,7 +135,7 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 | POST | `/checkout/mercadopago/` | Yes | Create MercadoPago Pro checkout. Body: `{plan: "pro"}` |
 | POST | `/checkout/stripe/` | Yes | Create Stripe Pro checkout. Body: `{plan: "pro"}` |
 | POST | `/webhook/mercadopago/` | Public | MercadoPago webhook (HMAC-verified) |
-| POST | `/webhook/stripe/` | Public | Stripe webhook (signing-secret verified) |
+| POST | `/webhook/stripe/` | Public | Stripe webhook (signing-secret verified). Handles `checkout.session.completed` (activate Pro) and `invoice.paid` (renew to the billed period) |
 | GET | `/subscription/` | Yes | Current plan + scan quota |
 
 ---
@@ -170,3 +174,6 @@ OpenAPI schema available at:
 - `GET /api/schema/` — raw YAML
 - `GET /api/schema/swagger/` — Swagger UI
 - `GET /api/schema/redoc/` — ReDoc
+
+Swagger UI and ReDoc assets are served by the backend itself, so the API reference
+works under the production Content Security Policy without third-party CDN access.

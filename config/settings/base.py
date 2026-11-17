@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
+    "drf_spectacular_sidecar",
     "corsheaders",
     "apps.users",
     "apps.scanner",
@@ -94,7 +95,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.users.authentication.ActiveAccountJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
@@ -122,12 +123,15 @@ AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_CALLABLE = "apps.users.utils.axes_lockout_response"
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Root API",
+    "TITLE": "OKroot API",
     "DESCRIPTION": (
-        "Django REST API for Root, a nutrition PWA for people with celiac "
+        "Django REST API for OKroot, a nutrition PWA for people with celiac "
         "disease, diabetes, and/or lactose intolerance."
     ),
     "VERSION": "0.1.0",
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+    "REDOC_DIST": "SIDECAR",
     "ENUM_NAME_OVERRIDES": {
         "ActivityLevelEnum": "apps.users.models.User.ACTIVITY_CHOICES",
         "FitGoalEnum": "apps.users.models.User.FIT_GOAL_CHOICES",
@@ -157,6 +161,37 @@ CORS_ALLOWED_ORIGINS = [o for o in env.list("CORS_ALLOWED_ORIGINS", default=[]) 
 
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 CLOUDINARY_URL = env("CLOUDINARY_URL", default="")
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
+# Extra Google OAuth client IDs accepted as the ID token audience: the iOS and
+# Android clients used by the native (Capacitor) app. The web client above is
+# always accepted when set.
+GOOGLE_NATIVE_CLIENT_IDS = [
+    c for c in env.list("GOOGLE_NATIVE_CLIENT_IDS", default=[]) if c
+]
+
+# Sign in with Apple: accepted ID token audiences (the iOS bundle ID, plus a
+# Services ID if Apple login is ever offered on the web). Empty disables
+# POST /api/auth/apple/.
+APPLE_CLIENT_IDS = [c for c in env.list("APPLE_CLIENT_IDS", default=[]) if c]
+
+# Native app links (served under /.well-known/). Each file answers 404 until
+# its values are set.
+NATIVE_APP_ID = env("NATIVE_APP_ID", default="co.okroot.app")
+APPLE_TEAM_ID = env("APPLE_TEAM_ID", default="")
+# Sign in with Apple key (.p8) used to sign the client secret for Apple's token
+# and revoke endpoints. Needed to revoke Apple tokens when an account is
+# deleted; without it the revoke is skipped and logged. The PEM can be given
+# with literal "\\n" sequences in place of newlines.
+APPLE_KEY_ID = env("APPLE_KEY_ID", default="")
+APPLE_PRIVATE_KEY = env("APPLE_PRIVATE_KEY", default="").replace("\\n", "\n")
+
+# Account deletion: days between the request and the permanent purge run by
+# `manage.py purge_deleted_accounts`. Signing in again within the window
+# cancels the deletion.
+ACCOUNT_DELETION_GRACE_DAYS = env.int("ACCOUNT_DELETION_GRACE_DAYS", default=30)
+ANDROID_SHA256_CERT_FINGERPRINTS = [
+    f for f in env.list("ANDROID_SHA256_CERT_FINGERPRINTS", default=[]) if f
+]
 
 # Email — used by the password reset flow. Defaults to the console backend so
 # dev never silently sends real mail; production overrides via env vars.
@@ -168,27 +203,28 @@ EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
-DEFAULT_FROM_EMAIL = env(
-    "DEFAULT_FROM_EMAIL", default="Root <no-reply@root.wavival.dev>"
-)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="OKroot <no-reply@okroot.co>")
 
 # Frontend URL the password reset email links to. The PWA reads ?uid & ?token
 # from the querystring and POSTs them to /api/auth/password-reset-confirm/.
 FRONTEND_PASSWORD_RESET_URL = env(
-    "FRONTEND_PASSWORD_RESET_URL", default="https://root.wavival.dev/reset"
+    "FRONTEND_PASSWORD_RESET_URL",
+    default="https://app.okroot.co/reset-password",
 )
 
 # Frontend URL the email-confirmation email links to. The PWA reads ?uid &
 # ?token and POSTs them to /api/auth/confirm-email/.
 FRONTEND_EMAIL_CONFIRM_URL = env(
-    "FRONTEND_EMAIL_CONFIRM_URL", default="https://root.wavival.dev/confirm-email"
+    "FRONTEND_EMAIL_CONFIRM_URL",
+    default="https://app.okroot.co/confirm-email",
 )
 
 # How long an email-confirmation token stays valid, in seconds. 24h default.
 EMAIL_CONFIRMATION_TIMEOUT = env.int("EMAIL_CONFIRMATION_TIMEOUT", default=60 * 60 * 24)
 
 # --- Payments (MercadoPago + Stripe) ---------------------------------------
-# Provider credentials. Set in Railway; never hardcoded. Defaults are empty so
+# Provider credentials. Set in the production environment; never hardcoded.
+# Defaults are empty so
 # the app imports without them — calls fail loudly only when actually used.
 MERCADOPAGO_ACCESS_TOKEN = env("MERCADOPAGO_ACCESS_TOKEN", default="")
 MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", default="")
@@ -202,13 +238,15 @@ PRO_PRICE_ARS = env.int("PRO_PRICE_ARS", default=4999)
 # Where the hosted checkout sends the user back, and the public base URL the
 # MercadoPago webhook is registered against.
 PAYMENTS_SUCCESS_URL = env(
-    "PAYMENTS_SUCCESS_URL", default="https://root.wavival.dev/billing/success"
+    "PAYMENTS_SUCCESS_URL",
+    default="https://app.okroot.co/payments/success",
 )
 PAYMENTS_CANCEL_URL = env(
-    "PAYMENTS_CANCEL_URL", default="https://root.wavival.dev/billing/cancel"
+    "PAYMENTS_CANCEL_URL",
+    default="https://app.okroot.co/payments/error",
 )
 PAYMENTS_WEBHOOK_BASE_URL = env(
-    "PAYMENTS_WEBHOOK_BASE_URL", default="https://root.wavival.dev"
+    "PAYMENTS_WEBHOOK_BASE_URL", default="https://app.okroot.co"
 )
 
 # Content-Security-Policy header value, emitted by config.middleware.

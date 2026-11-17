@@ -65,8 +65,13 @@ class CheckoutRequestSerializer(serializers.Serializer):
     plan = serializers.ChoiceField(choices=[Subscription.PLAN_PRO])
 
 
-class CheckoutResponseSerializer(serializers.Serializer):
+class CheckoutDataSerializer(serializers.Serializer):
     checkout_url = serializers.URLField()
+
+
+class CheckoutResponseSerializer(serializers.Serializer):
+    data = CheckoutDataSerializer()
+    message = serializers.CharField()
 
 
 class SubscriptionResponseSerializer(serializers.Serializer):

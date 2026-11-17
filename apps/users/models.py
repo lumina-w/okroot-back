@@ -71,6 +71,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_email_verified = models.BooleanField(default=False)
     date_joined = models.DateTimeField(auto_now_add=True)
     onboarding_complete = models.BooleanField(default=False)
+    # Set when the user asks to delete their account. The account is purged
+    # ACCOUNT_DELETION_GRACE_DAYS later; signing in before that clears it.
+    deletion_requested_at = models.DateTimeField(null=True, blank=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["name"]
@@ -110,3 +113,44 @@ class UserTrigger(models.Model):
 
     def __str__(self):
         return f"{self.user.email} — {self.ingredient_name} ({self.condition})"
+
+
+class SocialAccount(models.Model):
+    """Links a user to a stable identity at an external sign-in provider.
+
+    Apple only guarantees the email claim on some sign-ins and may hand out a
+    private relay address, so Apple users are matched by the provider's
+    ``sub`` claim first and by email only on the first sign-in.
+    """
+
+    PROVIDER_APPLE = "apple"
+    PROVIDER_CHOICES = [(PROVIDER_APPLE, "Apple")]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="social_accounts",
+    )
+    provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES)
+    subject = models.CharField(max_length=255)
+    # Provider refresh token, encrypted at rest (see apps/users/crypto.py).
+    # Only kept so the grant can be revoked when the account is deleted.
+    refresh_token_encrypted = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "subject"],
+                name="unique_social_account_provider_subject",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "provider"],
+                name="unique_social_account_user_provider",
+            ),
+        ]
+        verbose_name = "Social account"
+        verbose_name_plural = "Social accounts"
+
+    def __str__(self):
+        return f"{self.user.email} ({self.provider})"

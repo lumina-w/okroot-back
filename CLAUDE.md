@@ -4,7 +4,7 @@
 
 Root is a nutrition PWA backend built with Django + DRF + PostgreSQL.
 Target users: people with celiac disease, diabetes, and/or lactose intolerance.
-This repo is the API only. Frontend lives in `wavival/root-web` (React + Vite).
+This repo is the API only. Frontend lives in `lumina-w/okroot-front` (React + Vite).
 
 ## Owner
 
@@ -21,7 +21,7 @@ The codebase is proprietary (see `LICENSE`); not open source.
 - Anthropic API for AI-powered label scanning
 - Cloudinary for image storage
 - Stripe + MercadoPago for subscription payments
-- Railway for production deployment
+- Docker, GHCR, Nginx and Hostinger for production deployment
 
 ## Project structure
 
@@ -88,10 +88,12 @@ letting a `DoesNotExist` turn into a 500.
 
 All endpoints require JWT unless explicitly stated otherwise. Public endpoints
 (no auth): `POST /api/auth/register/`, `POST /api/auth/login/`,
-`POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
+`POST /api/auth/google/`, `POST /api/auth/apple/`, `POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
 `POST /api/auth/password-reset-confirm/`, `POST /api/auth/confirm-email/`, and
 the two payment webhooks (`POST /api/payments/webhook/{stripe,mercadopago}/`,
-which authenticate by HMAC signature instead of JWT).
+which authenticate by HMAC signature instead of JWT), and the two native app-link
+files (`GET /.well-known/apple-app-site-association`, `GET /.well-known/assetlinks.json`),
+which return the raw JSON Apple and Google expect instead of the envelope.
 
 ### Migrations
 
@@ -106,7 +108,7 @@ which authenticate by HMAC signature instead of JWT).
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `python manage.py test apps/` before any important commit (494 tests today)
+- Run `python manage.py test apps/` before any important commit (565 tests today)
 
 ### Linting and formatting
 
@@ -145,6 +147,26 @@ which authenticate by HMAC signature instead of JWT).
 ## Authentication
 
 - JWT via SimpleJWT
+- Google login verifies ID tokens server-side against `GOOGLE_CLIENT_ID` plus
+  `GOOGLE_NATIVE_CLIENT_IDS` (iOS/Android clients of the native app)
+- Sign in with Apple (`POST /api/auth/apple/`) verifies the identity token with
+  Apple's JWKS (PyJWT), checks `aud` against `APPLE_CLIENT_IDS` and a required
+  nonce. Users are linked through `SocialAccount (provider, subject)` because
+  Apple only guarantees the email on some sign-ins
+- Native app (Capacitor, `okroot-front`): calls from `capacitor://localhost`
+  (iOS) and `https://localhost` (Android), which must be in `CORS_ALLOWED_ORIGINS`.
+  Pro is sold on the web only; the native app never opens a checkout
+- Google/Apple accounts start without a password; `has_password` in the
+  profile drives a mandatory "create your password" step in the app, served by
+  `POST /api/auth/set-password/`
+- Account deletion (`POST /api/auth/delete-account/`, password required) sets
+  `User.deletion_requested_at`, cancels the Stripe renewal (no refund) and
+  blacklists every refresh token. `ActiveAccountJWTAuthentication` rejects
+  access tokens of a pending account. Any sign-in within
+  `ACCOUNT_DELETION_GRACE_DAYS` (30) cancels it; after that the daily
+  `purge_deleted_accounts` cron revokes the Apple grant (refresh token kept
+  encrypted in `SocialAccount`, see `apps/users/crypto.py`) and deletes the
+  user, cascading every related row
 - Access token: 60 min
 - Refresh token: 7 days, rotates on use, blacklisted after rotation
 - Header format: `Authorization: Bearer <access_token>`
@@ -157,7 +179,7 @@ Key fields: `is_celiaca`, `is_diabetica`, `is_lactosa`, `fit_goal`,
 `weight_kg`, `height_cm`, `age`, `activity_level`, `tdee_kcal`,
 `daily_calorie_target`, `onboarding_complete`, `is_pro`, `is_email_verified`,
 `prefer_local_ingredients`. Personal scanner overrides live in the related
-`UserTrigger` model.
+`UserTrigger` model. External sign-in identities (Apple) live in `SocialAccount`.
 
 ## TDEE calculation
 
@@ -209,46 +231,41 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
   (a redelivery never grants a second period).
 - `activate_pro` mirrors the plan onto `User.is_pro` (a user-facing cache); the
   scanner quota keys off `Subscription.is_pro`.
-- `python manage.py expire_subscriptions` (Railway cron) downgrades expired Pro
+- Stripe renewals: `invoice.paid` (`renew_stripe_subscription`) sets the
+  period to the one Stripe billed (forward only, so redeliveries are no-ops),
+  reactivates a row the expiry cron already downgraded, and skips accounts
+  pending deletion. Invoices map to the user by subscription id, then by the
+  `user_id` metadata the checkout copies onto the Stripe subscription
+- `python manage.py expire_subscriptions` (VPS cron) downgrades expired Pro
   plans back to free.
+
+## CI runner: ephemeral `[self-hosted, build, lumina-w]`
+
+CI and automation jobs run on ephemeral JIT runners of the `lumina-w` org on the build VPS
+(VPS A). One listener (`gha-listener-lumina-w.service`, system user `gha-runner`, rootless
+Docker) registers a single-use runner per job inside a `--rm` container with no volumes, no
+host Docker socket, `cap-drop ALL` and `no-new-privileges`. One job at a time: jobs from every
+repo in the org share one queue. The shared workflows in `lumina-w/agents` get the runner
+through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
+
+| Moved to `[self-hosted, build, lumina-w]` | Still on `ubuntu-latest` | Why |
+|---|---|---|
+| `ci.yml` → `lint`, `migrations`, `test`; `cd-*.yml` → `test`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | `cd-*.yml` → `docker-publish` | Image build: pending the kaniko design (builds without a Docker daemon) |
+
+A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
+`container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
 
 ## Git
 
-Flow: `dev -> stg -> main`. All new work starts from `dev`, never from `stg` or
-`main`.
+<!-- shared-git-flow:start -->
 
-- **Branch naming:** `<type>/<short-kebab-case-description>`. Allowed types:
-  `feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`.
-- **Commits:** Conventional Commits in English,
-  `<type>(<scope>): <imperative summary>`, with a mandatory scope, lowercase
-  after the colon, no trailing period, under ~72 characters, no em-dash
-  (U+2014). Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
-  `build`, `ci`, `chore`, `revert`. Scopes: `api`, `ui`, `db`, `auth`, `ci`,
-  `deploy`, `docs`, `config`, `tests`, `security`, `deps`, `core`.
-- **Pull requests:** the title follows the commit convention above (PRs are
-  squash-merged, so the title becomes the commit). The body is in English with
-  `## What`, `## Why`, `## Test plan` and `## Not verified`. Only tick a
-  test-plan item you ran, naming the real command and its result.
-- **CI:** `.github/workflows/ci.yml` runs on pull requests only (opened,
-  synchronize, reopened), not on push. Three jobs: `Lint (ruff)` (`ruff check`
-  + `ruff format --check`), then `Check migrations`
-  (`makemigrations --check --dry-run`) and `Tests` (`manage.py test apps/`),
-  which both wait for lint. All three must be green before merging.
+### Shared git flow
 
-### Claude workflow
+@.claude/shared-git-flow.md
 
-Claude may commit, push and open pull requests in this repo, but only through
-this flow, with one branch and one PR per task:
+<!-- shared-git-flow:end -->
 
-1. `git fetch`, then create the task branch from an up-to-date `dev` (never
-   from `stg` or `main`), named as described above.
-2. Commit on that branch following the commit convention above, run the done
-   criteria first, and push only that branch.
-3. Open the PR with base `dev`. Merging into `dev` is squash only.
-4. Promotion is also PR-only, one stage at a time: `dev -> stg`, then
-   `stg -> main`. Never open a PR that skips a stage.
-5. Never push to or merge into `dev`, `stg` or `main`, and never merge a PR
-   unless the user says so explicitly.
+**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. Three jobs: `Lint (ruff)` (`ruff check` + `ruff format --check`), then `Check migrations` (`makemigrations --check --dry-run`) and `Tests` (`manage.py test apps/`), which both wait for lint. All three must be green before merging.
 
 ### Issue labels
 
@@ -267,7 +284,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Task done criteria
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
-- `make test` (`python manage.py test apps/`, 494 tests as of this writing) passing
+- `make test` (`python manage.py test apps/`, 565 tests as of this writing) passing
 - If models changed: a generated, descriptively-named migration committed alongside,
   and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,
@@ -299,19 +316,25 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 - Phase 3 ✅ — Monetization: Payments backend (apps/payments — Subscription
   model, MercadoPago + Stripe checkout, signed webhooks, free/Pro plan limits,
   monthly scan quota, auto-downgrade via `expire_subscriptions`). Scanner v2
-  (brand + macros parsing + unreadable reasons). Frontend deploy integration ⏳.
+  (brand + macros parsing + unreadable reasons). Frontend deploy integration ✅.
 
 ## Deployment target
 
-- Platform: Railway. `railway.json` is authoritative over the `Procfile`.
-- Environment variables set in the Railway dashboard — never in code.
-- Predeploy: `migrate --noinput && createcachetable`. Start: `collectstatic
-  --noinput && gunicorn config.wsgi:application --workers 2 --bind 0.0.0.0:$PORT`.
+- Platform: Hostinger VPS with Docker Compose. CI builds and scans the separate
+  `okroot-front` and `okroot-back` images, pushes immutable digests to GHCR, and
+  the VPS only pulls them. No application image is built on the VPS.
+- Environment variables live in the untracked VPS `.env` file, never in code.
+- Deploy: pull both application images, back up PostgreSQL, run `migrate
+  --noinput` and `createcachetable`, then recreate the Compose services.
 - Health check: `/api/schema/`.
 - Production trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`) behind
-  Railway's TLS proxy, and uses `DatabaseCache` (the `django_cache` table) so DRF
+  Nginx, and uses `DatabaseCache` (the `django_cache` table) so DRF
   throttle counters are shared across Gunicorn workers.
 - Static files: WhiteNoise (`CompressedManifestStaticFilesStorage`).
+- Runbook: `docs/DEPLOYMENT.md`. Staging and production use isolated Compose
+  projects behind host Nginx. `ops/validate-production.sh` must pass before any
+  deploy; `ops/deploy-front.sh` restores the previous frontend digest if the
+  internal health check fails.
 
 ## Offline-first sync
 

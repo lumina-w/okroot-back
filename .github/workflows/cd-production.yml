@@ -1,0 +1,150 @@
+name: CD Images and Deployment
+
+on:
+  push:
+    branches: [stg, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, migrations and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.development
+      SECRET_KEY: ci-secret-key-not-for-production
+      DATABASE_URL: sqlite:///db-ci.sqlite3
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/development.txt
+
+      - run: pip install -r requirements/development.txt
+      - run: ruff check .
+      - run: ruff format . --check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py migrate --run-syncdb
+      - run: python manage.py test apps/ --verbosity=2
+
+  docker-publish:
+    name: Build, scan and push backend image
+    needs: [verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ github.ref_name }}-${{ github.sha }}
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.prod
+          load: true
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: Push image
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.prod
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  deploy:
+    name: Deploy to Hostinger
+    needs: [docker-publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    concurrency:
+      group: okroot-${{ github.ref_name }}-deploy
+      cancel-in-progress: false
+
+    steps:
+      - name: Report disabled VPS deployment
+        if: vars.DEPLOY_ENABLED != 'true'
+        run: echo "Image published; VPS deployment is disabled for this environment."
+
+      - name: Validate deployment configuration
+        if: vars.DEPLOY_ENABLED == 'true'
+        env:
+          HOSTINGER_HOST: ${{ vars.HOSTINGER_HOST }}
+          HOSTINGER_USER: ${{ vars.HOSTINGER_USER }}
+          OKROOT_REPO_PATH: ${{ vars.OKROOT_REPO_PATH }}
+          OKROOT_ENV_FILE: ${{ vars.OKROOT_ENV_FILE }}
+          COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
+          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+        run: |
+          for name in HOSTINGER_HOST HOSTINGER_USER OKROOT_REPO_PATH OKROOT_ENV_FILE COMPOSE_PROJECT_NAME HOSTINGER_SSH_KEY; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::$name is not configured in the selected environment"
+              exit 1
+            fi
+          done
+
+      - name: Deploy over SSH
+        if: vars.DEPLOY_ENABLED == 'true'
+        uses: appleboy/ssh-action@master
+        env:
+          OKROOT_REPO_PATH: ${{ vars.OKROOT_REPO_PATH }}
+          OKROOT_ENV_FILE: ${{ vars.OKROOT_ENV_FILE }}
+          COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
+          DEPLOY_BRANCH: ${{ github.ref_name }}
+          BACK_IMAGE_DIGEST: ${{ needs.docker-publish.outputs.digest }}
+        with:
+          host: ${{ vars.HOSTINGER_HOST }}
+          username: ${{ vars.HOSTINGER_USER }}
+          key: ${{ secrets.HOSTINGER_SSH_KEY }}
+          envs: OKROOT_REPO_PATH,OKROOT_ENV_FILE,COMPOSE_PROJECT_NAME,DEPLOY_BRANCH,BACK_IMAGE_DIGEST
+          script: |
+            set -euo pipefail
+            cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH no esta definida}"
+            git fetch origin "$DEPLOY_BRANCH"
+            git reset --hard "origin/$DEPLOY_BRANCH"
+            OKROOT_ENV_FILE="$OKROOT_ENV_FILE" bash ops/set-image-digest.sh back "$BACK_IMAGE_DIGEST"
+            OKROOT_ENV_FILE="$OKROOT_ENV_FILE" COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" bash deploy.sh
