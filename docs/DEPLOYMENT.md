@@ -27,42 +27,55 @@ Both environments can share one VPS without sharing state:
 
 No database, Django, frontend, or Compose gateway port is public.
 
-## GitHub environments
+## GitHub repository variables and secrets
 
-The `staging` and `production` environments must exist in both
-`lumina-w/okroot-back` and `lumina-w/okroot-front`.
+Configuration lives in repository variables and secrets (Settings → Secrets and
+variables → Actions), not in GitHub environments or organization secrets: on the
+Free plan neither reaches a private repository. Values that differ between
+staging and production carry a `_STG` or `_PROD` suffix, and the workflows pick
+the suffix from the branch (`stg` or `main`) or from the dispatch payload. The
+suffix is chosen as a literal, so a missing `_PROD` value stays empty instead of
+falling back to the staging one.
 
-Backend variables per environment:
+Backend variables:
 
-- `DEPLOY_ENABLED`: `false` until the VPS and secrets are ready, then `true`.
-- `HOSTINGER_HOST`: VPS hostname or IP.
+- `DEPLOY_ENABLED_STG`, `DEPLOY_ENABLED_PROD`: `false` until the VPS and
+  secrets are ready, then `true`.
+- `OKROOT_REPO_PATH_STG`, `OKROOT_REPO_PATH_PROD`: `/opt/okroot/staging/app`
+  and `/opt/okroot/production/app`.
+- `OKROOT_ENV_FILE_STG`, `OKROOT_ENV_FILE_PROD`: absolute `.env` path inside
+  the matching checkout.
+- `COMPOSE_PROJECT_NAME_STG`, `COMPOSE_PROJECT_NAME_PROD`: `okroot-staging`
+  and `okroot-production`.
+- `HOSTINGER_HOST`: VPS hostname or IP (shared by both stacks).
 - `HOSTINGER_USER`: non-root deployment user in the Docker group.
-- `OKROOT_REPO_PATH`: `/opt/okroot/staging/app` or
-  `/opt/okroot/production/app`.
-- `OKROOT_ENV_FILE`: absolute `.env` path inside the matching checkout.
-- `COMPOSE_PROJECT_NAME`: `okroot-staging` or `okroot-production`.
-- `OKROOT_DOMAIN`: `stg.okroot.co` or `app.okroot.co`.
-- `OKROOT_HTTP_PORT`: `8081` or `8080`.
 
-Backend secret per environment:
+Backend secrets:
 
-- `HOSTINGER_SSH_KEY`: private key for the deployment user.
+- `HOSTINGER_SSH_KEY`: private key for the deployment user (only for
+  `cd-production.yml` → `deploy`, which goes over SSH).
+- `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`:
+  used by commit lint, PR title, gitleaks and the Claude workflows.
+  `GITLEAKS_LICENSE` also goes in the Dependabot secrets.
 
-Frontend variables per environment:
+Frontend variables:
 
-- `DEPLOY_ENABLED`: same state as the matching backend environment.
-- `VITE_API_BASE_URL`: `https://stg.okroot.co/api` or
-  `https://app.okroot.co/api`.
-- `VITE_GOOGLE_CLIENT_ID`: public Google OAuth web client ID, if enabled.
+- `DEPLOY_ENABLED_STG`, `DEPLOY_ENABLED_PROD`: same state as the backend.
+- `VITE_API_BASE_URL_STG`: `https://stg.okroot.co/api`.
+- `VITE_API_BASE_URL_PROD`: `https://app.okroot.co/api`.
+- `VITE_GOOGLE_CLIENT_ID_STG`, `VITE_GOOGLE_CLIENT_ID_PROD`: public Google
+  OAuth web client ID, if enabled.
 
-Frontend secret per environment:
+Frontend secrets:
 
 - `OKROOT_BACK_DISPATCH_TOKEN`: fine-grained token allowed to send repository
   dispatch events to `lumina-w/okroot-back`.
+- `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`:
+  same as the backend.
 
 Pushes to `stg` publish staging images. Pushes to `main` publish production
-images. Image publication still works while `DEPLOY_ENABLED=false`; SSH and
-repository dispatch are skipped.
+images. Image publication still works while `DEPLOY_ENABLED_*` is `false`; SSH
+and repository dispatch are skipped.
 
 ## VPS prerequisites
 
@@ -296,8 +309,7 @@ What OKroot needs from that runner:
      ghcr.io/lumina-w/okroot-front@sha256:<a digest that exists>   # JSON, not "unauthorized"
    ```
 
-The backend environments no longer need `HOSTINGER_*` for this job; they still
-need them for `cd-production.yml` → `deploy`.
+This job does not use `HOSTINGER_*`; only `cd-production.yml` → `deploy` does.
 
 ## Deployment flow
 

@@ -411,7 +411,7 @@ digests, backs up PostgreSQL, applies migrations, and checks `/api/schema/`.
 1. Point `stg.okroot.co` and `app.okroot.co` to the VPS and install the prerequisites.
 2. Create separate `stg` and `main` checkouts, `.env` files, Compose project names, databases, volumes, and backup directories.
 3. Configure host Nginx and TLS for both domains.
-4. Configure the `staging` and `production` GitHub environments in both repositories.
+4. Configure the repository variables and secrets in both repositories (see `docs/DEPLOYMENT.md`).
 5. Deploy staging first, verify it, then deploy production and install production maintenance cron.
 6. Register payment webhooks at `/api/payments/webhook/stripe/` (events `checkout.session.completed` and `invoice.paid`) and `/api/payments/webhook/mercadopago/`.
 

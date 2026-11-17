@@ -100,40 +100,42 @@ jobs:
     needs: [docker-publish]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    # Repository variables with a _PROD / _STG suffix instead of GitHub
+    # environments: environments and organization secrets do not reach private
+    # repositories on the Free plan. The suffix is a literal, so a missing
+    # _PROD value stays empty instead of falling back to the staging one.
+    env:
+      DEPLOY_ENABLED: ${{ vars[format('DEPLOY_ENABLED_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
+      OKROOT_REPO_PATH: ${{ vars[format('OKROOT_REPO_PATH_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
+      OKROOT_ENV_FILE: ${{ vars[format('OKROOT_ENV_FILE_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
+      COMPOSE_PROJECT_NAME: ${{ vars[format('COMPOSE_PROJECT_NAME_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
     concurrency:
       group: okroot-${{ github.ref_name }}-deploy
       cancel-in-progress: false
 
     steps:
       - name: Report disabled VPS deployment
-        if: vars.DEPLOY_ENABLED != 'true'
+        if: env.DEPLOY_ENABLED != 'true'
         run: echo "Image published; VPS deployment is disabled for this environment."
 
       - name: Validate deployment configuration
-        if: vars.DEPLOY_ENABLED == 'true'
+        if: env.DEPLOY_ENABLED == 'true'
         env:
           HOSTINGER_HOST: ${{ vars.HOSTINGER_HOST }}
           HOSTINGER_USER: ${{ vars.HOSTINGER_USER }}
-          OKROOT_REPO_PATH: ${{ vars.OKROOT_REPO_PATH }}
-          OKROOT_ENV_FILE: ${{ vars.OKROOT_ENV_FILE }}
-          COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
           HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
         run: |
           for name in HOSTINGER_HOST HOSTINGER_USER OKROOT_REPO_PATH OKROOT_ENV_FILE COMPOSE_PROJECT_NAME HOSTINGER_SSH_KEY; do
             if [[ -z "${!name}" ]]; then
-              echo "::error::$name is not configured in the selected environment"
+              echo "::error::$name is not configured (repository variable or secret)"
               exit 1
             fi
           done
 
       - name: Deploy over SSH
-        if: vars.DEPLOY_ENABLED == 'true'
+        if: env.DEPLOY_ENABLED == 'true'
         uses: appleboy/ssh-action@master
         env:
-          OKROOT_REPO_PATH: ${{ vars.OKROOT_REPO_PATH }}
-          OKROOT_ENV_FILE: ${{ vars.OKROOT_ENV_FILE }}
-          COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
           DEPLOY_BRANCH: ${{ github.ref_name }}
           BACK_IMAGE_DIGEST: ${{ needs.docker-publish.outputs.digest }}
         with:
