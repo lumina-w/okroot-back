@@ -1,4 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { isNativeApp } from "@/shared/lib/platform";
+import {
+  isNativeGoogleConfigured,
+  isNativeLoginCancelled,
+  loadNativeSocialLogin,
+} from "@/features/auth/lib/nativeSocialConfig";
 
 interface GoogleCredentialResponse {
   credential?: string;
@@ -75,7 +81,94 @@ interface GoogleSignInButtonProps {
   disabled?: boolean;
 }
 
-export function GoogleSignInButton({
+export function GoogleSignInButton(props: GoogleSignInButtonProps) {
+  return isNativeApp() ? (
+    <NativeGoogleSignInButton {...props} />
+  ) : (
+    <WebGoogleSignInButton {...props} />
+  );
+}
+
+/** Our own "Continuar con Google" button (Google's rendered button is web-only). */
+function GoogleButtonFace({
+  disabled = false,
+  onClick,
+}: {
+  disabled?: boolean;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="inline-flex w-full items-center justify-center gap-3 rounded-full border border-line bg-white px-6 py-[14px] font-sans text-body-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
+    >
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+        <path
+          fill="#4285F4"
+          d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.797 2.715v2.258h2.909c1.702-1.567 2.684-3.875 2.684-6.614Z"
+        />
+        <path
+          fill="#34A853"
+          d="M9 18c2.43 0 4.468-.806 5.956-2.181l-2.91-2.258c-.805.54-1.835.859-3.046.859-2.344 0-4.328-1.585-5.037-3.715H.956v2.332A9 9 0 0 0 9 18Z"
+        />
+        <path
+          fill="#FBBC05"
+          d="M3.963 10.705A5.41 5.41 0 0 1 3.682 9c0-.592.102-1.168.281-1.705V4.963H.956A9 9 0 0 0 0 9c0 1.45.347 2.824.956 4.037l3.007-2.332Z"
+        />
+        <path
+          fill="#EA4335"
+          d="M9 3.58c1.321 0 2.507.454 3.441 1.346l2.581-2.581C13.464.893 11.426 0 9 0A9 9 0 0 0 .956 4.963l3.007 2.332C4.672 5.165 6.656 3.58 9 3.58Z"
+        />
+      </svg>
+      Continuar con Google
+    </button>
+  );
+}
+
+function NativeGoogleSignInButton({
+  onCredential,
+  disabled = false,
+}: GoogleSignInButtonProps) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (!isNativeGoogleConfigured()) return <GoogleButtonFace disabled />;
+
+  const handleClick = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      const { nativeGoogleIdToken } = await loadNativeSocialLogin();
+      const idToken = await nativeGoogleIdToken();
+      // Backend errors surface through the page's mutation error.
+      await onCredential(idToken).catch(() => undefined);
+    } catch (err) {
+      if (!isNativeLoginCancelled(err)) {
+        setError("No fue posible iniciar sesión con Google.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <GoogleButtonFace
+        disabled={disabled || busy}
+        onClick={() => void handleClick()}
+      />
+      {error ? (
+        <p role="alert" className="m-0 text-center text-caption text-no">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function WebGoogleSignInButton({
   onCredential,
   disabled = false,
 }: GoogleSignInButtonProps) {
@@ -134,40 +227,7 @@ export function GoogleSignInButton({
   }, [clientId, disabled]);
 
   if (!clientId) {
-    return (
-      <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          disabled
-          className="inline-flex w-full items-center justify-center gap-3 rounded-full border border-line bg-white px-6 py-[14px] font-sans text-body-sm font-semibold text-ink opacity-60"
-        >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 18 18"
-            aria-hidden="true"
-          >
-            <path
-              fill="#4285F4"
-              d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.797 2.715v2.258h2.909c1.702-1.567 2.684-3.875 2.684-6.614Z"
-            />
-            <path
-              fill="#34A853"
-              d="M9 18c2.43 0 4.468-.806 5.956-2.181l-2.91-2.258c-.805.54-1.835.859-3.046.859-2.344 0-4.328-1.585-5.037-3.715H.956v2.332A9 9 0 0 0 9 18Z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M3.963 10.705A5.41 5.41 0 0 1 3.682 9c0-.592.102-1.168.281-1.705V4.963H.956A9 9 0 0 0 0 9c0 1.45.347 2.824.956 4.037l3.007-2.332Z"
-            />
-            <path
-              fill="#EA4335"
-              d="M9 3.58c1.321 0 2.507.454 3.441 1.346l2.581-2.581C13.464.893 11.426 0 9 0A9 9 0 0 0 .956 4.963l3.007 2.332C4.672 5.165 6.656 3.58 9 3.58Z"
-            />
-          </svg>
-          Continuar con Google
-        </button>
-      </div>
-    );
+    return <GoogleButtonFace disabled />;
   }
 
   return (

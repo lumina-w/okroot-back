@@ -11,6 +11,7 @@ export const apiRoutes = {
     register: "/auth/register/",
     login: "/auth/login/",
     google: "/auth/google/",
+    apple: "/auth/apple/",
     refresh: "/auth/refresh/",
     logout: "/auth/logout/",
     passwordReset: "/auth/password-reset/",

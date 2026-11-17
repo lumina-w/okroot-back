@@ -8,6 +8,7 @@ import type {
   OnboardingPayload,
   PasswordResetConfirmPayload,
   EmailConfirmationPayload,
+  AppleAuthPayload,
   GoogleAuthPayload,
   PasswordResetPayload,
   ProfileUpdatePayload,
@@ -54,6 +55,14 @@ export const authApi = {
 
   google(payload: GoogleAuthPayload): Promise<AuthResponse> {
     return request<AuthEnvelope>(apiRoutes.auth.google, {
+      method: "POST",
+      body: payload,
+      skipAuth: true,
+    }).then(mapAuthEnvelope);
+  },
+
+  apple(payload: AppleAuthPayload): Promise<AuthResponse> {
+    return request<AuthEnvelope>(apiRoutes.auth.apple, {
       method: "POST",
       body: payload,
       skipAuth: true,

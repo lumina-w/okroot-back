@@ -14,6 +14,7 @@ import { useLogoutCleanup } from "@/shared/hooks/useLogoutCleanup";
 import type { ApiError } from "@/shared/types/http";
 import type {
   AuthResponse,
+  AppleAuthPayload,
   GoogleAuthPayload,
   LoginPayload,
   RegisterPayload,
@@ -28,10 +29,12 @@ export interface UseAuthResult {
   isLoadingUser: boolean;
   login: (payload: LoginPayload) => Promise<AuthResponse>;
   googleLogin: (payload: GoogleAuthPayload) => Promise<AuthResponse>;
+  appleLogin: (payload: AppleAuthPayload) => Promise<AuthResponse>;
   register: (payload: RegisterPayload) => Promise<AuthResponse>;
   logout: () => Promise<void>;
   loginMutation: UseMutationResult<AuthResponse, ApiError, LoginPayload>;
   googleMutation: UseMutationResult<AuthResponse, ApiError, GoogleAuthPayload>;
+  appleMutation: UseMutationResult<AuthResponse, ApiError, AppleAuthPayload>;
   registerMutation: UseMutationResult<AuthResponse, ApiError, RegisterPayload>;
   logoutMutation: UseMutationResult<void, ApiError, void>;
   isPending: boolean;
@@ -99,6 +102,14 @@ export function useAuth(): UseAuthResult {
     },
   );
 
+  const appleMutation = useMutation<AuthResponse, ApiError, AppleAuthPayload>({
+    mutationFn: (payload) => authApi.apple(payload),
+    onSuccess: (res) => {
+      setSession(res);
+      queryClient.setQueryData(ME_QUERY_KEY, res.user);
+    },
+  });
+
   const registerMutation = useMutation<AuthResponse, ApiError, RegisterPayload>(
     {
       mutationFn: (payload) => authApi.register(payload),
@@ -140,6 +151,10 @@ export function useAuth(): UseAuthResult {
     (payload: GoogleAuthPayload) => googleMutation.mutateAsync(payload),
     [googleMutation],
   );
+  const appleLogin = useCallback(
+    (payload: AppleAuthPayload) => appleMutation.mutateAsync(payload),
+    [appleMutation],
+  );
   const logout = useCallback(
     () => logoutMutation.mutateAsync(),
     [logoutMutation],
@@ -148,12 +163,14 @@ export function useAuth(): UseAuthResult {
   const isPending =
     loginMutation.isPending ||
     googleMutation.isPending ||
+    appleMutation.isPending ||
     registerMutation.isPending ||
     logoutMutation.isPending;
 
   const error: ApiError | null =
     loginMutation.error ??
     googleMutation.error ??
+    appleMutation.error ??
     registerMutation.error ??
     logoutMutation.error ??
     null;
@@ -165,10 +182,12 @@ export function useAuth(): UseAuthResult {
       isLoadingUser: meQuery.isLoading,
       login,
       googleLogin,
+      appleLogin,
       register,
       logout,
       loginMutation,
       googleMutation,
+      appleMutation,
       registerMutation,
       logoutMutation,
       isPending,
@@ -180,10 +199,12 @@ export function useAuth(): UseAuthResult {
       meQuery.isLoading,
       login,
       googleLogin,
+      appleLogin,
       register,
       logout,
       loginMutation,
       googleMutation,
+      appleMutation,
       registerMutation,
       logoutMutation,
       isPending,

@@ -7,7 +7,10 @@ import { Alert, BrandMark, Button, Input, PasswordInput } from "@/shared/ui";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { isApiError } from "@/shared/api";
+import { isNativeApp } from "@/shared/lib/platform";
 import { GoogleSignInButton } from "@/features/auth/components/GoogleSignInButton";
+import { AppleSignInButton } from "@/features/auth/components/AppleSignInButton";
+import type { AppleCredential } from "@/features/auth/lib/nativeSocialLogin";
 
 const schema = z.object({
   email: z.string().email("Email no válido"),
@@ -19,10 +22,22 @@ type FormData = z.infer<typeof schema>;
 export default function LoginPage() {
   usePageTitle("Iniciar sesión");
   const navigate = useNavigate();
-  const { login, googleLogin, loginMutation, googleMutation, isLogged, user } =
-    useAuth();
-  const isPending = loginMutation.isPending || googleMutation.isPending;
-  const error = loginMutation.error ?? googleMutation.error;
+  const {
+    login,
+    googleLogin,
+    appleLogin,
+    loginMutation,
+    googleMutation,
+    appleMutation,
+    isLogged,
+    user,
+  } = useAuth();
+  const isPending =
+    loginMutation.isPending ||
+    googleMutation.isPending ||
+    appleMutation.isPending;
+  const error =
+    loginMutation.error ?? googleMutation.error ?? appleMutation.error;
 
   // Incomplete onboarding → finish it first; otherwise into the app.
   const destFor = (onboardingComplete?: boolean) =>
@@ -57,6 +72,19 @@ export default function LoginPage() {
 
   const onGoogleCredential = async (credential: string) => {
     const res = await googleLogin({ credential });
+    navigate(destFor(res.user.onboardingComplete), { replace: true });
+  };
+
+  const onAppleCredential = async ({
+    identityToken,
+    nonce,
+    name,
+  }: AppleCredential) => {
+    const res = await appleLogin({
+      identity_token: identityToken,
+      nonce,
+      name,
+    });
     navigate(destFor(res.user.onboardingComplete), { replace: true });
   };
 
@@ -131,6 +159,10 @@ export default function LoginPage() {
           <div className="h-px flex-1 bg-line" />
         </div>
 
+        <AppleSignInButton
+          onCredential={onAppleCredential}
+          disabled={isPending}
+        />
         <GoogleSignInButton
           onCredential={onGoogleCredential}
           disabled={isPending}
@@ -139,7 +171,9 @@ export default function LoginPage() {
 
       <div className="flex-1" aria-hidden="true" />
       <p className="m-0 text-center font-sans text-label text-faint">
-        Sin App Store · Funciona offline · Gratis en early access
+        {isNativeApp()
+          ? "Funciona offline · Gratis en early access"
+          : "Sin App Store · Funciona offline · Gratis en early access"}
       </p>
     </div>
   );

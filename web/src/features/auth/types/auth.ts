@@ -53,6 +53,15 @@ export interface GoogleAuthPayload {
   credential: string;
 }
 
+/** Sign in with Apple (native iOS). Backend: POST /auth/apple/. */
+export interface AppleAuthPayload {
+  identity_token: string;
+  /** Raw nonce whose SHA-256 was sent to Apple. */
+  nonce: string;
+  /** Only present on the first authorization. */
+  name?: string;
+}
+
 export interface RegisterPayload {
   email: string;
   name: string;

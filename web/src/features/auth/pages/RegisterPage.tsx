@@ -9,6 +9,8 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { isApiError } from "@/shared/api";
 import { GoogleSignInButton } from "@/features/auth/components/GoogleSignInButton";
+import { AppleSignInButton } from "@/features/auth/components/AppleSignInButton";
+import type { AppleCredential } from "@/features/auth/lib/nativeSocialLogin";
 
 const schema = z
   .object({
@@ -30,11 +32,17 @@ export default function RegisterPage() {
   const {
     register: registerUser,
     googleLogin,
+    appleLogin,
     registerMutation,
     googleMutation,
+    appleMutation,
   } = useAuth();
-  const isPending = registerMutation.isPending || googleMutation.isPending;
-  const error = registerMutation.error ?? googleMutation.error;
+  const isPending =
+    registerMutation.isPending ||
+    googleMutation.isPending ||
+    appleMutation.isPending;
+  const error =
+    registerMutation.error ?? googleMutation.error ?? appleMutation.error;
 
   const {
     register,
@@ -71,6 +79,21 @@ export default function RegisterPage() {
 
   const onGoogleCredential = async (credential: string) => {
     const res = await googleLogin({ credential });
+    navigate(res.user.onboardingComplete ? "/scanner" : "/onboarding", {
+      replace: true,
+    });
+  };
+
+  const onAppleCredential = async ({
+    identityToken,
+    nonce,
+    name,
+  }: AppleCredential) => {
+    const res = await appleLogin({
+      identity_token: identityToken,
+      nonce,
+      name,
+    });
     navigate(res.user.onboardingComplete ? "/scanner" : "/onboarding", {
       replace: true,
     });
@@ -148,6 +171,10 @@ export default function RegisterPage() {
           <div className="h-px flex-1 bg-line" />
         </div>
 
+        <AppleSignInButton
+          onCredential={onAppleCredential}
+          disabled={isPending}
+        />
         <GoogleSignInButton
           onCredential={onGoogleCredential}
           disabled={isPending}

@@ -3,11 +3,15 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "node:path";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: "/",
   plugins: [
     react(),
     VitePWA({
+      // `pnpm build:native` (mode "native") ships the bundle inside the
+      // Capacitor app: assets are already local and updates come through the
+      // stores, so no service worker is generated or registered.
+      disable: mode === "native",
       registerType: "autoUpdate",
       includeAssets: [
         "images/logo.png",
@@ -101,4 +105,4 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
   },
-});
+}));

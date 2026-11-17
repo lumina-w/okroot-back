@@ -22,3 +22,8 @@ coverage
 docs
 README.md
 .claude
+
+# Native projects are not part of the web image
+android
+ios
+.env.native

@@ -21,6 +21,7 @@
   - [Auth flow](#auth-flow)
   - [Offline & sync](#offline--sync)
   - [Code splitting](#code-splitting)
+- [Native app (Android / iOS)](#native-app-android--ios)
 - [Testing](#testing)
 - [Deploying to Hostinger](#deploying-to-hostinger)
   - [One-time setup](#one-time-setup)
@@ -54,6 +55,7 @@ Grotesque (display) and Plus Jakarta Sans (body), self-hosted from
 | Tests       | Vitest + Testing Library + MSW (happy-dom)                  |
 | CI          | GitHub Actions: lint → typecheck → test → build             |
 | Hosting     | Hostinger VPS, Docker, Nginx and GHCR                       |
+| Native      | Capacitor 8 (Android + iOS shell of the same bundle)       |
 
 ## Local setup
 
@@ -76,6 +78,8 @@ The backend must be running and CORS-permissive to the dev origin.
 | `pnpm dev`           | Vite dev server with HMR                              |
 | `pnpm build`         | `tsc --noEmit` (app project) + `vite build` → `dist` |
 | `pnpm preview`       | Serve the production build locally                    |
+| `pnpm build:native`  | Same as `build` in Vite mode `native` (no service worker) |
+| `pnpm cap:sync`      | `build:native` + `cap sync` into `android/` and `ios/` |
 | `pnpm lint`          | ESLint, zero-warnings target                          |
 | `pnpm typecheck`     | `tsc --noEmit -p tsconfig.app.json`                   |
 | `pnpm test`          | Vitest one-shot run                                   |
@@ -92,6 +96,7 @@ All client-exposed vars must be `VITE_`-prefixed (Vite-enforced). `VITE_API_BASE
 | ------------------------------- | -------- | ------------------------------------ | -------------------------------------------------------------- |
 | `VITE_API_BASE_URL`             | Prod     | `https://app.okroot.co/api`   | Backend base URL (with `/api`). Dev falls back to localhost.   |
 | `VITE_GOOGLE_CLIENT_ID`         | Google auth | Google Web client ID              | Public OAuth client ID shared with the backend. Authorize `http://localhost:5173` locally and the production app origin before deployment. |
+| `VITE_GOOGLE_IOS_CLIENT_ID`     | iOS app  | Google iOS client ID                 | Native iOS build only (`.env.native`). Also listed in the backend `GOOGLE_NATIVE_CLIENT_IDS`. |
 | `VITE_AUTH_STORAGE_KEY`         | No       | `root.auth`                          | Storage namespace for the persisted session. Default baked in. |
 | `VITE_TOKEN_REFRESH_BUFFER_SEC` | No       | `300`                                | Seconds before token expiry to trigger a silent refresh.       |
 | `VITE_APP_ENV`                  | No       | `production`                         | Build-context label set by CI; not read by app code.           |
@@ -131,8 +136,8 @@ Path alias: `@/*` → `src/*`.
 
 ### Auth flow
 
-1. `POST /auth/login/` or `POST /auth/google/` returns `{ access, refresh, user }`.
-2. Tokens are persisted under `VITE_AUTH_STORAGE_KEY`; the `request()` wrapper injects `Authorization: Bearer` on every call.
+1. `POST /auth/login/`, `POST /auth/google/` or (iOS app) `POST /auth/apple/` returns `{ access, refresh, user }`.
+2. Tokens are persisted under `VITE_AUTH_STORAGE_KEY` (localStorage on the web, Keychain/Keystore in the native app); the `request()` wrapper injects `Authorization: Bearer` on every call.
 3. On `401`, the wrapper calls `POST /auth/refresh/` **once** (deduped via an in-flight promise) and retries the original request. A configurable buffer (`VITE_TOKEN_REFRESH_BUFFER_SEC`) also triggers a silent refresh before expiry.
 4. Refresh failure clears the session, which drives `ProtectedRoute` to redirect to `/login`.
 
@@ -143,6 +148,59 @@ Mutations made without connectivity are queued in IndexedDB (Dexie, single insta
 ### Code splitting
 
 Each feature `React.lazy`-loads its pages inside its `routes.tsx`; `app/App.tsx` composes the route arrays with the `useRoutes` hook, all under a single `<Suspense>`. Vite splits vendor code automatically, so a route's first paint only pulls the chunks it needs.
+
+## Native app (Android / iOS)
+
+The same bundle ships as a native app through **Capacitor 8** (`capacitor.config.ts`,
+app ID `co.okroot.app`). The generated projects live in `android/` and `ios/` and
+are committed; their copied web assets (`public/`) are not.
+
+```bash
+pnpm cap:sync            # build:native + copy dist/ and plugins into android/ and ios/
+pnpm exec cap open android   # Android Studio
+pnpm exec cap open ios       # Xcode (macOS only)
+```
+
+How it differs from the web build:
+
+- **Build mode.** `pnpm build:native` runs `vite build --mode native`: no service
+  worker or web manifest (assets are local; updates ship through the stores).
+  Env vars for it go in `.env.native`.
+- **Session storage.** The auth session lives in the iOS Keychain / Android
+  Keystore (`capacitor-secure-storage-plugin`, `@/shared/lib/secureStorage`), not
+  in `localStorage`. `main.tsx` awaits `hydrateAuth()` before the first render.
+- **Sign-in.** Google's web button does not work inside a WebView, so the app
+  uses the OS SDKs (`@capgo/capacitor-social-login`, lazy-loaded from
+  `features/auth/lib/`). iOS also shows "Continuar con Apple"
+  (`POST /auth/apple/`), required by App Store guideline 4.8 when Google
+  sign-in is offered.
+- **No purchases.** Pro is sold on the web only. `purchasesEnabled()`
+  (`@/shared/lib/platform`) is `false` in the app: no Pro tab, ProBanner,
+  checkout or upgrade CTAs, and `/upgrade` + `/payments/*` redirect to `/scanner`.
+  Pro status is still read from the backend and honored.
+- **Links.** `app.okroot.co` links (email confirmation, password reset) open in
+  the app through Universal Links / App Links (`NativeDeepLinkHandler`).
+  The backend serves the verification files under `/.well-known/`.
+- **Permissions.** Camera (label scanner) in `AndroidManifest.xml` and
+  `Info.plist`; Associated Domains and Sign in with Apple in
+  `ios/App/App/App.entitlements`. Android backups are off
+  (`allowBackup="false"`) because local data includes health information.
+
+Manual setup still needed before a store build (values that cannot live in the
+repo or are not known yet):
+
+1. Google Cloud: create the iOS and Android OAuth clients (Android needs the
+   app's SHA-1). Set `VITE_GOOGLE_IOS_CLIENT_ID` in `.env.native`, and add the
+   iOS client ID to the backend `GOOGLE_NATIVE_CLIENT_IDS`.
+2. iOS: add the reversed iOS client ID as a URL scheme (`CFBundleURLTypes`) in
+   `ios/App/App/Info.plist`, enable Sign in with Apple and Associated Domains for
+   `co.okroot.app` in the Apple Developer portal, and set the signing team.
+3. Backend `.env`: `CORS_ALLOWED_ORIGINS` gains `capacitor://localhost` and
+   `https://localhost`; set `APPLE_CLIENT_IDS`, `APPLE_TEAM_ID` and
+   `ANDROID_SHA256_CERT_FINGERPRINTS`.
+4. App icons and splash screens (the projects still carry Capacitor's defaults).
+
+CI does not build the native projects: iOS needs macOS and Xcode.
 
 ## Testing
 
@@ -191,6 +249,8 @@ The Django backend must allow the matching deployed origin:
 CORS_ALLOWED_ORIGINS = [
     "https://stg.okroot.co",
     "https://app.okroot.co",
+    "capacitor://localhost",  # native iOS app
+    "https://localhost",      # native Android app
 ]
 CORS_ALLOW_CREDENTIALS = False  # we use bearer tokens, not cookies
 ```
