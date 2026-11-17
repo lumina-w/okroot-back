@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { X } from "lucide-react";
 
 import { useAuthStore } from "@/features/auth/stores/auth";
+import { purchasesEnabled } from "@/shared/lib/platform";
 
 const DISMISS_KEY = "root.proBanner.dismissed";
 
@@ -14,7 +15,7 @@ function readDismissed(): boolean {
 /**
  * App-wide upgrade prompt: an `ink` bar right below the top bar on every
  * authenticated screen. Hidden for Pro users, on the upgrade/payment pages,
- * and once dismissed (per session).
+ * once dismissed (per session), and always in the native app (no purchases).
  */
 export function ProBanner() {
   const user = useAuthStore((s) => s.user);
@@ -24,7 +25,12 @@ export function ProBanner() {
 
   const onUpgradeFlow =
     pathname === "/upgrade" || pathname.startsWith("/payments");
-  const visible = Boolean(user) && !isPro && !dismissed && !onUpgradeFlow;
+  const visible =
+    purchasesEnabled() &&
+    Boolean(user) &&
+    !isPro &&
+    !dismissed &&
+    !onUpgradeFlow;
 
   if (!visible) return null;
 

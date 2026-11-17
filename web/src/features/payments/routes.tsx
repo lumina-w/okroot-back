@@ -1,13 +1,14 @@
 import { lazy } from "react";
-import type { RouteObject } from "react-router-dom";
+import { Navigate, type RouteObject } from "react-router-dom";
 
 import { ProtectedRoute } from "@/shared/components/ProtectedRoute";
+import { purchasesEnabled } from "@/shared/lib/platform";
 
 const Upgrade = lazy(() => import("./pages/Upgrade"));
 const PaymentSuccess = lazy(() => import("./pages/PaymentSuccess"));
 const PaymentError = lazy(() => import("./pages/PaymentError"));
 
-export const paymentsRoutes: RouteObject[] = [
+const webPaymentsRoutes: RouteObject[] = [
   {
     path: "/upgrade",
     element: (
@@ -33,3 +34,14 @@ export const paymentsRoutes: RouteObject[] = [
     ),
   },
 ];
+
+// Pro is sold on the web only: in the native app every payments path lands on
+// the scanner instead of a checkout (App Store / Google Play billing rules).
+const nativePaymentsRoutes: RouteObject[] = webPaymentsRoutes.map((route) => ({
+  path: route.path,
+  element: <Navigate to="/scanner" replace />,
+}));
+
+export const paymentsRoutes: RouteObject[] = purchasesEnabled()
+  ? webPaymentsRoutes
+  : nativePaymentsRoutes;

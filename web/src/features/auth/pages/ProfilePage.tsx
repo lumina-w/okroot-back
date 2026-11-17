@@ -5,6 +5,7 @@ import { Plus, X } from "lucide-react";
 import { Alert, BackButton, Button, Input, SelectableCard } from "@/shared/ui";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useTriggers } from "@/features/auth/hooks/useTriggers";
+import { DeleteAccountSection } from "@/features/auth/components/DeleteAccountSection";
 import { useAuthStore } from "@/features/auth/stores/auth";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { isApiError } from "@/shared/api";
@@ -575,6 +576,7 @@ export default function ProfilePage() {
           >
             Cerrar sesión
           </Button>
+          <DeleteAccountSection />
         </div>
       </div>
     </div>

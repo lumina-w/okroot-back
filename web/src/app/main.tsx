@@ -5,7 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import App from "./App";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
+import { NativeDeepLinkHandler } from "@/shared/components/NativeDeepLinkHandler";
 import { initAuthBridge } from "@/shared/api";
+import { hydrateAuth } from "@/features/auth/stores/auth";
 import "@/styles/globals.css";
 
 initAuthBridge();
@@ -33,15 +35,21 @@ const queryClient = new QueryClient({
 
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("Missing #root element in index.html");
+const root = rootEl;
 
-createRoot(rootEl).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter basename={import.meta.env.BASE_URL}>
-          <App />
-        </BrowserRouter>
-      </QueryClientProvider>
-    </ErrorBoundary>
-  </StrictMode>,
-);
+// The native app keeps the session in secure storage, which is async: restore
+// it before the first render so protected routes don't bounce to /login.
+void hydrateAuth().finally(() => {
+  createRoot(root).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter basename={import.meta.env.BASE_URL}>
+            <NativeDeepLinkHandler />
+            <App />
+          </BrowserRouter>
+        </QueryClientProvider>
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+});

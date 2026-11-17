@@ -38,6 +38,7 @@ export default [
         fetch: 'readonly',
         URL: 'readonly',
         URLSearchParams: 'readonly',
+        TextEncoder: 'readonly',
         Headers: 'readonly',
         HTMLInputElement: 'readonly',
         HTMLElement: 'readonly',

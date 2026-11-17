@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { useAuthStore } from "@/features/auth/stores/auth";
+import { purchasesEnabled } from "@/shared/lib/platform";
 
 const BASE_TABS = [
   { to: "/scanner", label: "Escáner", Icon: ScanLine },
@@ -26,7 +27,12 @@ const PRO_TAB = { to: "/upgrade", label: "Pro", Icon: Crown } as const;
 
 export function BottomNav() {
   const isPro = useAuthStore((s) => s.user?.isPro ?? false);
-  const tabs = isPro ? [...BASE_TABS, MARKET_TAB] : [...BASE_TABS, PRO_TAB];
+  // The native app has no purchase flow, so free users get no Pro tab.
+  const tabs = isPro
+    ? [...BASE_TABS, MARKET_TAB]
+    : purchasesEnabled()
+      ? [...BASE_TABS, PRO_TAB]
+      : [...BASE_TABS];
 
   return (
     <nav

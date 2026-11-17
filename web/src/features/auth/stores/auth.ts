@@ -5,6 +5,8 @@ import type {
   PersistedAuth,
   User,
 } from "@/features/auth/types/auth";
+import { isNativeApp } from "@/shared/lib/platform";
+import { secureStorage } from "@/shared/lib/secureStorage";
 
 const CONDITION_LABELS: Record<Condition, string> = {
   celiaca: "Celíaca",
@@ -41,7 +43,7 @@ interface AuthActions {
   clearAuth: () => void;
   /** Alias of clearAuth, preserved for existing callers. */
   signOut: () => void;
-  /** Hydrate from localStorage on app boot. */
+  /** Hydrate from localStorage on app boot (web; native uses hydrateAuth). */
   hydrate: () => void;
   /** Merge onboarding fields into the current user. */
   setUserFromOnboarding: (data: OnboardingData) => void;
@@ -51,9 +53,7 @@ interface AuthActions {
 
 type Store = AuthState & AuthActions;
 
-function readPersisted(): PersistedAuth | null {
-  if (typeof localStorage === "undefined") return null;
-  const raw = localStorage.getItem(STORAGE_KEY);
+function parsePersisted(raw: string | null): PersistedAuth | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as PersistedAuth;
@@ -64,7 +64,25 @@ function readPersisted(): PersistedAuth | null {
   }
 }
 
+function readPersisted(): PersistedAuth | null {
+  // Native sessions live in the Keychain/Keystore, read async by hydrateAuth.
+  if (isNativeApp() || typeof localStorage === "undefined") return null;
+  return parsePersisted(localStorage.getItem(STORAGE_KEY));
+}
+
+// Native writes are async; chain them so a later write (or a clear) can never
+// land before an earlier one.
+let nativeWriteQueue: Promise<void> = Promise.resolve();
+
 function writePersisted(data: PersistedAuth | null): void {
+  if (isNativeApp()) {
+    nativeWriteQueue = nativeWriteQueue.then(() =>
+      data === null
+        ? secureStorage.remove(STORAGE_KEY)
+        : secureStorage.set(STORAGE_KEY, JSON.stringify(data)),
+    );
+    return;
+  }
   if (typeof localStorage === "undefined") return;
   if (data === null) {
     localStorage.removeItem(STORAGE_KEY);
@@ -175,7 +193,30 @@ export const useAuthStore = create<Store>((set, get) => ({
   },
 }));
 
-/* Eager hydration on module load (browser only) */
+/**
+ * Restore the persisted session before the first render. On the web this is
+ * the same synchronous localStorage read done eagerly below; in the native
+ * app the session lives in secure storage, which is only readable async, so
+ * `main.tsx` awaits this before mounting the router.
+ */
+export async function hydrateAuth(): Promise<void> {
+  if (!isNativeApp()) {
+    useAuthStore.getState().hydrate();
+    return;
+  }
+  const persisted = parsePersisted(await secureStorage.get(STORAGE_KEY));
+  // A login that finished while the read was in flight wins.
+  if (persisted && useAuthStore.getState().status !== "authenticated") {
+    useAuthStore.setState({
+      access: persisted.access,
+      refresh: persisted.refresh,
+      user: persisted.user,
+      status: "authenticated",
+    });
+  }
+}
+
+/* Eager hydration on module load (browser only; a no-op in the native app) */
 if (typeof window !== "undefined") {
   useAuthStore.getState().hydrate();
 }

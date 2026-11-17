@@ -232,13 +232,13 @@ Lista de la primera página del historial (`useScanHistory`, 10 por página del 
 Placeholder de etiqueta rayada con la línea de barrido y el spinner. Debajo, tres pasos que se activan cada 500 ms: `Leyendo la etiqueta` → `Buscando nombres técnicos y trazas` → `Cruzando con tu perfil`.
 
 ### Bottom nav (`shared/ui/BottomNav.tsx`)
-Flotante: inset 12px, bottom 22px, alto 70, radio 20, fondo `rgba(250,248,245,.88)` + blur 12, borde `line`, 5 columnas. En el tab activo, el icono va dentro de una píldora `violet-mist` de 48×30 y icono + label se pintan de `#9433EA`; inactivo `muted`. El quinto tab es **Pro** para usuarios gratis y **Mercado** para Pro. La renderiza el shell (`shared/layout/PhoneFrame.tsx`), no cada pantalla: se ve en toda pantalla con sesión iniciada salvo Perfil y el flujo de auth/onboarding (`shared/layout/bottomNavVisibility.ts`). Toda pantalla que la muestra deja `pb-[120px]` para que el contenido no quede debajo.
+Flotante: inset 12px, bottom 22px, alto 70, radio 20, fondo `rgba(250,248,245,.88)` + blur 12, borde `line`, 5 columnas. En el tab activo, el icono va dentro de una píldora `violet-mist` de 48×30 y icono + label se pintan de `#9433EA`; inactivo `muted`. El quinto tab es **Pro** para usuarios gratis y **Mercado** para Pro. En la app nativa (iOS/Android) no hay tab Pro: los usuarios gratis ven 4 columnas. La renderiza el shell (`shared/layout/PhoneFrame.tsx`), no cada pantalla: se ve en toda pantalla con sesión iniciada salvo Perfil y el flujo de auth/onboarding (`shared/layout/bottomNavVisibility.ts`). Toda pantalla que la muestra deja `pb-[120px]` para que el contenido no quede debajo.
 
 ### Top bar (`shared/components/AppHeader.tsx`) y Header (`shared/ui/Header.tsx`)
 Logo OKroot 22px a la izquierda y avatar de iniciales de 44 (blanco, borde `line`) a la derecha, en el flujo de la página (padding superior 54). El título vive en el contenido: `Header` pinta eyebrow pill + título 40/800.
 
 ### ProBanner (`shared/components/ProBanner.tsx`)
-Barra `ink` de 44 con radio 16, bajo el top bar. Contiene el texto, una píldora "Ver" violeta y una ✕ para cerrar. Se oculta para usuarios Pro, en /upgrade y /payments, y tras cerrarla en la sesión.
+Barra `ink` de 44 con radio 16, bajo el top bar. Contiene el texto, una píldora "Ver" violeta y una ✕ para cerrar. Se oculta para usuarios Pro, en /upgrade y /payments, tras cerrarla en la sesión y siempre en la app nativa.
 
 ### Offline / SyncStatusBadge (`shared/components/SyncStatusBadge.tsx`)
 Banner `ink` con punto `caution-bar` y el texto "Sin conexión. Todo se guarda aquí y se sincroniza solo.", más una píldora con el número de pendientes. Los estados de sincronizando, fallidos (con reintento) y sincronizado usan el mismo contenedor.
@@ -250,7 +250,10 @@ Card de radio 24. La cabecera lleva emoji, nombre (Bricolage 18/700), `kcal/meta
 Fondo `cream`, radio superior 28, handle de 40×5, overlay `rgba(20,20,20,.35)`. Padding 12/20/34 y gap 16 entre bloques. El título es Bricolage 24/800 y el botón de cerrar un círculo de 40.
 
 ### Modal (`shared/components/UpgradePrompt.tsx`)
-Card flotante blanca, radio 28, a 16px de los lados y sobre la nav. Contiene icon tile, título, texto, CTA primary y "Ahora no" como texto.
+Card flotante blanca, radio 28, a 16px de los lados y sobre la nav. Contiene icon tile, título, texto, CTA primary y "Ahora no" como texto. En la app nativa solo informa: texto "Tu cupo se renueva el próximo mes." y un único CTA primary "Entendido".
+
+### Botones de inicio de sesión social (`auth/components/GoogleSignInButton.tsx`, `AppleSignInButton.tsx`)
+Píldoras de ancho completo, padding 14/24, texto 14/600. **Google:** en la web es el botón oficial de Google; en la app nativa (y sin configurar) es una píldora blanca con borde `line`, logo "G" de 18 y "Continuar con Google". **Apple:** solo en la app iOS, encima del de Google; píldora negra `#000` con texto blanco, logo de Apple de 16×18 y "Continuar con Apple" (estilo negro de las Human Interface Guidelines de Apple).
 
 ### Toast (`shared/ui/Toast.tsx`)
 Píldora `ink`, texto 14/500, centrada sobre la nav. Dura 2,2 s. Un solo estilo (la prop `variant` se conserva por compatibilidad).
@@ -284,8 +287,9 @@ Barras de radio 10: en meta `#9433EA`, sobre la meta `#B8863A`, hoy `violet-mist
 | Registro | `/register` | `features/auth/pages/RegisterPage.tsx` |
 | Recuperar contraseña | `/reset-password` | `features/auth/pages/ResetPasswordPage.tsx` |
 | Confirmar correo | `/confirm-email` | `features/auth/pages/ConfirmEmailPage.tsx` |
+| Crear contraseña (obligatoria para cuentas Google/Apple sin contraseña) | `/set-password` | `features/auth/pages/SetPasswordPage.tsx` |
 | Onboarding (4 pasos) | `/onboarding` | `features/auth/pages/OnboardingPage.tsx` |
-| Perfil | `/profile` | `features/auth/pages/ProfilePage.tsx` |
+| Perfil (+ sheet "Eliminar cuenta") | `/profile` | `features/auth/pages/ProfilePage.tsx`, `components/DeleteAccountSection.tsx` |
 | Escáner (idle / carga / resultado / límite) | `/scanner` | `features/scanner/pages/ScannerPage.tsx` + `components/*` |
 | Historial | `/scanner/history` | `features/scanner/pages/ScanHistoryPage.tsx` |
 | Detalle de escaneo | `/scanner/history/:id` | `features/scanner/pages/ScanDetailPage.tsx` |
@@ -329,6 +333,8 @@ Fuera del alcance del rediseño: `/terms` y `/privacy`. Solo heredan tokens y ti
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 2.0 | 2026-11-17 | Pantalla "Crea tu contraseña." (layout de login: BrandMark, título auth, dos `PasswordInput`, CTA lg con flecha, "Cerrar sesión" ghost). Perfil: botón `danger-outline` "Eliminar cuenta" bajo "Cerrar sesión", que abre un `Sheet` con lo que se borra, los 30 días de gracia, la renovación de Pro, contraseña y CTA `danger-outline`. Login: `Alert` info con la fecha de eliminación |
+| 2.0 | 2026-11-17 | App nativa (Capacitor): botón "Continuar con Apple" en iOS, botón propio de Google en la app, sin tab Pro, sin ProBanner, modal de límite sin CTA de compra y footer de login sin "Sin App Store" |
 | 2.0 | 2026-09-30 | Bottom nav siempre visible con sesión iniciada (también en detalles, Términos, Privacidad y 404), salvo Perfil y auth/onboarding. Se mueve de `MainLayout` a `PhoneFrame` (#60) |
 | 2.0 | 2026-09-30 | Implementación en código: tokens, átomos, moléculas, layout y todas las pantallas. Se agregan `Checkbox`, `Segmented`, `Stepper`, `Input compact`, `Button size`, `Header eyebrowTone`, `RecentScans` y `conditionRows` |
 | 2.0 | 2026-09-29 | Rediseño con la marca de okroot.co: violeta `#9433EA`, tuteo, nav flotante, veredicto por condición, todas las rutas de `okroot-front@dev` |
@@ -350,3 +356,4 @@ Por regla, la migración es solo de UI: no cambia lógica, hooks ni integracione
 - **Perfil:** se conservan Objetivo, Datos físicos (con toggles de unidad), Nivel de actividad y "Guardar cambios".
 - **Historial:** el contador de "Escáner · N" es el de escaneos cargados.
 - **Resultado del escáner:** sin "Guardar al diario" (no existía antes en la pantalla).
+- **App nativa:** Pro se vende solo en la web. En iOS/Android no se muestran precios, checkout ni llamados a mejorar (tab Pro, ProBanner, botón "Mejorar a Pro" del escáner y CTA del modal de límite); `/upgrade` y `/payments/*` redirigen a `/scanner`.

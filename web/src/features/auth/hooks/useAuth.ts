@@ -13,10 +13,14 @@ import { useAuthStore } from "@/features/auth/stores/auth";
 import { useLogoutCleanup } from "@/shared/hooks/useLogoutCleanup";
 import type { ApiError } from "@/shared/types/http";
 import type {
+  AccountDeletionResult,
   AuthResponse,
+  AppleAuthPayload,
+  DeleteAccountPayload,
   GoogleAuthPayload,
   LoginPayload,
   RegisterPayload,
+  SetPasswordPayload,
   User,
 } from "@/features/auth/types/auth";
 
@@ -28,12 +32,24 @@ export interface UseAuthResult {
   isLoadingUser: boolean;
   login: (payload: LoginPayload) => Promise<AuthResponse>;
   googleLogin: (payload: GoogleAuthPayload) => Promise<AuthResponse>;
+  appleLogin: (payload: AppleAuthPayload) => Promise<AuthResponse>;
   register: (payload: RegisterPayload) => Promise<AuthResponse>;
   logout: () => Promise<void>;
+  setPassword: (payload: SetPasswordPayload) => Promise<User>;
+  deleteAccount: (
+    payload: DeleteAccountPayload,
+  ) => Promise<AccountDeletionResult>;
   loginMutation: UseMutationResult<AuthResponse, ApiError, LoginPayload>;
   googleMutation: UseMutationResult<AuthResponse, ApiError, GoogleAuthPayload>;
+  appleMutation: UseMutationResult<AuthResponse, ApiError, AppleAuthPayload>;
   registerMutation: UseMutationResult<AuthResponse, ApiError, RegisterPayload>;
   logoutMutation: UseMutationResult<void, ApiError, void>;
+  setPasswordMutation: UseMutationResult<User, ApiError, SetPasswordPayload>;
+  deleteAccountMutation: UseMutationResult<
+    AccountDeletionResult,
+    ApiError,
+    DeleteAccountPayload
+  >;
   isPending: boolean;
   error: ApiError | null;
 }
@@ -99,6 +115,14 @@ export function useAuth(): UseAuthResult {
     },
   );
 
+  const appleMutation = useMutation<AuthResponse, ApiError, AppleAuthPayload>({
+    mutationFn: (payload) => authApi.apple(payload),
+    onSuccess: (res) => {
+      setSession(res);
+      queryClient.setQueryData(ME_QUERY_KEY, res.user);
+    },
+  });
+
   const registerMutation = useMutation<AuthResponse, ApiError, RegisterPayload>(
     {
       mutationFn: (payload) => authApi.register(payload),
@@ -108,6 +132,33 @@ export function useAuth(): UseAuthResult {
       },
     },
   );
+
+  /** Drop every trace of the session on this device (no server call). */
+  const endLocalSession = useCallback(() => {
+    clearAuth();
+    void logoutCleanup();
+    queryClient.removeQueries({ queryKey: ME_QUERY_KEY });
+    queryClient.removeQueries({ queryKey: ["subscription"] });
+  }, [clearAuth, logoutCleanup, queryClient]);
+
+  const setPasswordMutation = useMutation<User, ApiError, SetPasswordPayload>({
+    mutationFn: (payload) => authApi.setPassword(payload),
+    onSuccess: (updated) => {
+      setUser(updated);
+      queryClient.setQueryData(ME_QUERY_KEY, updated);
+    },
+  });
+
+  // The backend blacklists every refresh token when it schedules the
+  // deletion, so there is nothing to log out from: just clear locally.
+  const deleteAccountMutation = useMutation<
+    AccountDeletionResult,
+    ApiError,
+    DeleteAccountPayload
+  >({
+    mutationFn: (payload) => authApi.deleteAccount(payload),
+    onSuccess: () => endLocalSession(),
+  });
 
   const logoutMutation = useMutation<void, ApiError, void>({
     mutationFn: async () => {
@@ -120,12 +171,7 @@ export function useAuth(): UseAuthResult {
         }
       }
     },
-    onSettled: () => {
-      clearAuth();
-      void logoutCleanup();
-      queryClient.removeQueries({ queryKey: ME_QUERY_KEY });
-      queryClient.removeQueries({ queryKey: ["subscription"] });
-    },
+    onSettled: () => endLocalSession(),
   });
 
   const login = useCallback(
@@ -140,20 +186,35 @@ export function useAuth(): UseAuthResult {
     (payload: GoogleAuthPayload) => googleMutation.mutateAsync(payload),
     [googleMutation],
   );
+  const appleLogin = useCallback(
+    (payload: AppleAuthPayload) => appleMutation.mutateAsync(payload),
+    [appleMutation],
+  );
   const logout = useCallback(
     () => logoutMutation.mutateAsync(),
     [logoutMutation],
+  );
+  const setPassword = useCallback(
+    (payload: SetPasswordPayload) => setPasswordMutation.mutateAsync(payload),
+    [setPasswordMutation],
+  );
+  const deleteAccount = useCallback(
+    (payload: DeleteAccountPayload) =>
+      deleteAccountMutation.mutateAsync(payload),
+    [deleteAccountMutation],
   );
 
   const isPending =
     loginMutation.isPending ||
     googleMutation.isPending ||
+    appleMutation.isPending ||
     registerMutation.isPending ||
     logoutMutation.isPending;
 
   const error: ApiError | null =
     loginMutation.error ??
     googleMutation.error ??
+    appleMutation.error ??
     registerMutation.error ??
     logoutMutation.error ??
     null;
@@ -165,12 +226,18 @@ export function useAuth(): UseAuthResult {
       isLoadingUser: meQuery.isLoading,
       login,
       googleLogin,
+      appleLogin,
       register,
       logout,
+      setPassword,
+      deleteAccount,
       loginMutation,
       googleMutation,
+      appleMutation,
       registerMutation,
       logoutMutation,
+      setPasswordMutation,
+      deleteAccountMutation,
       isPending,
       error,
     }),
@@ -180,12 +247,18 @@ export function useAuth(): UseAuthResult {
       meQuery.isLoading,
       login,
       googleLogin,
+      appleLogin,
       register,
       logout,
+      setPassword,
+      deleteAccount,
       loginMutation,
       googleMutation,
+      appleMutation,
       registerMutation,
       logoutMutation,
+      setPasswordMutation,
+      deleteAccountMutation,
       isPending,
       error,
     ],

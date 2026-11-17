@@ -1,6 +1,7 @@
 import { Camera, ImagePlus } from "lucide-react";
 
 import { Button, Progress } from "@/shared/ui";
+import { purchasesEnabled } from "@/shared/lib/platform";
 
 interface ScannerQuota {
   isPro: boolean;
@@ -89,7 +90,7 @@ export function ScannerEmptyState({
         .jpg, .png o .webp · máx. 5MB
       </p>
 
-      {atFreeLimit && (
+      {atFreeLimit && purchasesEnabled() && (
         <Button variant="dark" onClick={onUpgrade}>
           Mejorar a Pro para escaneos ilimitados
         </Button>

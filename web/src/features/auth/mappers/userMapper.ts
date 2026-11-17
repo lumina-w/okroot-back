@@ -55,5 +55,7 @@ export function mapUserProfileToUser(
     onboardingComplete: profile.onboarding_complete,
     dateJoined: toDate(profile.date_joined),
     freeMonthlyScanLimit: profile.free_monthly_scan_limit,
+    // Older payloads omit it; never lock a user out on a missing field.
+    hasPassword: profile.has_password ?? true,
   };
 }
