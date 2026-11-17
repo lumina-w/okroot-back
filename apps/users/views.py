@@ -1,4 +1,5 @@
 from django.contrib.auth import authenticate
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -13,6 +14,7 @@ from rest_framework_simplejwt.views import (  # noqa: F401 — re-exported for u
 
 from .models import UserTrigger
 from .serializers import (
+    AppleAuthSerializer,
     EmailConfirmationSerializer,
     EmptyDataResponseSerializer,
     ErrorResponseSerializer,
@@ -32,9 +34,14 @@ from .serializers import (
     UserTriggerSerializer,
 )
 from .services import (
+    AppleAuthenticationError,
+    AppleAuthenticationUnavailable,
     GoogleAuthenticationError,
     GoogleAuthenticationUnavailable,
+    authenticate_apple_user,
     authenticate_google_user,
+    build_android_asset_links,
+    build_apple_app_site_association,
     confirm_email,
     confirm_password_reset,
     request_password_reset,
@@ -170,6 +177,59 @@ class GoogleAuthView(APIView):
             )
 
         return Response(_token_response(user))
+
+
+class AppleAuthView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        request=AppleAuthSerializer,
+        responses={
+            200: TokenResponseSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+            503: ErrorResponseSerializer,
+        },
+        summary="Log in or register with a Sign in with Apple identity token",
+    )
+    def post(self, request):
+        serializer = AppleAuthSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid request", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            user = authenticate_apple_user(**serializer.validated_data)
+        except AppleAuthenticationUnavailable as exc:
+            return Response(
+                {"error": "Apple authentication failed", "detail": str(exc)},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        except AppleAuthenticationError as exc:
+            return Response(
+                {"error": "Apple authentication failed", "detail": str(exc)},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        return Response(_token_response(user))
+
+
+def _well_known_json(payload):
+    # These files are read by Apple and Google crawlers, which expect the raw
+    # document, so they skip the {"data": ...} envelope.
+    if payload is None:
+        raise Http404
+    return JsonResponse(payload, safe=False)
+
+
+def apple_app_site_association_view(request):
+    return _well_known_json(build_apple_app_site_association())
+
+
+def android_asset_links_view(request):
+    return _well_known_json(build_android_asset_links())
 
 
 class LogoutView(APIView):

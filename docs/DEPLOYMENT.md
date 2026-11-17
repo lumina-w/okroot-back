@@ -108,7 +108,13 @@ Set real values in each untracked `.env`. At minimum, verify:
 - `COMPOSE_PROJECT_NAME`, `OKROOT_DOMAIN`, and `OKROOT_HTTP_PORT` match the
   environment.
 - `ALLOWED_HOSTS` contains only the matching app hostname.
-- `CORS_ALLOWED_ORIGINS` contains the matching HTTPS origin.
+- `CORS_ALLOWED_ORIGINS` contains the matching HTTPS origin, plus
+  `capacitor://localhost` and `https://localhost` for the native app.
+- For the native app: `GOOGLE_NATIVE_CLIENT_IDS`, `APPLE_CLIENT_IDS`,
+  `APPLE_TEAM_ID` and `ANDROID_SHA256_CERT_FINGERPRINTS` are set. The last two
+  feed `/.well-known/apple-app-site-association` and
+  `/.well-known/assetlinks.json`, which answer 404 until configured. Check both
+  with `curl -i https://app.okroot.co/.well-known/assetlinks.json`.
 - `DATABASE_URL` uses host `db` and matches the three `POSTGRES_` values.
 - `FRONT_IMAGE_DIGEST` and `BACK_IMAGE_DIGEST` are published 64-character
   `sha256:` digests, never mutable tags.

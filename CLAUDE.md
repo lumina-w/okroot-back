@@ -88,10 +88,12 @@ letting a `DoesNotExist` turn into a 500.
 
 All endpoints require JWT unless explicitly stated otherwise. Public endpoints
 (no auth): `POST /api/auth/register/`, `POST /api/auth/login/`,
-`POST /api/auth/google/`, `POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
+`POST /api/auth/google/`, `POST /api/auth/apple/`, `POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
 `POST /api/auth/password-reset-confirm/`, `POST /api/auth/confirm-email/`, and
 the two payment webhooks (`POST /api/payments/webhook/{stripe,mercadopago}/`,
-which authenticate by HMAC signature instead of JWT).
+which authenticate by HMAC signature instead of JWT), and the two native app-link
+files (`GET /.well-known/apple-app-site-association`, `GET /.well-known/assetlinks.json`),
+which return the raw JSON Apple and Google expect instead of the envelope.
 
 ### Migrations
 
@@ -106,7 +108,7 @@ which authenticate by HMAC signature instead of JWT).
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `python manage.py test apps/` before any important commit (503 tests today)
+- Run `python manage.py test apps/` before any important commit (530 tests today)
 
 ### Linting and formatting
 
@@ -145,7 +147,15 @@ which authenticate by HMAC signature instead of JWT).
 ## Authentication
 
 - JWT via SimpleJWT
-- Google login verifies ID tokens server-side against `GOOGLE_CLIENT_ID`
+- Google login verifies ID tokens server-side against `GOOGLE_CLIENT_ID` plus
+  `GOOGLE_NATIVE_CLIENT_IDS` (iOS/Android clients of the native app)
+- Sign in with Apple (`POST /api/auth/apple/`) verifies the identity token with
+  Apple's JWKS (PyJWT), checks `aud` against `APPLE_CLIENT_IDS` and a required
+  nonce. Users are linked through `SocialAccount (provider, subject)` because
+  Apple only guarantees the email on some sign-ins
+- Native app (Capacitor, `okroot-front`): calls from `capacitor://localhost`
+  (iOS) and `https://localhost` (Android), which must be in `CORS_ALLOWED_ORIGINS`.
+  Pro is sold on the web only; the native app never opens a checkout
 - Access token: 60 min
 - Refresh token: 7 days, rotates on use, blacklisted after rotation
 - Header format: `Authorization: Bearer <access_token>`
@@ -158,7 +168,7 @@ Key fields: `is_celiaca`, `is_diabetica`, `is_lactosa`, `fit_goal`,
 `weight_kg`, `height_cm`, `age`, `activity_level`, `tdee_kcal`,
 `daily_calorie_target`, `onboarding_complete`, `is_pro`, `is_email_verified`,
 `prefer_local_ingredients`. Personal scanner overrides live in the related
-`UserTrigger` model.
+`UserTrigger` model. External sign-in identities (Apple) live in `SocialAccount`.
 
 ## TDEE calculation
 
@@ -258,7 +268,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Task done criteria
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
-- `make test` (`python manage.py test apps/`, 494 tests as of this writing) passing
+- `make test` (`python manage.py test apps/`, 530 tests as of this writing) passing
 - If models changed: a generated, descriptively-named migration committed alongside,
   and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,

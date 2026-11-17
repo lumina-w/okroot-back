@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
-from google.auth.exceptions import TransportError
+from google.auth.exceptions import GoogleAuthError, TransportError
 
 from apps.users.models import User
 from apps.users.services import (
@@ -66,5 +66,39 @@ class GoogleAuthenticationServiceTest(TestCase):
 
     @override_settings(GOOGLE_CLIENT_ID="")
     def test_requires_google_client_id(self):
+        with self.assertRaises(GoogleAuthenticationError):
+            authenticate_google_user(credential="valid-token")
+
+    @override_settings(
+        GOOGLE_CLIENT_ID="web-client",
+        GOOGLE_NATIVE_CLIENT_IDS=["ios-client", "web-client"],
+    )
+    @patch("apps.users.services.google_id_token.verify_oauth2_token")
+    def test_accepts_web_and_native_client_ids_as_audience(self, verify_token):
+        verify_token.return_value = {
+            "email": "native@example.com",
+            "email_verified": True,
+        }
+
+        authenticate_google_user(credential="valid-token")
+
+        self.assertEqual(verify_token.call_args.args[2], ["web-client", "ios-client"])
+
+    @override_settings(GOOGLE_CLIENT_ID="", GOOGLE_NATIVE_CLIENT_IDS=["ios-client"])
+    @patch("apps.users.services.google_id_token.verify_oauth2_token")
+    def test_native_client_id_alone_enables_google_auth(self, verify_token):
+        verify_token.return_value = {
+            "email": "native@example.com",
+            "email_verified": True,
+        }
+
+        user = authenticate_google_user(credential="valid-token")
+
+        self.assertEqual(user.email, "native@example.com")
+
+    @patch("apps.users.services.google_id_token.verify_oauth2_token")
+    def test_wrong_issuer_is_rejected_not_500(self, verify_token):
+        verify_token.side_effect = GoogleAuthError("Wrong issuer.")
+
         with self.assertRaises(GoogleAuthenticationError):
             authenticate_google_user(credential="valid-token")

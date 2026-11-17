@@ -29,7 +29,8 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 | POST | `/register/` | Public | Register. Returns `{access, refresh, user}` |
 | POST | `/confirm-email/` | Public | Confirm email with `{uid, token}` |
 | POST | `/login/` | Public | Login. Returns `{access, refresh, user}` |
-| POST | `/google/` | Public | Verify `{credential}` from Google and return `{access, refresh, user}` |
+| POST | `/google/` | Public | Verify `{credential}` from Google (web or native client) and return `{access, refresh, user}` |
+| POST | `/apple/` | Public | Verify `{identity_token, nonce, name?}` from Sign in with Apple and return `{access, refresh, user}`. `nonce` is the raw nonce the client generated; the token must carry it or its SHA-256 hex. Users are matched by Apple `sub`, then by verified email on first sign-in. |
 | POST | `/refresh/` | Public | Refresh access token. Body: `{refresh}` |
 | POST | `/logout/` | Yes | Blacklist refresh token. Body: `{refresh}` |
 | POST | `/password-reset/` | Public | Request reset email. Body: `{email}` |

@@ -110,3 +110,41 @@ class UserTrigger(models.Model):
 
     def __str__(self):
         return f"{self.user.email} — {self.ingredient_name} ({self.condition})"
+
+
+class SocialAccount(models.Model):
+    """Links a user to a stable identity at an external sign-in provider.
+
+    Apple only guarantees the email claim on some sign-ins and may hand out a
+    private relay address, so Apple users are matched by the provider's
+    ``sub`` claim first and by email only on the first sign-in.
+    """
+
+    PROVIDER_APPLE = "apple"
+    PROVIDER_CHOICES = [(PROVIDER_APPLE, "Apple")]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="social_accounts",
+    )
+    provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES)
+    subject = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "subject"],
+                name="unique_social_account_provider_subject",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "provider"],
+                name="unique_social_account_user_provider",
+            ),
+        ]
+        verbose_name = "Social account"
+        verbose_name_plural = "Social accounts"
+
+    def __str__(self):
+        return f"{self.user.email} ({self.provider})"

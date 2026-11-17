@@ -162,6 +162,25 @@ CORS_ALLOWED_ORIGINS = [o for o in env.list("CORS_ALLOWED_ORIGINS", default=[]) 
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 CLOUDINARY_URL = env("CLOUDINARY_URL", default="")
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
+# Extra Google OAuth client IDs accepted as the ID token audience: the iOS and
+# Android clients used by the native (Capacitor) app. The web client above is
+# always accepted when set.
+GOOGLE_NATIVE_CLIENT_IDS = [
+    c for c in env.list("GOOGLE_NATIVE_CLIENT_IDS", default=[]) if c
+]
+
+# Sign in with Apple: accepted ID token audiences (the iOS bundle ID, plus a
+# Services ID if Apple login is ever offered on the web). Empty disables
+# POST /api/auth/apple/.
+APPLE_CLIENT_IDS = [c for c in env.list("APPLE_CLIENT_IDS", default=[]) if c]
+
+# Native app links (served under /.well-known/). Each file answers 404 until
+# its values are set.
+NATIVE_APP_ID = env("NATIVE_APP_ID", default="co.okroot.app")
+APPLE_TEAM_ID = env("APPLE_TEAM_ID", default="")
+ANDROID_SHA256_CERT_FINGERPRINTS = [
+    f for f in env.list("ANDROID_SHA256_CERT_FINGERPRINTS", default=[]) if f
+]
 
 # Email — used by the password reset flow. Defaults to the console backend so
 # dev never silently sends real mail; production overrides via env vars.

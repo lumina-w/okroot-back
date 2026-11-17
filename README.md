@@ -137,7 +137,10 @@ All variables load from a `.env` file in the project root (via `django-environ`)
 | `DATABASE_URL` | **Prod** | PostgreSQL URL. Omitted in dev → local SQLite at `db.sqlite3`. | `postgres://user:pass@host:5432/db` |
 | `ANTHROPIC_API_KEY` | Scanner | Claude key from [console.anthropic.com](https://console.anthropic.com/settings/keys). Empty → scanner returns graceful `unknown`. | `sk-ant-...` |
 | `CLOUDINARY_URL` | Images | Combined Cloudinary URL (`cloudinary://key:secret@cloud`). Image uploads no-op without it. | `cloudinary://...` |
-| `CORS_ALLOWED_ORIGINS` | **Prod** | Comma-separated frontend origins (no spaces). Dev allows all. | `https://app.okroot.co` |
+| `CORS_ALLOWED_ORIGINS` | **Prod** | Comma-separated frontend origins (no spaces). Dev allows all. Add `capacitor://localhost` and `https://localhost` for the native app. | `https://app.okroot.co,capacitor://localhost,https://localhost` |
+| `GOOGLE_NATIVE_CLIENT_IDS` | Optional | Extra Google client IDs (iOS/Android) accepted as ID token audience, besides `GOOGLE_CLIENT_ID`. | `123-ios.apps.googleusercontent.com` |
+| `APPLE_CLIENT_IDS` | Apple login | Accepted Sign in with Apple audiences (iOS bundle ID). Empty disables `/api/auth/apple/`. | `co.okroot.app` |
+| `NATIVE_APP_ID` / `APPLE_TEAM_ID` / `ANDROID_SHA256_CERT_FINGERPRINTS` | App links | Values for `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`; each answers 404 until set. | `co.okroot.app` / `ABCDE12345` / `AA:BB:...` |
 | `EMAIL_BACKEND` / `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` / `DEFAULT_FROM_EMAIL` | Prod email | SMTP config for password-reset / email-confirmation mail. Defaults to the console backend in dev. | SendGrid SMTP |
 | `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. Development defaults to `http://localhost:5173/...`; configure the production app URLs in `.env`. | `https://app.okroot.co/reset-password` |
 | `EMAIL_CONFIRMATION_TIMEOUT` | Optional | Email-confirmation link lifetime, seconds (default 24h). | `86400` |
@@ -166,6 +169,7 @@ Successful responses use the envelope `{"data": ..., "message": "..."}`; errors 
 | `POST` | `/api/auth/register/` | No | Register; returns access + refresh tokens |
 | `POST` | `/api/auth/login/` | No | Login; returns access + refresh tokens |
 | `POST` | `/api/auth/google/` | No | Verify a Google ID token; login or register and return access + refresh tokens |
+| `POST` | `/api/auth/apple/` | No | Verify a Sign in with Apple identity token + nonce; login or register and return access + refresh tokens |
 | `POST` | `/api/auth/refresh/` | No | Rotate refresh token (old one blacklisted) |
 | `POST` | `/api/auth/logout/` | Yes | Blacklist a refresh token |
 | `POST` | `/api/auth/password-reset/` | No | Request a password-reset email |
@@ -289,7 +293,7 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 python manage.py test apps/
 ```
 
-Expected: **503 tests passing**.
+Expected: **530 tests passing**.
 
 ### Run one app or layer
 

@@ -38,6 +38,16 @@ class GoogleAuthSerializer(serializers.Serializer):
     credential = serializers.CharField(trim_whitespace=True)
 
 
+class AppleAuthSerializer(serializers.Serializer):
+    identity_token = serializers.CharField(trim_whitespace=True)
+    nonce = serializers.CharField(trim_whitespace=True, max_length=256)
+    # Apple sends the user's name only on the first authorization, to the
+    # client, never inside the token.
+    name = serializers.CharField(
+        required=False, allow_blank=True, max_length=150, default=""
+    )
+
+
 class UserProfileSerializer(serializers.ModelSerializer):
     free_monthly_scan_limit = serializers.SerializerMethodField()
 
