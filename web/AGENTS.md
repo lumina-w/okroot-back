@@ -112,6 +112,9 @@ projects in `android/` and `ios/`). Branch on the platform only through
   (see `features/auth/lib/nativeSocialConfig.ts`).
 - The web build and CI gates are unchanged; native builds are manual (see
   README → Native app).
+- In-app account deletion (store requirement) is `DeleteAccountSection` in
+  Perfil. It needs a password, so `ProtectedRoute` forces Google/Apple accounts
+  through `/set-password` first. Keep both reachable in the native app.
 
 ## Deploy
 

@@ -88,11 +88,13 @@ export default function RegisterPage() {
     identityToken,
     nonce,
     name,
+    authorizationCode,
   }: AppleCredential) => {
     const res = await appleLogin({
       identity_token: identityToken,
       nonce,
       name,
+      authorization_code: authorizationCode,
     });
     navigate(res.user.onboardingComplete ? "/scanner" : "/onboarding", {
       replace: true,

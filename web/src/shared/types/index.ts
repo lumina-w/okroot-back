@@ -44,6 +44,8 @@ export interface User {
   isPro?: boolean;
   preferLocalIngredients?: boolean;
   onboardingComplete?: boolean;
+  /** False for Google/Apple accounts until they create a password. */
+  hasPassword?: boolean;
   dateJoined?: Date;
   /** Optional: absent on a user persisted before the backend started sending it. */
   freeMonthlyScanLimit?: number;

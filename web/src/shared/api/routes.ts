@@ -20,6 +20,8 @@ export const apiRoutes = {
     me: "/auth/me/",
     profile: "/auth/profile/",
     onboarding: "/auth/onboarding/",
+    setPassword: "/auth/set-password/",
+    deleteAccount: "/auth/delete-account/",
   },
   diary: {
     day: "/diary/day/",

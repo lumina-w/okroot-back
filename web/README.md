@@ -140,6 +140,8 @@ Path alias: `@/*` → `src/*`.
 2. Tokens are persisted under `VITE_AUTH_STORAGE_KEY` (localStorage on the web, Keychain/Keystore in the native app); the `request()` wrapper injects `Authorization: Bearer` on every call.
 3. On `401`, the wrapper calls `POST /auth/refresh/` **once** (deduped via an in-flight promise) and retries the original request. A configurable buffer (`VITE_TOKEN_REFRESH_BUFFER_SEC`) also triggers a silent refresh before expiry.
 4. Refresh failure clears the session, which drives `ProtectedRoute` to redirect to `/login`.
+5. Google/Apple accounts start without a password (`user.hasPassword === false`). `ProtectedRoute` sends them to `/set-password` (`POST /auth/set-password/`) before any other screen, new or existing users alike.
+6. Account deletion lives in Perfil → "Eliminar cuenta": `POST /auth/delete-account/` with the password. The backend ends every session and purges the account after 30 days; signing in again before that cancels it. The login screen shows the deletion date.
 
 ### Offline & sync
 

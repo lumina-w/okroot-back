@@ -287,8 +287,9 @@ Barras de radio 10: en meta `#9433EA`, sobre la meta `#B8863A`, hoy `violet-mist
 | Registro | `/register` | `features/auth/pages/RegisterPage.tsx` |
 | Recuperar contraseña | `/reset-password` | `features/auth/pages/ResetPasswordPage.tsx` |
 | Confirmar correo | `/confirm-email` | `features/auth/pages/ConfirmEmailPage.tsx` |
+| Crear contraseña (obligatoria para cuentas Google/Apple sin contraseña) | `/set-password` | `features/auth/pages/SetPasswordPage.tsx` |
 | Onboarding (4 pasos) | `/onboarding` | `features/auth/pages/OnboardingPage.tsx` |
-| Perfil | `/profile` | `features/auth/pages/ProfilePage.tsx` |
+| Perfil (+ sheet "Eliminar cuenta") | `/profile` | `features/auth/pages/ProfilePage.tsx`, `components/DeleteAccountSection.tsx` |
 | Escáner (idle / carga / resultado / límite) | `/scanner` | `features/scanner/pages/ScannerPage.tsx` + `components/*` |
 | Historial | `/scanner/history` | `features/scanner/pages/ScanHistoryPage.tsx` |
 | Detalle de escaneo | `/scanner/history/:id` | `features/scanner/pages/ScanDetailPage.tsx` |
@@ -332,6 +333,7 @@ Fuera del alcance del rediseño: `/terms` y `/privacy`. Solo heredan tokens y ti
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 2.0 | 2026-11-17 | Pantalla "Crea tu contraseña." (layout de login: BrandMark, título auth, dos `PasswordInput`, CTA lg con flecha, "Cerrar sesión" ghost). Perfil: botón `danger-outline` "Eliminar cuenta" bajo "Cerrar sesión", que abre un `Sheet` con lo que se borra, los 30 días de gracia, la renovación de Pro, contraseña y CTA `danger-outline`. Login: `Alert` info con la fecha de eliminación |
 | 2.0 | 2026-11-17 | App nativa (Capacitor): botón "Continuar con Apple" en iOS, botón propio de Google en la app, sin tab Pro, sin ProBanner, modal de límite sin CTA de compra y footer de login sin "Sin App Store" |
 | 2.0 | 2026-09-30 | Bottom nav siempre visible con sesión iniciada (también en detalles, Términos, Privacidad y 404), salvo Perfil y auth/onboarding. Se mueve de `MainLayout` a `PhoneFrame` (#60) |
 | 2.0 | 2026-09-30 | Implementación en código: tokens, átomos, moléculas, layout y todas las pantallas. Se agregan `Checkbox`, `Segmented`, `Stepper`, `Input compact`, `Button size`, `Header eyebrowTone`, `RecentScans` y `conditionRows` |

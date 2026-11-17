@@ -27,6 +27,7 @@ describe("nativeSocialLogin", () => {
       provider: "apple",
       result: {
         idToken: "apple.id.token",
+        accessToken: { token: "apple-auth-code" },
         profile: { givenName: "Ana", familyName: "Ruiz" },
       },
     });
@@ -36,6 +37,7 @@ describe("nativeSocialLogin", () => {
 
     expect(credential.identityToken).toBe("apple.id.token");
     expect(credential.name).toBe("Ana Ruiz");
+    expect(credential.authorizationCode).toBe("apple-auth-code");
     expect(credential.nonce).toMatch(/^[0-9a-f]{64}$/);
     const sentNonce = login.mock.calls[0][0].options.nonce;
     expect(sentNonce).toBe(await sha256Hex(credential.nonce));

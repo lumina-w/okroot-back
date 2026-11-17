@@ -90,6 +90,12 @@ export interface AppleCredential {
   nonce: string;
   /** Apple sends the name only on the very first authorization. */
   name: string;
+  /**
+   * One-time authorization code. In the plugin's default (legacy) mode it
+   * arrives as `accessToken.token`; the backend exchanges it for a refresh
+   * token so the Apple grant can be revoked when the account is deleted.
+   */
+  authorizationCode: string;
 }
 
 /** Run the native Sign in with Apple flow (iOS). */
@@ -106,5 +112,7 @@ export async function nativeAppleCredential(): Promise<AppleCredential> {
   const name = [result.profile.givenName, result.profile.familyName]
     .filter(Boolean)
     .join(" ");
-  return { identityToken: result.idToken, nonce, name };
+  const authorizationCode =
+    result.authorizationCode ?? result.accessToken?.token ?? "";
+  return { identityToken: result.idToken, nonce, name, authorizationCode };
 }

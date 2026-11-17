@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Alert, BrandMark, Button, Input, PasswordInput } from "@/shared/ui";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
@@ -11,6 +11,10 @@ import { isNativeApp } from "@/shared/lib/platform";
 import { GoogleSignInButton } from "@/features/auth/components/GoogleSignInButton";
 import { AppleSignInButton } from "@/features/auth/components/AppleSignInButton";
 import type { AppleCredential } from "@/features/auth/lib/nativeSocialLogin";
+import {
+  formatDeletionDate,
+  type DeletionNoticeState,
+} from "@/features/auth/lib/accountDeletion";
 
 const schema = z.object({
   email: z.string().email("Email no válido"),
@@ -22,6 +26,9 @@ type FormData = z.infer<typeof schema>;
 export default function LoginPage() {
   usePageTitle("Iniciar sesión");
   const navigate = useNavigate();
+  const location = useLocation();
+  const deletionNotice = (location.state as DeletionNoticeState | null)
+    ?.deletionScheduledFor;
   const {
     login,
     googleLogin,
@@ -79,11 +86,13 @@ export default function LoginPage() {
     identityToken,
     nonce,
     name,
+    authorizationCode,
   }: AppleCredential) => {
     const res = await appleLogin({
       identity_token: identityToken,
       nonce,
       name,
+      authorization_code: authorizationCode,
     });
     navigate(destFor(res.user.onboardingComplete), { replace: true });
   };
@@ -129,6 +138,13 @@ export default function LoginPage() {
           ¿Olvidaste tu contraseña?
         </Link>
 
+        {deletionNotice && !error && (
+          <Alert variant="info">
+            Tu cuenta se eliminará el{" "}
+            {formatDeletionDate(new Date(deletionNotice))}. Si inicias sesión
+            antes, la eliminación se cancela.
+          </Alert>
+        )}
         {error && <Alert variant="destructive">{error.message}</Alert>}
 
         <div className="flex flex-col gap-3 pt-2">

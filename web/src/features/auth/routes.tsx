@@ -9,6 +9,7 @@ const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 const ConfirmEmailPage = lazy(() => import("./pages/ConfirmEmailPage"));
 const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const SetPasswordPage = lazy(() => import("./pages/SetPasswordPage"));
 
 export const authRoutes: RouteObject[] = [
   // Public
@@ -16,6 +17,16 @@ export const authRoutes: RouteObject[] = [
   { path: "/register", element: <RegisterPage /> },
   { path: "/reset-password", element: <ResetPasswordPage /> },
   { path: "/confirm-email", element: <ConfirmEmailPage /> },
+
+  // Mandatory for Google/Apple accounts without a password (see ProtectedRoute)
+  {
+    path: "/set-password",
+    element: (
+      <ProtectedRoute>
+        <SetPasswordPage />
+      </ProtectedRoute>
+    ),
+  },
 
   // Post-register only
   {
