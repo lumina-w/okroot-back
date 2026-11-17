@@ -387,3 +387,152 @@ class DowngradeExpiredTests(TestCase):
         user.refresh_from_db()
         self.assertEqual(count, 0)
         self.assertTrue(user.is_pro)
+
+
+def stripe_invoice(subscription_id, start, end, *, metadata=None, legacy=False):
+    """A paid Stripe invoice in the current (``parent``) or legacy shape."""
+    invoice = {
+        "id": "in_1",
+        "lines": {
+            "data": [
+                {
+                    "period": {
+                        "start": int(start.timestamp()),
+                        "end": int(end.timestamp()),
+                    }
+                }
+            ]
+        },
+    }
+    details = {"subscription": subscription_id, "metadata": metadata or {}}
+    if legacy:
+        invoice["subscription"] = subscription_id
+        invoice["subscription_details"] = {"metadata": metadata or {}}
+    else:
+        invoice["parent"] = {"subscription_details": details}
+    return {"type": "invoice.paid", "data": {"object": invoice}}
+
+
+class StripeRenewalTests(TestCase):
+    def setUp(self):
+        self.user = make_user("renew@test.com")
+        self.now = timezone.now().replace(microsecond=0)
+
+    def activate(self, external_id="sub_renew"):
+        return services.activate_pro(
+            user=self.user,
+            payment_method=Subscription.PAYMENT_STRIPE,
+            external_subscription_id=external_id,
+        )
+
+    def test_renewal_extends_period_to_stripe_end(self):
+        self.activate()
+        end = self.now + timedelta(days=61)
+        services.process_stripe_webhook(
+            event=stripe_invoice("sub_renew", self.now + timedelta(days=30), end)
+        )
+        sub = Subscription.objects.get(user=self.user)
+        self.assertEqual(sub.current_period_end, end)
+        self.assertEqual(sub.current_period_start, self.now + timedelta(days=30))
+        self.assertTrue(sub.is_pro)
+
+    def test_legacy_invoice_shape_is_read(self):
+        self.activate()
+        end = self.now + timedelta(days=61)
+        services.process_stripe_webhook(
+            event=stripe_invoice("sub_renew", self.now, end, legacy=True)
+        )
+        self.assertEqual(
+            Subscription.objects.get(user=self.user).current_period_end, end
+        )
+
+    def test_redelivered_or_older_invoice_never_shortens_period(self):
+        self.activate()
+        end = self.now + timedelta(days=61)
+        event = stripe_invoice("sub_renew", self.now + timedelta(days=30), end)
+        services.process_stripe_webhook(event=event)
+        services.process_stripe_webhook(event=event)
+        services.process_stripe_webhook(
+            event=stripe_invoice("sub_renew", self.now, self.now + timedelta(days=5))
+        )
+        self.assertEqual(
+            Subscription.objects.get(user=self.user).current_period_end, end
+        )
+
+    def test_reactivates_subscription_downgraded_by_expiry(self):
+        sub = self.activate()
+        sub.current_period_end = self.now - timedelta(hours=1)
+        sub.save()
+        services.downgrade_expired_subscriptions()
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_pro)
+
+        end = self.now + timedelta(days=30)
+        services.process_stripe_webhook(
+            event=stripe_invoice("sub_renew", self.now, end)
+        )
+        sub.refresh_from_db()
+        self.user.refresh_from_db()
+        self.assertTrue(sub.is_pro)
+        self.assertEqual(sub.current_period_end, end)
+        self.assertTrue(self.user.is_pro)
+
+    def test_invoice_before_checkout_activates_by_metadata(self):
+        end = self.now + timedelta(days=31)
+        services.process_stripe_webhook(
+            event=stripe_invoice(
+                "sub_first", self.now, end, metadata={"user_id": str(self.user.id)}
+            )
+        )
+        sub = Subscription.objects.get(user=self.user)
+        self.assertTrue(sub.is_pro)
+        self.assertEqual(sub.external_subscription_id, "sub_first")
+        self.assertEqual(sub.current_period_end, end)
+
+        # The checkout event arriving afterwards keeps Stripe's period.
+        self.activate("sub_first")
+        sub.refresh_from_db()
+        self.assertEqual(sub.current_period_end, end)
+
+    def test_unknown_subscription_is_noop(self):
+        result = services.process_stripe_webhook(
+            event=stripe_invoice("sub_ghost", self.now, self.now + timedelta(days=30))
+        )
+        self.assertIsNone(result)
+        self.assertFalse(Subscription.objects.get(user=self.user).is_pro)
+
+    def test_period_already_over_is_ignored(self):
+        sub = self.activate()
+        before = sub.current_period_end
+        services.process_stripe_webhook(
+            event=stripe_invoice(
+                "sub_renew",
+                self.now - timedelta(days=60),
+                self.now - timedelta(days=30),
+            )
+        )
+        sub.refresh_from_db()
+        self.assertEqual(sub.current_period_end, before)
+
+    def test_pending_deletion_is_not_renewed(self):
+        sub = self.activate()
+        before = sub.current_period_end
+        self.user.deletion_requested_at = self.now
+        self.user.save(update_fields=["deletion_requested_at"])
+        services.process_stripe_webhook(
+            event=stripe_invoice("sub_renew", self.now, self.now + timedelta(days=61))
+        )
+        sub.refresh_from_db()
+        self.assertEqual(sub.current_period_end, before)
+
+    @patch("apps.payments.services.stripe")
+    def test_checkout_copies_user_id_onto_subscription(self, mock_stripe):
+        mock_stripe.checkout.Session.create.return_value = {
+            "url": "https://checkout.stripe.com/xyz",
+            "id": "cs_1",
+        }
+        services.create_stripe_checkout(user=self.user, plan="pro")
+        kwargs = mock_stripe.checkout.Session.create.call_args.kwargs
+        self.assertEqual(
+            kwargs["subscription_data"], {"metadata": {"user_id": str(self.user.id)}}
+        )

@@ -108,7 +108,16 @@ Set real values in each untracked `.env`. At minimum, verify:
 - `COMPOSE_PROJECT_NAME`, `OKROOT_DOMAIN`, and `OKROOT_HTTP_PORT` match the
   environment.
 - `ALLOWED_HOSTS` contains only the matching app hostname.
-- `CORS_ALLOWED_ORIGINS` contains the matching HTTPS origin.
+- `CORS_ALLOWED_ORIGINS` contains the matching HTTPS origin, plus
+  `capacitor://localhost` and `https://localhost` for the native app.
+- For account deletion with Apple: `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`
+  are set, so purged accounts get their Apple grant revoked. Re-run
+  `ops/install-cron.sh` once so the purge job is installed.
+- For the native app: `GOOGLE_NATIVE_CLIENT_IDS`, `APPLE_CLIENT_IDS`,
+  `APPLE_TEAM_ID` and `ANDROID_SHA256_CERT_FINGERPRINTS` are set. The last two
+  feed `/.well-known/apple-app-site-association` and
+  `/.well-known/assetlinks.json`, which answer 404 until configured. Check both
+  with `curl -i https://app.okroot.co/.well-known/assetlinks.json`.
 - `DATABASE_URL` uses host `db` and matches the three `POSTGRES_` values.
 - `FRONT_IMAGE_DIGEST` and `BACK_IMAGE_DIGEST` are published 64-character
   `sha256:` digests, never mutable tags.
@@ -238,7 +247,9 @@ curl -fsS https://app.okroot.co/api/schema/
 
 Before opening production access, verify login, refresh, password email,
 Google login if enabled, one image upload, one scan with quota accounting, and
-both payment webhook signatures.
+both payment webhook signatures. The Stripe webhook endpoint must send
+`checkout.session.completed` and `invoice.paid`; without `invoice.paid`, Pro
+expires 30 days after checkout even though Stripe keeps billing.
 
 ## Deployment flow
 
@@ -284,7 +295,8 @@ bash ops/restore-pg.sh /opt/backups/okroot/<project>/postgres/daily/<backup>.sql
 ## Maintenance
 
 `ops/install-cron.sh` installs daily PostgreSQL backup at 02:00 server time and
-`expire_subscriptions` at 02:15. Logs use
+`expire_subscriptions` at 02:15 and `purge_deleted_accounts` (accounts past
+the deletion grace period) at 02:30. Logs use
 `logs/<compose-project>-maintenance.log`. Backups default to
 `/opt/backups/okroot/<compose-project>/postgres`, retain seven daily copies,
 and retain weekly copies for 28 days.

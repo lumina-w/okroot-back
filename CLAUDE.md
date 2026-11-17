@@ -88,10 +88,12 @@ letting a `DoesNotExist` turn into a 500.
 
 All endpoints require JWT unless explicitly stated otherwise. Public endpoints
 (no auth): `POST /api/auth/register/`, `POST /api/auth/login/`,
-`POST /api/auth/google/`, `POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
+`POST /api/auth/google/`, `POST /api/auth/apple/`, `POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
 `POST /api/auth/password-reset-confirm/`, `POST /api/auth/confirm-email/`, and
 the two payment webhooks (`POST /api/payments/webhook/{stripe,mercadopago}/`,
-which authenticate by HMAC signature instead of JWT).
+which authenticate by HMAC signature instead of JWT), and the two native app-link
+files (`GET /.well-known/apple-app-site-association`, `GET /.well-known/assetlinks.json`),
+which return the raw JSON Apple and Google expect instead of the envelope.
 
 ### Migrations
 
@@ -106,7 +108,7 @@ which authenticate by HMAC signature instead of JWT).
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `python manage.py test apps/` before any important commit (503 tests today)
+- Run `python manage.py test apps/` before any important commit (565 tests today)
 
 ### Linting and formatting
 
@@ -145,7 +147,26 @@ which authenticate by HMAC signature instead of JWT).
 ## Authentication
 
 - JWT via SimpleJWT
-- Google login verifies ID tokens server-side against `GOOGLE_CLIENT_ID`
+- Google login verifies ID tokens server-side against `GOOGLE_CLIENT_ID` plus
+  `GOOGLE_NATIVE_CLIENT_IDS` (iOS/Android clients of the native app)
+- Sign in with Apple (`POST /api/auth/apple/`) verifies the identity token with
+  Apple's JWKS (PyJWT), checks `aud` against `APPLE_CLIENT_IDS` and a required
+  nonce. Users are linked through `SocialAccount (provider, subject)` because
+  Apple only guarantees the email on some sign-ins
+- Native app (Capacitor, `okroot-front`): calls from `capacitor://localhost`
+  (iOS) and `https://localhost` (Android), which must be in `CORS_ALLOWED_ORIGINS`.
+  Pro is sold on the web only; the native app never opens a checkout
+- Google/Apple accounts start without a password; `has_password` in the
+  profile drives a mandatory "create your password" step in the app, served by
+  `POST /api/auth/set-password/`
+- Account deletion (`POST /api/auth/delete-account/`, password required) sets
+  `User.deletion_requested_at`, cancels the Stripe renewal (no refund) and
+  blacklists every refresh token. `ActiveAccountJWTAuthentication` rejects
+  access tokens of a pending account. Any sign-in within
+  `ACCOUNT_DELETION_GRACE_DAYS` (30) cancels it; after that the daily
+  `purge_deleted_accounts` cron revokes the Apple grant (refresh token kept
+  encrypted in `SocialAccount`, see `apps/users/crypto.py`) and deletes the
+  user, cascading every related row
 - Access token: 60 min
 - Refresh token: 7 days, rotates on use, blacklisted after rotation
 - Header format: `Authorization: Bearer <access_token>`
@@ -158,7 +179,7 @@ Key fields: `is_celiaca`, `is_diabetica`, `is_lactosa`, `fit_goal`,
 `weight_kg`, `height_cm`, `age`, `activity_level`, `tdee_kcal`,
 `daily_calorie_target`, `onboarding_complete`, `is_pro`, `is_email_verified`,
 `prefer_local_ingredients`. Personal scanner overrides live in the related
-`UserTrigger` model.
+`UserTrigger` model. External sign-in identities (Apple) live in `SocialAccount`.
 
 ## TDEE calculation
 
@@ -210,6 +231,11 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
   (a redelivery never grants a second period).
 - `activate_pro` mirrors the plan onto `User.is_pro` (a user-facing cache); the
   scanner quota keys off `Subscription.is_pro`.
+- Stripe renewals: `invoice.paid` (`renew_stripe_subscription`) sets the
+  period to the one Stripe billed (forward only, so redeliveries are no-ops),
+  reactivates a row the expiry cron already downgraded, and skips accounts
+  pending deletion. Invoices map to the user by subscription id, then by the
+  `user_id` metadata the checkout copies onto the Stripe subscription
 - `python manage.py expire_subscriptions` (VPS cron) downgrades expired Pro
   plans back to free.
 
@@ -258,7 +284,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Task done criteria
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
-- `make test` (`python manage.py test apps/`, 494 tests as of this writing) passing
+- `make test` (`python manage.py test apps/`, 565 tests as of this writing) passing
 - If models changed: a generated, descriptively-named migration committed alongside,
   and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,

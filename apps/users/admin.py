@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import User, UserTrigger
+from .models import SocialAccount, User, UserTrigger
 
 
 @admin.register(User)
@@ -78,3 +78,11 @@ class UserTriggerAdmin(admin.ModelAdmin):
     list_display = ["user", "ingredient_name", "condition", "confirmed", "created_at"]
     list_filter = ["condition", "confirmed"]
     search_fields = ["ingredient_name", "user__email"]
+
+
+@admin.register(SocialAccount)
+class SocialAccountAdmin(admin.ModelAdmin):
+    list_display = ["user", "provider", "created_at"]
+    list_filter = ["provider"]
+    search_fields = ["user__email"]
+    readonly_fields = ["user", "provider", "subject", "created_at"]
