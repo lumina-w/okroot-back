@@ -255,15 +255,15 @@ through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
 
 A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
 `container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
-## Deploy runner: persistent `[self-hosted, okroot-vps]`
+## Deploy runner: persistent `[self-hosted, terracore-vps]`
 
-`deploy-on-dispatch.yml` → `deploy` runs on a persistent runner registered on the
-OKroot VPS itself, the same model as TerraCore's `terracore-vps`. Hostinger drops
-inbound SSH from cloud IP ranges, so a hosted runner never reaches the VPS; this
-runner only dials out to github.com and runs `ops/deploy-front.sh` in place, with
-no SSH. Its system user is in the `docker` group, which is root-equivalent on the
-VPS: keep `okroot-vps` on that job only, never on `ci.yml` or any job that runs
-for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy runner.
+`deploy-on-dispatch.yml` → `deploy` runs on the persistent runner TerraCore
+already has on the shared VPS (`terracore-vps`, system user `gh-runner`).
+Hostinger drops inbound SSH from cloud IP ranges, so a hosted runner never
+reaches the VPS; this runner only dials out to github.com and runs
+`ops/deploy-front.sh` in place, with no SSH. `gh-runner` is in the `docker`
+group, which is root-equivalent on the VPS: keep that label on that job only,
+never on `ci.yml` or any job that runs for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy runner.
 
 ## Git
 
