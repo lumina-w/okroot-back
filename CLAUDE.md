@@ -88,10 +88,12 @@ letting a `DoesNotExist` turn into a 500.
 
 All endpoints require JWT unless explicitly stated otherwise. Public endpoints
 (no auth): `POST /api/auth/register/`, `POST /api/auth/login/`,
-`POST /api/auth/google/`, `POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
+`POST /api/auth/google/`, `POST /api/auth/apple/`, `POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
 `POST /api/auth/password-reset-confirm/`, `POST /api/auth/confirm-email/`, and
 the two payment webhooks (`POST /api/payments/webhook/{stripe,mercadopago}/`,
-which authenticate by HMAC signature instead of JWT).
+which authenticate by HMAC signature instead of JWT), and the two native app-link
+files (`GET /.well-known/apple-app-site-association`, `GET /.well-known/assetlinks.json`),
+which return the raw JSON Apple and Google expect instead of the envelope.
 
 ### Migrations
 
@@ -106,7 +108,7 @@ which authenticate by HMAC signature instead of JWT).
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `python manage.py test apps/` before any important commit (503 tests today)
+- Run `python manage.py test apps/` before any important commit (565 tests today)
 
 ### Linting and formatting
 
@@ -145,7 +147,26 @@ which authenticate by HMAC signature instead of JWT).
 ## Authentication
 
 - JWT via SimpleJWT
-- Google login verifies ID tokens server-side against `GOOGLE_CLIENT_ID`
+- Google login verifies ID tokens server-side against `GOOGLE_CLIENT_ID` plus
+  `GOOGLE_NATIVE_CLIENT_IDS` (iOS/Android clients of the native app)
+- Sign in with Apple (`POST /api/auth/apple/`) verifies the identity token with
+  Apple's JWKS (PyJWT), checks `aud` against `APPLE_CLIENT_IDS` and a required
+  nonce. Users are linked through `SocialAccount (provider, subject)` because
+  Apple only guarantees the email on some sign-ins
+- Native app (Capacitor, `okroot-front`): calls from `capacitor://localhost`
+  (iOS) and `https://localhost` (Android), which must be in `CORS_ALLOWED_ORIGINS`.
+  Pro is sold on the web only; the native app never opens a checkout
+- Google/Apple accounts start without a password; `has_password` in the
+  profile drives a mandatory "create your password" step in the app, served by
+  `POST /api/auth/set-password/`
+- Account deletion (`POST /api/auth/delete-account/`, password required) sets
+  `User.deletion_requested_at`, cancels the Stripe renewal (no refund) and
+  blacklists every refresh token. `ActiveAccountJWTAuthentication` rejects
+  access tokens of a pending account. Any sign-in within
+  `ACCOUNT_DELETION_GRACE_DAYS` (30) cancels it; after that the daily
+  `purge_deleted_accounts` cron revokes the Apple grant (refresh token kept
+  encrypted in `SocialAccount`, see `apps/users/crypto.py`) and deletes the
+  user, cascading every related row
 - Access token: 60 min
 - Refresh token: 7 days, rotates on use, blacklisted after rotation
 - Header format: `Authorization: Bearer <access_token>`
@@ -158,7 +179,7 @@ Key fields: `is_celiaca`, `is_diabetica`, `is_lactosa`, `fit_goal`,
 `weight_kg`, `height_cm`, `age`, `activity_level`, `tdee_kcal`,
 `daily_calorie_target`, `onboarding_complete`, `is_pro`, `is_email_verified`,
 `prefer_local_ingredients`. Personal scanner overrides live in the related
-`UserTrigger` model.
+`UserTrigger` model. External sign-in identities (Apple) live in `SocialAccount`.
 
 ## TDEE calculation
 
@@ -210,6 +231,11 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
   (a redelivery never grants a second period).
 - `activate_pro` mirrors the plan onto `User.is_pro` (a user-facing cache); the
   scanner quota keys off `Subscription.is_pro`.
+- Stripe renewals: `invoice.paid` (`renew_stripe_subscription`) sets the
+  period to the one Stripe billed (forward only, so redeliveries are no-ops),
+  reactivates a row the expiry cron already downgraded, and skips accounts
+  pending deletion. Invoices map to the user by subscription id, then by the
+  `user_id` metadata the checkout copies onto the Stripe subscription
 - `python manage.py expire_subscriptions` (VPS cron) downgrades expired Pro
   plans back to free.
 
@@ -235,37 +261,7 @@ A job can only move to the ephemeral runner if it needs no Docker daemon (`servi
 
 ### Shared git flow
 
-This section is identical in the eight Lúmina W repos: `terracore-back`, `terracore-front`, `terracore-page`, `okroot-back`, `okroot-front`, `okroot-page`, `luminaw-page` and `blog-w`. Change it in all eight in the same task, or not at all.
-
-**Branches.** Flow `dev -> stg -> main`. Every task starts from an up-to-date `dev`, never from `stg` or `main`, on a branch named `<type>/<short-kebab-case-description>`. Types: `feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`. Dependabot's `dependabot/` branches are exempt. Branch names are a convention: no CI check enforces them.
-
-**Commits and PR titles.** Conventional Commits: `<type>(<scope>): <imperative summary>`, in English, lowercase after the colon, no trailing period, at most 72 characters, no em-dash (U+2014). The scope is mandatory.
-
-- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-- Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`, `tests`, `security`, `deps`, `core`, `seo`, `a11y`.
-
-`.commitlintrc.json` enforces both lists, the mandatory scope and the length. `commit-lint.yml` checks every pushed commit and `pr-title.yml` checks the PR title, which is what lands on the base branch after the squash merge. No tool checks the em-dash rule: apply it by hand. Where a repo has a `.github/dependabot.yml`, its commit prefixes are `chore(deps)` for packages and images and `chore(ci)` for GitHub Actions, so its PRs pass the same checks.
-
-**Pull requests.** Base `dev`, not a draft, one branch and one PR per task. The body is in English with `## What`, `## Why`, `## Test plan` and `## Not verified`; only tick a test-plan item that was actually run, naming the command and its result. Promotion is PR-only and one stage at a time, `dev -> stg` then `stg -> main`, and `validate-pr-base.yml` rejects any other base and head pair. The one exception is a head whose tree is identical to `dev` or `stg` (`git diff --quiet`), the only way to resolve a promotion conflict while both branches are protected. That check reads the base from the event payload, so after retargeting a PR, edit its title or body to fire a fresh `edited` event instead of re-running the old job.
-
-**Claude.** Claude may commit, push and open the PR without asking: this flow is the standing authorization, for the autonomous dev agent (`claude.yml`) and interactive runs alike. Four layers apply, each one only narrowing the one above it:
-
-1. `~/.claude/CLAUDE.md` on the user's machine: cross-repo defaults.
-2. Global hooks on the user's machine: what runs or is blocked before a tool call.
-3. This repo's `CLAUDE.md`, which wins over layer 1 where they overlap.
-4. The `claude_args` of `claude.yml` (its `--allowedTools` list, where it has one), the hard ceiling for the autonomous run its label triggers.
-
-Claude never pushes directly to `dev`, `stg` or `main`, never merges a PR into `dev` by hand and never merges into `stg` or `main`.
-
-**Merging into `dev` is automatic.** `automerge-dev.yml` arms squash auto-merge on every non-draft PR into `dev` from a branch of this repo, with no label and no human step. Branch protection holds the merge until the required checks are green and the branch is up to date; a red check leaves the PR open. Two kinds of PR are left out on purpose. Fork PRs, so an outside branch cannot merge itself. Dependabot PRs (author `dependabot[bot]`), which wait for the user to review and merge them. The job reads the PR author, not `github.actor`, which changes when someone reopens the PR, and it does not exclude every bot, since a PR opened by the `claude.yml` agent can have a bot author. Everything else merges with 0 approvals once CI is green, including a PR nobody read: that is the accepted trade-off.
-
-Auto-merge is armed with the `PROMOTE_TOKEN` secret, not with the workflow's `GITHUB_TOKEN`. A merge armed with `GITHUB_TOKEN` is made by `github-actions[bot]`, and GitHub starts no workflow for what that token does: no `push` workflow ran on `dev` and the head branch was not deleted. With `PROMOTE_TOKEN` the merge is made by the token's owner, like a manual merge. If the secret is missing, the job fails with an explicit error and the PR stays open.
-
-**Promotions.** `dev -> stg`: `promote-dev-to-stg.yml` opens the PR daily at 10:00 UTC (05:00 Colombia) and merges it once the required checks pass. It opens and merges with the same `PROMOTE_TOKEN`, but waits on the checks with the workflow's own `GITHUB_TOKEN` (`checks: read`, `statuses: read`, `actions: read`): a fine-grained token cannot be granted read access to checks, so `gh pr checks` fails with it and the PR stays open. GitHub may start the scheduled run hours late. Outside that scheduled job, only the user merges it. `stg -> main`: always merged by the user, by hand, with no exception; green checks are a precondition, never a trigger.
-
-**Branch cleanup.** "Automatically delete head branches" is on. On top of it, `delete-merged-branches.yml` runs every 12 hours (04:30 and 16:30 UTC) and deletes the branches of PRs merged into `dev`, skipping `dev`, `stg`, `main`, the default branch, protected and fork branches, branches with an open PR and any branch whose tip moved past the merged PR's head. Run it by hand from Actions with `dry_run` to list what it would delete.
-
-**Shared files.** `automerge-dev.yml`, `commit-lint.yml`, `pr-title.yml`, `validate-pr-base.yml`, `delete-merged-branches.yml`, `promote-dev-to-stg.yml` and `.commitlintrc.json` are byte-identical in the eight repos. What differs per repo is `ci.yml`, which runs that stack's gates on every PR (see this repo's done criteria), and the list of required checks in branch protection.
+@.claude/shared-git-flow.md
 
 <!-- shared-git-flow:end -->
 
@@ -288,7 +284,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Task done criteria
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
-- `make test` (`python manage.py test apps/`, 494 tests as of this writing) passing
+- `make test` (`python manage.py test apps/`, 565 tests as of this writing) passing
 - If models changed: a generated, descriptively-named migration committed alongside,
   and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,
