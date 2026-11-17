@@ -22,7 +22,10 @@ if [[ ! -f "$ENV_FILE" ]]; then
   exit 1
 fi
 
-temp_file="$(mktemp "${ENV_FILE}.tmp.XXXXXX")"
+# Rewrite the file in place (cat > file) instead of mv: the file keeps its
+# inode, owner, mode and ACL, so the okroot-vps runner user only needs
+# read/write on this one file, not write access on the checkout.
+temp_file="$(mktemp)"
 trap 'rm -f "$temp_file"' EXIT
 
 awk -v key="$name" -v value="$digest" '
@@ -32,8 +35,14 @@ awk -v key="$name" -v value="$digest" '
   END { if (!updated) print key "=" value }
 ' "$ENV_FILE" > "$temp_file"
 
-chmod --reference="$ENV_FILE" "$temp_file"
-mv "$temp_file" "$ENV_FILE"
-trap - EXIT
+if [[ ! -s "$temp_file" ]]; then
+  echo "ERROR: refusing to overwrite $ENV_FILE with an empty file" >&2
+  exit 1
+fi
+cat "$temp_file" > "$ENV_FILE"
+if ! grep -qxF "$name=$digest" "$ENV_FILE"; then
+  echo "ERROR: $name was not updated in $ENV_FILE" >&2
+  exit 1
+fi
 
 echo "$name updated."
