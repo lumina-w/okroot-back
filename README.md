@@ -47,18 +47,21 @@
 
 ## Features
 
-- **Authentication & accounts**, Email-only custom user model (no username). Registration with password validation, JWT login, verified Google ID-token login, token refresh with rotation + blacklist, logout, password reset, email confirmation, and an authenticated `/me/` profile with onboarding + TDEE targets.
+- **Authentication & accounts**, Email-only custom user model (no username). Registration with password validation, JWT login, verified Google ID-token login (web and native clients), Sign in with Apple (identity token checked against Apple's JWKS with a nonce, identities linked through `SocialAccount`), token refresh with rotation + blacklist, logout, password reset, email confirmation, and an authenticated `/me/` profile with onboarding + TDEE targets.
+- **Password for social accounts**, Google/Apple accounts start without a password; `has_password` in the profile drives a mandatory "create your password" step served by `/api/auth/set-password/`.
+- **Account deletion**, In-app deletion confirmed with the password (`/api/auth/delete-account/`): cancels the Stripe renewal (no refund), ends every session and schedules the purge after a 30-day grace period. Signing in again within the period cancels it; afterwards a daily cron revokes the Apple grant and deletes the user with all their data.
+- **Native app support**, The Capacitor app (`co.okroot.app`) calls the same API: native CORS origins, Google native client IDs, and the `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` app-link files. Pro is sold on the web only.
 - **AI food-label scanner**, Submit a label photo (base64); Claude returns a condition-aware verdict (`safe / trace_risk / contains / needs_complement / unknown`), risk level, cross-contamination flag, hidden problematic ingredients, parsed nutrition macros, suggested complements, and, when a label is unreadable, a specific actionable reason. Per-condition prompting and personal trigger overrides.
 - **Monthly scan quota**, Free tier is capped at **30 scans per calendar month** (Pro is unlimited). The counter resets lazily on the 1st (no cron) and is consumed atomically under a row lock, concurrent requests can't oversubscribe the cap, and a failed analysis refunds the reserved scan.
 - **Diary**, Per-day food log (`DayLog` + `MealEntry`) with automatic macro totals, a daily health log (`DailyHealthLog`) for symptoms/water/sleep, and a rolling week summary.
 - **Recipes**, Curated recipe library auto-filtered by the user's conditions, recommendations, favorites, a per-recipe shopping list, and a persistent shopping-list with checkable items. Optional local-ingredient availability filtering.
 - **Insights**, Weekly nutrition summary, logging streak, glycemic classification, and a water tracker.
 - **Weekly market**, Generated weekly shopping market from a base-food catalog, with editable per-user items.
-- **Payments & subscriptions**, Pro plan purchasable via Stripe (USD) or MercadoPago (LATAM/ARS). Hosted checkout, HMAC-verified webhooks (idempotent by external id), and auto-downgrade of expired subscriptions.
+- **Payments & subscriptions**, Pro plan purchasable via Stripe (USD) or MercadoPago (LATAM/ARS). Hosted checkout, HMAC-verified webhooks (idempotent by external id), monthly Stripe renewals through `invoice.paid`, and auto-downgrade of expired subscriptions.
 - **Offline-first sync**, The PWA buffers create operations (scans, meals, favorites, shopping ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
 - **Auto-generated API docs**, Swagger UI at `/api/schema/swagger/`, ReDoc at `/api/schema/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers.
 - **Production hardening**, Trusts `X-Forwarded-Proto` behind Nginx, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
-- **503 automated tests**, Covering every app's models, services, and views (auth flows, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
+- **565 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
 
 ## Quick start
 
@@ -276,7 +279,7 @@ Each app owns its models; all use `BigAutoField` PKs and `USE_TZ=True`. Email is
 
 | App | Models | Notes |
 |---|---|---|
-| `users` | `User`, `UserTrigger` | Custom email user (conditions, fit goal, TDEE/calorie targets, `is_pro`, `is_email_verified`, onboarding). `UserTrigger` = personal ingredient overrides for the scanner. |
+| `users` | `User`, `UserTrigger`, `SocialAccount` | Custom email user (conditions, fit goal, TDEE/calorie targets, `is_pro`, `is_email_verified`, onboarding, `deletion_requested_at`). `UserTrigger` = personal ingredient overrides for the scanner. `SocialAccount` = external identity (`provider`, `subject`) plus the encrypted Apple refresh token used for revocation. |
 | `scanner` | `ScanEntry` | One analyzed label: `verdict`, `risk_level`, `brand`, `macros` (JSON), `unreadable_reason`, `hidden_ingredients`, `suggested_complements`, `idempotency_key`. |
 | `diary` | `DayLog`, `MealEntry`, `DailyHealthLog` | Per-day food log + meal rows (with macros + `idempotency_key`) + daily symptom/water/sleep log. |
 | `recipes` | `Recipe`, `RecipeFavorite`, `ShoppingListItem` | Curated recipes (condition flags, ingredients), favorites (`idempotency_key`), persistent shopping items. |
@@ -310,8 +313,8 @@ python manage.py test apps.payments.tests.test_services
 
 | App | Tests | Focus |
 |---|---|---|
-| `users` | 88 | Register/login/Google/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, security headers, axes lockout |
-| `recipes` | 113 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
+| `users` | 140 | Register/login/Google/Apple/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, set password, account deletion + purge, app-link files, security headers, axes lockout |
+| `recipes` | 114 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
 | `diary` | 79 | Day log upsert, meal entries + macros, daily health log, week summary |
 | `scanner` | 77 | Layered verdicts, brand/macros parsing, unreadable reasons, monthly quota (reserve/refund/idempotency), complements |
 | `payments` | 66 | Subscription state, scan-quota reserve/refund/reset, Stripe + MercadoPago checkout, signed webhooks, Stripe renewals, expiry downgrade |

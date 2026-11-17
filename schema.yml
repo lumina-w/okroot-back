@@ -5,6 +5,51 @@ info:
   description: Django REST API for OKroot, a nutrition PWA for people with celiac
     disease, diabetes, and/or lactose intolerance.
 paths:
+  /api/auth/apple/:
+    post:
+      operationId: auth_apple_create
+      summary: Log in or register with a Sign in with Apple identity token
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppleAuth'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AppleAuth'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AppleAuth'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/auth/confirm-email/:
     post:
       operationId: auth_confirm_email_create
@@ -24,7 +69,6 @@ paths:
               $ref: '#/components/schemas/EmailConfirmation'
         required: true
       security:
-      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -34,6 +78,55 @@ paths:
                 $ref: '#/components/schemas/EmptyDataResponse'
           description: ''
         '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/delete-account/:
+    post:
+      operationId: auth_delete_account_create
+      summary: Schedule the current account for deletion
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteAccount'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DeleteAccount'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DeleteAccount'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '503':
           content:
             application/json:
               schema:
@@ -58,7 +151,6 @@ paths:
               $ref: '#/components/schemas/GoogleAuth'
         required: true
       security:
-      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -104,7 +196,6 @@ paths:
               $ref: '#/components/schemas/Login'
         required: true
       security:
-      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -143,8 +234,6 @@ paths:
             schema:
               $ref: '#/components/schemas/Logout'
         required: true
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -164,8 +253,6 @@ paths:
       summary: Get current user profile
       tags:
       - auth
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -197,8 +284,6 @@ paths:
             schema:
               $ref: '#/components/schemas/Onboarding'
         required: true
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -237,7 +322,6 @@ paths:
               $ref: '#/components/schemas/PasswordResetRequest'
         required: true
       security:
-      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -271,7 +355,6 @@ paths:
               $ref: '#/components/schemas/PasswordResetConfirm'
         required: true
       security:
-      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -303,8 +386,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedProfileUpdate'
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -370,7 +451,6 @@ paths:
               $ref: '#/components/schemas/Register'
         required: true
       security:
-      - jwtAuth: []
       - {}
       responses:
         '201':
@@ -385,14 +465,55 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/auth/set-password/:
+    post:
+      operationId: auth_set_password_create
+      summary: Set the first password of a Google/Apple account
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPassword'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SetPassword'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SetPassword'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/auth/triggers/:
     get:
       operationId: auth_triggers_retrieve
       summary: List current user triggers
       tags:
       - auth
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -417,8 +538,6 @@ paths:
             schema:
               $ref: '#/components/schemas/UserTrigger'
         required: true
-      security:
-      - jwtAuth: []
       responses:
         '201':
           content:
@@ -444,8 +563,6 @@ paths:
         required: true
       tags:
       - auth
-      security:
-      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -461,8 +578,6 @@ paths:
       summary: Get or create day log for a date
       tags:
       - diary
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -486,8 +601,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/MealEntryWrite'
-      security:
-      - jwtAuth: []
       responses:
         '201':
           content:
@@ -501,8 +614,6 @@ paths:
       summary: Get or create day log for a date
       tags:
       - diary
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -526,8 +637,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/MealEntryWrite'
-      security:
-      - jwtAuth: []
       responses:
         '201':
           content:
@@ -552,8 +661,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/MealEntryWrite'
-      security:
-      - jwtAuth: []
       responses:
         '201':
           content:
@@ -573,8 +680,6 @@ paths:
         required: true
       tags:
       - diary
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -604,8 +709,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedMealEntryWrite'
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -624,8 +727,6 @@ paths:
         required: true
       tags:
       - diary
-      security:
-      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -635,8 +736,6 @@ paths:
       summary: Get daily health log for a date
       tags:
       - diary
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -660,8 +759,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/DailyHealthLog'
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -681,8 +778,6 @@ paths:
       summary: Get last 7 days health logs
       tags:
       - diary
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -696,8 +791,6 @@ paths:
       summary: Get last 7 days diary summary
       tags:
       - diary
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -711,8 +804,6 @@ paths:
       summary: Weekly glycemic load (diabetic users only)
       tags:
       - insights
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -732,8 +823,6 @@ paths:
       summary: Shopping list from favorite recipes
       tags:
       - insights
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -747,8 +836,6 @@ paths:
       summary: Current and longest logging streak
       tags:
       - insights
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -762,8 +849,6 @@ paths:
       summary: Get today's water log
       tags:
       - insights
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -787,8 +872,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedWaterLog'
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -804,8 +887,6 @@ paths:
       summary: Weekly nutrition summary for current user
       tags:
       - insights
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -818,8 +899,6 @@ paths:
       operationId: market_list
       tags:
       - market
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -834,8 +913,6 @@ paths:
       operationId: market_base_retrieve
       tags:
       - market
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -859,8 +936,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/MarketItemWrite'
-      security:
-      - jwtAuth: []
       responses:
         '201':
           content:
@@ -890,8 +965,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/MarketItemWrite'
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -920,8 +993,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedMarketItemWrite'
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -939,8 +1010,6 @@ paths:
         required: true
       tags:
       - market
-      security:
-      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -949,8 +1018,6 @@ paths:
       operationId: market_regenerate_create
       tags:
       - market
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -978,8 +1045,6 @@ paths:
             schema:
               $ref: '#/components/schemas/CheckoutRequest'
         required: true
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1019,8 +1084,6 @@ paths:
             schema:
               $ref: '#/components/schemas/CheckoutRequest'
         required: true
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1046,8 +1109,6 @@ paths:
       summary: Get current user's subscription
       tags:
       - payments
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1139,8 +1200,6 @@ paths:
           pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
       tags:
       - recipes
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1162,8 +1221,6 @@ paths:
         required: true
       tags:
       - recipes
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1194,8 +1251,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/RecipeFavoriteCreate'
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1220,8 +1275,6 @@ paths:
         required: true
       tags:
       - recipes
-      security:
-      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -1274,8 +1327,6 @@ paths:
           type: string
       tags:
       - recipes
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1289,8 +1340,6 @@ paths:
       summary: Get shopping list from favorites and recent diary entries
       tags:
       - recipes
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1307,8 +1356,6 @@ paths:
       summary: List the user's persisted shopping-list items
       tags:
       - recipes
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1336,8 +1383,6 @@ paths:
             schema:
               $ref: '#/components/schemas/ShoppingListItemCreate'
         required: true
-      security:
-      - jwtAuth: []
       responses:
         '201':
           content:
@@ -1371,8 +1416,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedShoppingListItemUpdate'
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1394,8 +1437,6 @@ paths:
         required: true
       tags:
       - recipes
-      security:
-      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -1417,8 +1458,6 @@ paths:
             schema:
               $ref: '#/components/schemas/ScanEntryCreate'
         required: true
-      security:
-      - jwtAuth: []
       responses:
         '201':
           content:
@@ -1432,8 +1471,6 @@ paths:
       summary: List current user's scan history
       tags:
       - scanner
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1455,8 +1492,6 @@ paths:
         required: true
       tags:
       - scanner
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1479,8 +1514,6 @@ paths:
         required: true
       tags:
       - scanner
-      security:
-      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -1611,7 +1644,6 @@ paths:
       tags:
       - schema
       security:
-      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -1658,8 +1690,6 @@ paths:
             schema:
               $ref: '#/components/schemas/BatchSyncRequest'
         required: true
-      security:
-      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1673,6 +1703,24 @@ paths:
           description: No response body
 components:
   schemas:
+    AccountDeletion:
+      type: object
+      properties:
+        deletion_scheduled_for:
+          type: string
+          format: date-time
+      required:
+      - deletion_scheduled_for
+    AccountDeletionResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AccountDeletion'
+        message:
+          type: string
+      required:
+      - data
+      - message
     ActivityLevelEnum:
       enum:
       - sedentary
@@ -1687,6 +1735,25 @@ components:
         * `moderate` - Moderate (3–5x/week)
         * `active` - Active (6–7x/week)
         * `very_active` - Very active (2x/day)
+    AppleAuth:
+      type: object
+      properties:
+        identity_token:
+          type: string
+        nonce:
+          type: string
+          maxLength: 256
+        name:
+          type: string
+          default: ''
+          maxLength: 150
+        authorization_code:
+          type: string
+          default: ''
+          maxLength: 2048
+      required:
+      - identity_token
+      - nonce
     BaseFood:
       type: object
       properties:
@@ -1984,6 +2051,15 @@ components:
       required:
       - data
       - message
+    DeleteAccount:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 128
+      required:
+      - password
     DifficultyEnum:
       enum:
       - easy
@@ -3058,6 +3134,15 @@ components:
       required:
       - data
       - message
+    SetPassword:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - password
     ShoppingCategoryEnum:
       enum:
       - granos
@@ -3406,10 +3491,13 @@ components:
           type: string
         refresh:
           type: string
+        account_reactivated:
+          type: boolean
         user:
           $ref: '#/components/schemas/UserProfile'
       required:
       - access
+      - account_reactivated
       - refresh
       - user
     TypeEnum:
@@ -3499,10 +3587,18 @@ components:
           type: string
           format: date-time
           readOnly: true
+        free_monthly_scan_limit:
+          type: string
+          readOnly: true
+        has_password:
+          type: boolean
+          readOnly: true
       required:
       - daily_calorie_target
       - date_joined
       - email
+      - free_monthly_scan_limit
+      - has_password
       - id
       - is_email_verified
       - is_pro
@@ -3797,8 +3893,3 @@ components:
       - days_on_target_calories
       - days_on_target_protein
       - skin_alert
-  securitySchemes:
-    jwtAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
