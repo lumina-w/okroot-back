@@ -311,6 +311,9 @@ def create_stripe_checkout(*, user, plan):
         client_reference_id=str(user.id),
         customer_email=user.email,
         metadata={"user_id": str(user.id)},
+        # Copied onto the subscription, so every renewal invoice can be
+        # mapped back to the account (see ``_stripe_invoice_user``).
+        subscription_data={"metadata": {"user_id": str(user.id)}},
         success_url=settings.PAYMENTS_SUCCESS_URL,
         cancel_url=settings.PAYMENTS_CANCEL_URL,
     )
@@ -406,9 +409,12 @@ def verify_and_parse_stripe_event(*, payload, sig_header):
     """
     client = _stripe()
     try:
-        return client.Webhook.construct_event(
+        event = client.Webhook.construct_event(
             payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
         )
+        # stripe>=15 returns StripeObject instances that are not dicts, so
+        # nested ``.get`` calls in process_stripe_webhook would raise.
+        return event.to_dict() if hasattr(event, "to_dict") else event
     except Exception as exc:  # ValueError (bad payload) or SignatureVerificationError
         logger.warning("payments.webhook.stripe.invalid_signature error=%s", exc)
         return None
@@ -417,7 +423,8 @@ def verify_and_parse_stripe_event(*, payload, sig_header):
 def process_stripe_webhook(*, event):
     """Act on a verified Stripe event.
 
-    ``checkout.session.completed`` grants Pro; failure events are logged only.
+    ``checkout.session.completed`` grants Pro, ``invoice.paid`` extends it to
+    the period Stripe just billed; failure events are logged only.
     The session's ``client_reference_id`` (or metadata) maps back to our user.
     """
     event_type = event.get("type") if isinstance(event, dict) else event["type"]
@@ -444,12 +451,131 @@ def process_stripe_webhook(*, event):
             external_subscription_id=external_id,
         )
 
+    if event_type == "invoice.paid":
+        return renew_stripe_subscription(invoice=data_object)
+
     if event_type in ("charge.failed", "invoice.payment_failed"):
         logger.info("payments.webhook.stripe.payment_failed event=%s", event_type)
         return None
 
     logger.info("payments.webhook.stripe.unhandled event=%s", event_type)
     return None
+
+
+def _stripe_invoice_subscription(invoice):
+    """Return ``(subscription_id, metadata)`` from a Stripe invoice.
+
+    Stripe moved these fields under ``parent.subscription_details`` in newer
+    API versions; older ones keep ``subscription`` and
+    ``subscription_details`` at the top level. Both shapes are read.
+    """
+    parent = (invoice.get("parent") or {}).get("subscription_details") or {}
+    legacy = invoice.get("subscription_details") or {}
+    subscription_id = parent.get("subscription") or invoice.get("subscription")
+    if isinstance(subscription_id, dict):
+        subscription_id = subscription_id.get("id")
+    metadata = parent.get("metadata") or legacy.get("metadata") or {}
+    return str(subscription_id or ""), metadata
+
+
+def _stripe_invoice_period(invoice):
+    """Return the billed ``(start, end)`` from the invoice lines, or None."""
+    lines = (invoice.get("lines") or {}).get("data") or []
+    periods = [line.get("period") or {} for line in lines]
+    periods = [p for p in periods if p.get("start") and p.get("end")]
+    if not periods:
+        return None
+    start = min(p["start"] for p in periods)
+    end = max(p["end"] for p in periods)
+    return datetime.fromtimestamp(start, tz=UTC), datetime.fromtimestamp(end, tz=UTC)
+
+
+def _stripe_invoice_user(subscription_id, metadata):
+    """Map a renewal invoice to our user: by subscription id, then metadata."""
+    local = (
+        Subscription.objects.filter(external_subscription_id=subscription_id)
+        .select_related("user")
+        .first()
+    )
+    if local is not None:
+        return local.user
+    user_id = metadata.get("user_id")
+    return User.objects.filter(pk=user_id).first() if user_id else None
+
+
+def renew_stripe_subscription(*, invoice):
+    """Extend Pro to the period a paid Stripe invoice covers.
+
+    Handles both the first invoice and every monthly renewal. The new end is
+    Stripe's own ``period.end``, so a redelivered or out-of-order invoice can
+    only keep or move the end forward, never grant extra time; one whose
+    period already ended is ignored. Reactivates a
+    subscription the expiry cron already downgraded (Stripe can bill a little
+    after our local window closed). A user pending account deletion is never
+    renewed: their renewal was cancelled and the account is about to go.
+    """
+    subscription_id, metadata = _stripe_invoice_subscription(invoice)
+    period = _stripe_invoice_period(invoice)
+    if (
+        not subscription_id.startswith("sub_")
+        or period is None
+        or period[1] <= timezone.now()
+    ):
+        logger.info(
+            "payments.webhook.stripe.invoice_ignored invoice=%s",
+            invoice.get("id"),
+        )
+        return None
+
+    user = _stripe_invoice_user(subscription_id, metadata)
+    if user is None:
+        logger.warning(
+            "payments.webhook.stripe.invoice_no_user invoice=%s subscription=%s",
+            invoice.get("id"),
+            subscription_id,
+        )
+        return None
+    period_start, period_end = period
+    if user.deletion_requested_at:
+        logger.info("payments.webhook.stripe.invoice_pending_deletion user=%s", user.pk)
+        return None
+
+    with transaction.atomic():
+        get_subscription(user)
+        subscription = Subscription.objects.select_for_update().get(user=user)
+        same = subscription.external_subscription_id == subscription_id
+        if (
+            same
+            and subscription.is_pro
+            and subscription.current_period_end
+            and subscription.current_period_end >= period_end
+        ):
+            logger.info(
+                "payments.webhook.stripe.invoice_duplicate user=%s invoice=%s",
+                user.pk,
+                invoice.get("id"),
+            )
+            return subscription
+
+        subscription.plan = Subscription.PLAN_PRO
+        subscription.status = Subscription.STATUS_ACTIVE
+        subscription.payment_method = Subscription.PAYMENT_STRIPE
+        subscription.external_subscription_id = subscription_id
+        subscription.current_period_start = period_start
+        subscription.current_period_end = period_end
+        subscription.save()
+
+    if not user.is_pro:
+        user.is_pro = True
+        user.save(update_fields=["is_pro"])
+
+    logger.info(
+        "payments.webhook.stripe.renewed user=%s subscription=%s period_end=%s",
+        user.pk,
+        subscription_id,
+        period_end.isoformat(),
+    )
+    return subscription
 
 
 # ---------------------------------------------------------------------------
@@ -508,3 +634,38 @@ def _notify_expired(user):
         logger.warning(
             "payments.subscription.email_failed user=%s error=%s", user.pk, exc
         )
+
+
+# ---------------------------------------------------------------------------
+# Account deletion
+# ---------------------------------------------------------------------------
+
+
+def cancel_stripe_renewal(user):
+    """Stop future Stripe charges for ``user`` without refunding the period.
+
+    Sets ``cancel_at_period_end`` on the Stripe subscription, so the paid
+    period runs out and Stripe never bills the card again. A no-op for free
+    users, MercadoPago (one-off payments) and rows without a Stripe
+    subscription id. Returns True when Stripe was called.
+
+    Raises ``stripe.StripeError`` when the call fails, so the caller can abort
+    the deletion instead of leaving an orphaned recurring charge.
+    """
+    subscription = Subscription.objects.filter(user=user).first()
+    if (
+        subscription is None
+        or subscription.payment_method != Subscription.PAYMENT_STRIPE
+        or not (subscription.external_subscription_id or "").startswith("sub_")
+    ):
+        return False
+
+    _stripe().Subscription.modify(
+        subscription.external_subscription_id, cancel_at_period_end=True
+    )
+    logger.info(
+        "payments.stripe.renewal_cancelled user=%s external_id=%s",
+        user.pk,
+        subscription.external_subscription_id,
+    )
+    return True

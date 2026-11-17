@@ -47,18 +47,21 @@
 
 ## Features
 
-- **Authentication & accounts**, Email-only custom user model (no username). Registration with password validation, JWT login, verified Google ID-token login, token refresh with rotation + blacklist, logout, password reset, email confirmation, and an authenticated `/me/` profile with onboarding + TDEE targets.
+- **Authentication & accounts**, Email-only custom user model (no username). Registration with password validation, JWT login, verified Google ID-token login (web and native clients), Sign in with Apple (identity token checked against Apple's JWKS with a nonce, identities linked through `SocialAccount`), token refresh with rotation + blacklist, logout, password reset, email confirmation, and an authenticated `/me/` profile with onboarding + TDEE targets.
+- **Password for social accounts**, Google/Apple accounts start without a password; `has_password` in the profile drives a mandatory "create your password" step served by `/api/auth/set-password/`.
+- **Account deletion**, In-app deletion confirmed with the password (`/api/auth/delete-account/`): cancels the Stripe renewal (no refund), ends every session and schedules the purge after a 30-day grace period. Signing in again within the period cancels it; afterwards a daily cron revokes the Apple grant and deletes the user with all their data.
+- **Native app support**, The Capacitor app (`co.okroot.app`) calls the same API: native CORS origins, Google native client IDs, and the `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` app-link files. Pro is sold on the web only.
 - **AI food-label scanner**, Submit a label photo (base64); Claude returns a condition-aware verdict (`safe / trace_risk / contains / needs_complement / unknown`), risk level, cross-contamination flag, hidden problematic ingredients, parsed nutrition macros, suggested complements, and, when a label is unreadable, a specific actionable reason. Per-condition prompting and personal trigger overrides.
 - **Monthly scan quota**, Free tier is capped at **30 scans per calendar month** (Pro is unlimited). The counter resets lazily on the 1st (no cron) and is consumed atomically under a row lock, concurrent requests can't oversubscribe the cap, and a failed analysis refunds the reserved scan.
 - **Diary**, Per-day food log (`DayLog` + `MealEntry`) with automatic macro totals, a daily health log (`DailyHealthLog`) for symptoms/water/sleep, and a rolling week summary.
 - **Recipes**, Curated recipe library auto-filtered by the user's conditions, recommendations, favorites, a per-recipe shopping list, and a persistent shopping-list with checkable items. Optional local-ingredient availability filtering.
 - **Insights**, Weekly nutrition summary, logging streak, glycemic classification, and a water tracker.
 - **Weekly market**, Generated weekly shopping market from a base-food catalog, with editable per-user items.
-- **Payments & subscriptions**, Pro plan purchasable via Stripe (USD) or MercadoPago (LATAM/ARS). Hosted checkout, HMAC-verified webhooks (idempotent by external id), and auto-downgrade of expired subscriptions.
+- **Payments & subscriptions**, Pro plan purchasable via Stripe (USD) or MercadoPago (LATAM/ARS). Hosted checkout, HMAC-verified webhooks (idempotent by external id), monthly Stripe renewals through `invoice.paid`, and auto-downgrade of expired subscriptions.
 - **Offline-first sync**, The PWA buffers create operations (scans, meals, favorites, shopping ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
 - **Auto-generated API docs**, Swagger UI at `/api/schema/swagger/`, ReDoc at `/api/schema/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers.
 - **Production hardening**, Trusts `X-Forwarded-Proto` behind Nginx, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
-- **503 automated tests**, Covering every app's models, services, and views (auth flows, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
+- **565 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
 
 ## Quick start
 
@@ -137,7 +140,12 @@ All variables load from a `.env` file in the project root (via `django-environ`)
 | `DATABASE_URL` | **Prod** | PostgreSQL URL. Omitted in dev → local SQLite at `db.sqlite3`. | `postgres://user:pass@host:5432/db` |
 | `ANTHROPIC_API_KEY` | Scanner | Claude key from [console.anthropic.com](https://console.anthropic.com/settings/keys). Empty → scanner returns graceful `unknown`. | `sk-ant-...` |
 | `CLOUDINARY_URL` | Images | Combined Cloudinary URL (`cloudinary://key:secret@cloud`). Image uploads no-op without it. | `cloudinary://...` |
-| `CORS_ALLOWED_ORIGINS` | **Prod** | Comma-separated frontend origins (no spaces). Dev allows all. | `https://app.okroot.co` |
+| `CORS_ALLOWED_ORIGINS` | **Prod** | Comma-separated frontend origins (no spaces). Dev allows all. Add `capacitor://localhost` and `https://localhost` for the native app. | `https://app.okroot.co,capacitor://localhost,https://localhost` |
+| `GOOGLE_NATIVE_CLIENT_IDS` | Optional | Extra Google client IDs (iOS/Android) accepted as ID token audience, besides `GOOGLE_CLIENT_ID`. | `123-ios.apps.googleusercontent.com` |
+| `APPLE_CLIENT_IDS` | Apple login | Accepted Sign in with Apple audiences (iOS bundle ID). Empty disables `/api/auth/apple/`. | `co.okroot.app` |
+| `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY` | Account deletion | Sign in with Apple key (.p8) used to revoke the Apple grant when an account is purged. Empty skips the revoke (logged). | `ABC123DEFG` / `-----BEGIN PRIVATE KEY-----\n...` |
+| `ACCOUNT_DELETION_GRACE_DAYS` | Account deletion | Days between a deletion request and the purge. | `30` |
+| `NATIVE_APP_ID` / `APPLE_TEAM_ID` / `ANDROID_SHA256_CERT_FINGERPRINTS` | App links | Values for `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`; each answers 404 until set. | `co.okroot.app` / `ABCDE12345` / `AA:BB:...` |
 | `EMAIL_BACKEND` / `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` / `DEFAULT_FROM_EMAIL` | Prod email | SMTP config for password-reset / email-confirmation mail. Defaults to the console backend in dev. | SendGrid SMTP |
 | `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. Development defaults to `http://localhost:5173/...`; configure the production app URLs in `.env`. | `https://app.okroot.co/reset-password` |
 | `EMAIL_CONFIRMATION_TIMEOUT` | Optional | Email-confirmation link lifetime, seconds (default 24h). | `86400` |
@@ -166,12 +174,15 @@ Successful responses use the envelope `{"data": ..., "message": "..."}`; errors 
 | `POST` | `/api/auth/register/` | No | Register; returns access + refresh tokens |
 | `POST` | `/api/auth/login/` | No | Login; returns access + refresh tokens |
 | `POST` | `/api/auth/google/` | No | Verify a Google ID token; login or register and return access + refresh tokens |
+| `POST` | `/api/auth/apple/` | No | Verify a Sign in with Apple identity token + nonce; login or register and return access + refresh tokens |
 | `POST` | `/api/auth/refresh/` | No | Rotate refresh token (old one blacklisted) |
 | `POST` | `/api/auth/logout/` | Yes | Blacklist a refresh token |
 | `POST` | `/api/auth/password-reset/` | No | Request a password-reset email |
 | `POST` | `/api/auth/password-reset-confirm/` | No | Set a new password from the emailed token |
 | `POST` | `/api/auth/confirm-email/` | No | Confirm email from the emailed token |
-| `GET` | `/api/auth/me/` | Yes | Return the authenticated user |
+| `GET` | `/api/auth/me/` | Yes | Return the authenticated user (includes `has_password`) |
+| `POST` | `/api/auth/set-password/` | Yes | Set the first password of a Google/Apple account (409 if one exists) |
+| `POST` | `/api/auth/delete-account/` | Yes | Confirm with the password and schedule the account for deletion after the grace period (202) |
 | `PATCH` | `/api/auth/profile/` | Yes | Update profile fields |
 | `POST` | `/api/auth/onboarding/` | Yes | Complete onboarding (computes TDEE + calorie target) |
 | `GET` `POST` | `/api/auth/triggers/` | Yes | List / create personal ingredient triggers |
@@ -243,7 +254,7 @@ When the free monthly cap is reached, `analyze` returns `429` with the limit and
 | `POST` | `/api/payments/webhook/mercadopago/` | No (HMAC) | MercadoPago webhook (signature-verified) |
 | `GET` | `/api/payments/subscription/` | Yes | Current plan + monthly scan quota snapshot |
 
-Webhooks are unauthenticated but verify the provider's HMAC signature and are idempotent by external subscription/payment id (a redelivery never grants a second period).
+Webhooks are unauthenticated but verify the provider's HMAC signature and are idempotent by external subscription/payment id (a redelivery never grants a second period). The Stripe endpoint handles `checkout.session.completed` (activation) and `invoice.paid` (monthly renewal: the period is set to the one Stripe billed, and only ever moves forward).
 
 ### Sync, `/api/sync/`
 
@@ -268,7 +279,7 @@ Each app owns its models; all use `BigAutoField` PKs and `USE_TZ=True`. Email is
 
 | App | Models | Notes |
 |---|---|---|
-| `users` | `User`, `UserTrigger` | Custom email user (conditions, fit goal, TDEE/calorie targets, `is_pro`, `is_email_verified`, onboarding). `UserTrigger` = personal ingredient overrides for the scanner. |
+| `users` | `User`, `UserTrigger`, `SocialAccount` | Custom email user (conditions, fit goal, TDEE/calorie targets, `is_pro`, `is_email_verified`, onboarding, `deletion_requested_at`). `UserTrigger` = personal ingredient overrides for the scanner. `SocialAccount` = external identity (`provider`, `subject`) plus the encrypted Apple refresh token used for revocation. |
 | `scanner` | `ScanEntry` | One analyzed label: `verdict`, `risk_level`, `brand`, `macros` (JSON), `unreadable_reason`, `hidden_ingredients`, `suggested_complements`, `idempotency_key`. |
 | `diary` | `DayLog`, `MealEntry`, `DailyHealthLog` | Per-day food log + meal rows (with macros + `idempotency_key`) + daily symptom/water/sleep log. |
 | `recipes` | `Recipe`, `RecipeFavorite`, `ShoppingListItem` | Curated recipes (condition flags, ingredients), favorites (`idempotency_key`), persistent shopping items. |
@@ -289,7 +300,7 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 python manage.py test apps/
 ```
 
-Expected: **503 tests passing**.
+Expected: **565 tests passing**.
 
 ### Run one app or layer
 
@@ -302,11 +313,11 @@ python manage.py test apps.payments.tests.test_services
 
 | App | Tests | Focus |
 |---|---|---|
-| `users` | 88 | Register/login/Google/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, security headers, axes lockout |
-| `recipes` | 113 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
+| `users` | 140 | Register/login/Google/Apple/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, set password, account deletion + purge, app-link files, security headers, axes lockout |
+| `recipes` | 114 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
 | `diary` | 79 | Day log upsert, meal entries + macros, daily health log, week summary |
 | `scanner` | 77 | Layered verdicts, brand/macros parsing, unreadable reasons, monthly quota (reserve/refund/idempotency), complements |
-| `payments` | 49 | Subscription state, scan-quota reserve/refund/reset, Stripe + MercadoPago checkout, signed webhooks, expiry downgrade |
+| `payments` | 66 | Subscription state, scan-quota reserve/refund/reset, Stripe + MercadoPago checkout, signed webhooks, Stripe renewals, expiry downgrade |
 | `insights` | 44 | Weekly summary, streak, glycemic classification, water tracker |
 | `sync` | 29 | Batch idempotency, per-op failure isolation, shopping ops |
 | `market` | 16 | Weekly market generation, base catalog, item CRUD |
@@ -402,7 +413,7 @@ digests, backs up PostgreSQL, applies migrations, and checks `/api/schema/`.
 3. Configure host Nginx and TLS for both domains.
 4. Configure the `staging` and `production` GitHub environments in both repositories.
 5. Deploy staging first, verify it, then deploy production and install production maintenance cron.
-6. Register payment webhooks at `/api/payments/webhook/stripe/` and `/api/payments/webhook/mercadopago/`.
+6. Register payment webhooks at `/api/payments/webhook/stripe/` (events `checkout.session.completed` and `invoice.paid`) and `/api/payments/webhook/mercadopago/`.
 
 The complete first-deploy, verification, rollback and maintenance runbook is in
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).

@@ -3,6 +3,7 @@ set -euo pipefail
 
 BACKUP_SCHEDULE="0 2 * * *"
 SUBSCRIPTION_SCHEDULE="15 2 * * *"
+PURGE_SCHEDULE="30 2 * * *"
 MARKER="# okroot-maintenance managed by ops/install-cron.sh"
 OPS_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$OPS_DIR/.." && pwd)"
@@ -13,6 +14,7 @@ LOG_DIR="${OKROOT_LOG_DIR:-$REPO_DIR/logs}"
 LOG_FILE="$LOG_DIR/${PROJECT_NAME}-maintenance.log"
 BACKUP_SCRIPT="$OPS_DIR/backup-pg.sh"
 SUBSCRIPTION_SCRIPT="$OPS_DIR/expire-subscriptions.sh"
+PURGE_SCRIPT="$OPS_DIR/purge-deleted-accounts.sh"
 CRONTAB_CMD="${CRONTAB_CMD:-crontab}"
 
 mode="${1:-install}"
@@ -22,7 +24,7 @@ if [[ "$mode" != "install" && "$mode" != "--dry-run" && "$mode" != "--remove" ]]
 fi
 
 current="$($CRONTAB_CMD -l 2>/dev/null || true)"
-filtered="$(printf '%s' "$current" | grep -vE '^# okroot-(backup|maintenance) managed by ops/install-cron\.sh$' | grep -vE 'ops/(backup-pg|expire-subscriptions)\.sh' || true)"
+filtered="$(printf '%s' "$current" | grep -vE '^# okroot-(backup|maintenance) managed by ops/install-cron\.sh$' | grep -vE 'ops/(backup-pg|expire-subscriptions|purge-deleted-accounts)\.sh' || true)"
 
 if [[ "$mode" == "--remove" ]]; then
   new_crontab="$filtered"
@@ -32,10 +34,11 @@ else
   fi
   backup_line="$BACKUP_SCHEDULE OKROOT_ENV_FILE=$ENV_FILE COMPOSE_PROJECT_NAME=$PROJECT_NAME $BACKUP_SCRIPT >> $LOG_FILE 2>&1"
   subscription_line="$SUBSCRIPTION_SCHEDULE OKROOT_ENV_FILE=$ENV_FILE COMPOSE_PROJECT_NAME=$PROJECT_NAME $SUBSCRIPTION_SCRIPT >> $LOG_FILE 2>&1"
+  purge_line="$PURGE_SCHEDULE OKROOT_ENV_FILE=$ENV_FILE COMPOSE_PROJECT_NAME=$PROJECT_NAME $PURGE_SCRIPT >> $LOG_FILE 2>&1"
   if [[ -n "$filtered" ]]; then
-    new_crontab="$filtered"$'\n'"$MARKER"$'\n'"$backup_line"$'\n'"$subscription_line"
+    new_crontab="$filtered"$'\n'"$MARKER"$'\n'"$backup_line"$'\n'"$subscription_line"$'\n'"$purge_line"
   else
-    new_crontab="$MARKER"$'\n'"$backup_line"$'\n'"$subscription_line"
+    new_crontab="$MARKER"$'\n'"$backup_line"$'\n'"$subscription_line"$'\n'"$purge_line"
   fi
 fi
 
