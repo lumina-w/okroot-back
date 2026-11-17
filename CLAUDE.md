@@ -108,7 +108,7 @@ which return the raw JSON Apple and Google expect instead of the envelope.
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `python manage.py test apps/` before any important commit (556 tests today)
+- Run `python manage.py test apps/` before any important commit (565 tests today)
 
 ### Linting and formatting
 
@@ -231,6 +231,11 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
   (a redelivery never grants a second period).
 - `activate_pro` mirrors the plan onto `User.is_pro` (a user-facing cache); the
   scanner quota keys off `Subscription.is_pro`.
+- Stripe renewals: `invoice.paid` (`renew_stripe_subscription`) sets the
+  period to the one Stripe billed (forward only, so redeliveries are no-ops),
+  reactivates a row the expiry cron already downgraded, and skips accounts
+  pending deletion. Invoices map to the user by subscription id, then by the
+  `user_id` metadata the checkout copies onto the Stripe subscription
 - `python manage.py expire_subscriptions` (VPS cron) downgrades expired Pro
   plans back to free.
 
@@ -279,7 +284,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Task done criteria
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
-- `make test` (`python manage.py test apps/`, 556 tests as of this writing) passing
+- `make test` (`python manage.py test apps/`, 565 tests as of this writing) passing
 - If models changed: a generated, descriptively-named migration committed alongside,
   and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,

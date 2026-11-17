@@ -251,7 +251,7 @@ When the free monthly cap is reached, `analyze` returns `429` with the limit and
 | `POST` | `/api/payments/webhook/mercadopago/` | No (HMAC) | MercadoPago webhook (signature-verified) |
 | `GET` | `/api/payments/subscription/` | Yes | Current plan + monthly scan quota snapshot |
 
-Webhooks are unauthenticated but verify the provider's HMAC signature and are idempotent by external subscription/payment id (a redelivery never grants a second period).
+Webhooks are unauthenticated but verify the provider's HMAC signature and are idempotent by external subscription/payment id (a redelivery never grants a second period). The Stripe endpoint handles `checkout.session.completed` (activation) and `invoice.paid` (monthly renewal: the period is set to the one Stripe billed, and only ever moves forward).
 
 ### Sync, `/api/sync/`
 
@@ -297,7 +297,7 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 python manage.py test apps/
 ```
 
-Expected: **556 tests passing**.
+Expected: **565 tests passing**.
 
 ### Run one app or layer
 
@@ -314,7 +314,7 @@ python manage.py test apps.payments.tests.test_services
 | `recipes` | 113 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
 | `diary` | 79 | Day log upsert, meal entries + macros, daily health log, week summary |
 | `scanner` | 77 | Layered verdicts, brand/macros parsing, unreadable reasons, monthly quota (reserve/refund/idempotency), complements |
-| `payments` | 49 | Subscription state, scan-quota reserve/refund/reset, Stripe + MercadoPago checkout, signed webhooks, expiry downgrade |
+| `payments` | 66 | Subscription state, scan-quota reserve/refund/reset, Stripe + MercadoPago checkout, signed webhooks, Stripe renewals, expiry downgrade |
 | `insights` | 44 | Weekly summary, streak, glycemic classification, water tracker |
 | `sync` | 29 | Batch idempotency, per-op failure isolation, shopping ops |
 | `market` | 16 | Weekly market generation, base catalog, item CRUD |
@@ -410,7 +410,7 @@ digests, backs up PostgreSQL, applies migrations, and checks `/api/schema/`.
 3. Configure host Nginx and TLS for both domains.
 4. Configure the `staging` and `production` GitHub environments in both repositories.
 5. Deploy staging first, verify it, then deploy production and install production maintenance cron.
-6. Register payment webhooks at `/api/payments/webhook/stripe/` and `/api/payments/webhook/mercadopago/`.
+6. Register payment webhooks at `/api/payments/webhook/stripe/` (events `checkout.session.completed` and `invoice.paid`) and `/api/payments/webhook/mercadopago/`.
 
 The complete first-deploy, verification, rollback and maintenance runbook is in
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).

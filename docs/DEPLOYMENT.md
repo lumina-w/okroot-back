@@ -247,7 +247,9 @@ curl -fsS https://app.okroot.co/api/schema/
 
 Before opening production access, verify login, refresh, password email,
 Google login if enabled, one image upload, one scan with quota accounting, and
-both payment webhook signatures.
+both payment webhook signatures. The Stripe webhook endpoint must send
+`checkout.session.completed` and `invoice.paid`; without `invoice.paid`, Pro
+expires 30 days after checkout even though Stripe keeps billing.
 
 ## Deployment flow
 
