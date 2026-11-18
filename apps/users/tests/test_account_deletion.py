@@ -191,7 +191,7 @@ class CancelStripeRenewalTest(TestCase):
             user=user,
             defaults={
                 "plan": Subscription.PLAN_PRO,
-                "payment_method": Subscription.PAYMENT_MERCADOPAGO,
+                "payment_method": None,
                 "external_subscription_id": "123",
             },
         )

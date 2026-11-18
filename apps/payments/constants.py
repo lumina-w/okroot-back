@@ -14,11 +14,8 @@ PRO_PERIOD_DAYS = 30
 FREE_MONTHLY_SCAN_LIMIT = 30
 SCAN_QUOTA_PERIOD = "month"
 
-# Payment provider identifiers, also stored in Subscription.payment_method.
-PROVIDER_MERCADOPAGO = "mercadopago"
+# Payment provider identifier, also stored in Subscription.payment_method.
 PROVIDER_STRIPE = "stripe"
 
-# Currency per provider. MercadoPago bills LATAM (ARS by default here);
 # Stripe bills in USD.
-MERCADOPAGO_CURRENCY = "ARS"
 STRIPE_CURRENCY = "usd"
