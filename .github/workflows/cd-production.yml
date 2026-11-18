@@ -38,7 +38,10 @@ jobs:
   docker-publish:
     name: Build, scan and push backend image
     needs: [verify]
-    runs-on: ubuntu-latest
+    # Builds on TerraCore's persistent runner on the shared VPS (terracore-vps,
+    # Docker available): GitHub-hosted runners no longer start for this org.
+    # Push-only workflow (stg/main), never pull_request.
+    runs-on: [self-hosted, terracore-vps]
     timeout-minutes: 15
     permissions:
       contents: read
