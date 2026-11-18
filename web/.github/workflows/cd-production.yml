@@ -61,10 +61,10 @@ jobs:
   docker-publish:
     name: Build, scan and push image to GHCR
     needs: [verify]
-    # Builds on TerraCore's persistent runner on the shared VPS (terracore-vps,
-    # Docker available): GitHub-hosted runners no longer start for this org.
+    # OKroot's persistent runner on the shared VPS (okroot-vps, Docker
+    # available): GitHub-hosted runners no longer start for this org.
     # Push-only workflow (stg/main), never pull_request.
-    runs-on: [self-hosted, terracore-vps]
+    runs-on: [self-hosted, okroot-vps]
     # Repository variables with a _PROD / _STG suffix instead of GitHub
     # environments: environments and organization secrets do not reach private
     # repositories on the Free plan. The suffix is a literal, so a missing
