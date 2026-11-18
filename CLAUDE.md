@@ -20,7 +20,7 @@ The codebase is proprietary (see `LICENSE`); not open source.
 - SimpleJWT for authentication
 - Anthropic API for AI-powered label scanning
 - Cloudinary for image storage
-- Stripe + MercadoPago for subscription payments
+- Stripe for subscription payments
 - Docker, GHCR, Nginx and Hostinger for production deployment
 
 ## Project structure
@@ -35,7 +35,7 @@ apps/
 ├── recipes/    # Curated recipe library + favorites + shopping     — implemented
 ├── insights/   # Weekly summary, streak, glycemic, water           — implemented
 ├── market/     # Weekly market from a base-food catalog            — implemented
-├── payments/   # Subscriptions + Stripe/MercadoPago + webhooks     — implemented
+├── payments/   # Subscriptions + Stripe + webhooks                 — implemented
 └── sync/       # Offline-first batch sync + idempotency log         — implemented
 ```
 
@@ -90,8 +90,8 @@ All endpoints require JWT unless explicitly stated otherwise. Public endpoints
 (no auth): `POST /api/auth/register/`, `POST /api/auth/login/`,
 `POST /api/auth/google/`, `POST /api/auth/apple/`, `POST /api/auth/refresh/`, `POST /api/auth/password-reset/`,
 `POST /api/auth/password-reset-confirm/`, `POST /api/auth/confirm-email/`, and
-the two payment webhooks (`POST /api/payments/webhook/{stripe,mercadopago}/`,
-which authenticate by HMAC signature instead of JWT), and the two native app-link
+the Stripe webhook (`POST /api/payments/webhook/stripe/`,
+which authenticates by signature instead of JWT), and the two native app-link
 files (`GET /.well-known/apple-app-site-association`, `GET /.well-known/assetlinks.json`),
 which return the raw JSON Apple and Google expect instead of the envelope.
 
@@ -108,7 +108,7 @@ which return the raw JSON Apple and Google expect instead of the envelope.
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `python manage.py test apps/` before any important commit (565 tests today)
+- Run `python manage.py test apps/` before any important commit (553 tests today)
 
 ### Linting and formatting
 
@@ -225,9 +225,9 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
 
 ## Payments
 
-- Stripe (USD) and MercadoPago (LATAM/ARS) hosted checkout; all provider calls
+- Stripe (USD) hosted checkout (MercadoPago was retired); all provider calls
   live in `apps/payments/services.py` (SDK clients are thin-wrapped for mocking).
-- Webhooks are HMAC-verified and idempotent by `external_subscription_id`
+- Webhooks are signature-verified and idempotent by `external_subscription_id`
   (a redelivery never grants a second period).
 - `activate_pro` mirrors the plan onto `User.is_pro` (a user-facing cache); the
   scanner quota keys off `Subscription.is_pro`.
@@ -294,7 +294,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Task done criteria
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
-- `make test` (`python manage.py test apps/`, 565 tests as of this writing) passing
+- `make test` (`python manage.py test apps/`, 553 tests as of this writing) passing
 - If models changed: a generated, descriptively-named migration committed alongside,
   and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,
@@ -324,7 +324,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 - Phase 2 ⏳ — "What's in my fridge" matcher (planned, not yet
   implemented; the placeholder tests were removed in `08b010d`).
 - Phase 3 ✅ — Monetization: Payments backend (apps/payments — Subscription
-  model, MercadoPago + Stripe checkout, signed webhooks, free/Pro plan limits,
+  model, Stripe checkout, signed webhooks, free/Pro plan limits,
   monthly scan quota, auto-downgrade via `expire_subscriptions`). Scanner v2
   (brand + macros parsing + unreadable reasons). Frontend deploy integration ✅.
 

@@ -35,7 +35,7 @@
 | **Authentication** | JWT via `djangorestframework-simplejwt` 5.3 + Google ID-token verification via `google-auth` 2 |
 | **AI** | Claude (`claude-sonnet-4`) via the official Anthropic Python SDK (`anthropic` 0.30) for food-label analysis |
 | **Image storage** | Cloudinary (`django-cloudinary-storage`) for recipe and avatar images |
-| **Payments** | Stripe + MercadoPago (hosted checkout + signed webhooks) |
+| **Payments** | Stripe (hosted checkout + signed webhooks) |
 | **API docs** | OpenAPI 3 schema + Swagger UI + ReDoc via `drf-spectacular` 0.29 |
 | **Security** | `django-axes` brute-force lockout, DRF throttling, strict CSP middleware, production security headers |
 | **Static files** | WhiteNoise (`CompressedManifestStaticFilesStorage`) |
@@ -57,11 +57,11 @@
 - **Recipes**, Curated recipe library auto-filtered by the user's conditions, recommendations, favorites, a per-recipe shopping list, and a persistent shopping-list with checkable items. Optional local-ingredient availability filtering.
 - **Insights**, Weekly nutrition summary, logging streak, glycemic classification, and a water tracker.
 - **Weekly market**, Generated weekly shopping market from a base-food catalog, with editable per-user items.
-- **Payments & subscriptions**, Pro plan purchasable via Stripe (USD) or MercadoPago (LATAM/ARS). Hosted checkout, HMAC-verified webhooks (idempotent by external id), monthly Stripe renewals through `invoice.paid`, and auto-downgrade of expired subscriptions.
+- **Payments & subscriptions**, Pro plan purchasable via Stripe (USD). Hosted checkout, signature-verified webhooks (idempotent by external id), monthly Stripe renewals through `invoice.paid`, and auto-downgrade of expired subscriptions.
 - **Offline-first sync**, The PWA buffers create operations (scans, meals, favorites, shopping ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
 - **Auto-generated API docs**, Swagger UI at `/api/schema/swagger/`, ReDoc at `/api/schema/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers.
 - **Production hardening**, Trusts `X-Forwarded-Proto` behind Nginx, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
-- **565 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
+- **553 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
 
 ## Quick start
 
@@ -150,10 +150,9 @@ All variables load from a `.env` file in the project root (via `django-environ`)
 | `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. Development defaults to `http://localhost:5173/...`; configure the production app URLs in `.env`. | `https://app.okroot.co/reset-password` |
 | `EMAIL_CONFIRMATION_TIMEOUT` | Optional | Email-confirmation link lifetime, seconds (default 24h). | `86400` |
 | `CONTENT_SECURITY_POLICY` | Optional | CSP header value (must allow Cloudinary `img-src`). Empty disables the header. | see `.env.example` |
-| `MERCADOPAGO_ACCESS_TOKEN` / `MERCADOPAGO_WEBHOOK_SECRET` | Payments | Optional. MercadoPago server credentials + webhook signing secret; Stripe is the only provider `ops/validate-production.sh` requires. | dashboard values |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Payments | Stripe secret key + webhook signing secret. | `sk_live_...` / `whsec_...` |
-| `PRO_PRICE_USD` / `PRO_PRICE_ARS` | Optional | Pro plan price per provider. Defaults `$4.99` / `4999 ARS`. | `4.99` |
-| `PAYMENTS_SUCCESS_URL` / `PAYMENTS_CANCEL_URL` / `PAYMENTS_WEBHOOK_BASE_URL` | Optional | Hosted-checkout return URLs + public base for the MercadoPago webhook. | `https://app.okroot.co/payments/...` |
+| `PRO_PRICE_USD` | Optional | Pro plan price in USD. Default `$4.99`. | `4.99` |
+| `PAYMENTS_SUCCESS_URL` / `PAYMENTS_CANCEL_URL` | Optional | Hosted-checkout return URLs. | `https://app.okroot.co/payments/...` |
 | `SECURE_SSL_REDIRECT` | Optional (prod) | Force HTTPS redirect. Defaults `True`; set `False` only behind a proxy that redirects itself. | `True` |
 | `FRONT_IMAGE_DIGEST` / `BACK_IMAGE_DIGEST` | **Prod** | Immutable GHCR digests consumed by Compose. Tags are not accepted. | `sha256:<64 hex>` |
 
@@ -249,9 +248,7 @@ When the free monthly cap is reached, `analyze` returns `429` with the limit and
 | Method | Path | Auth | Description |
 |--------|------|:----:|-------------|
 | `POST` | `/api/payments/checkout/stripe/` | Yes | Create a Stripe hosted-checkout session |
-| `POST` | `/api/payments/checkout/mercadopago/` | Yes | Create a MercadoPago checkout preference |
 | `POST` | `/api/payments/webhook/stripe/` | No (HMAC) | Stripe webhook (signature-verified) |
-| `POST` | `/api/payments/webhook/mercadopago/` | No (HMAC) | MercadoPago webhook (signature-verified) |
 | `GET` | `/api/payments/subscription/` | Yes | Current plan + monthly scan quota snapshot |
 
 Webhooks are unauthenticated but verify the provider's HMAC signature and are idempotent by external subscription/payment id (a redelivery never grants a second period). The Stripe endpoint handles `checkout.session.completed` (activation) and `invoice.paid` (monthly renewal: the period is set to the one Stripe billed, and only ever moves forward).
@@ -300,7 +297,7 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 python manage.py test apps/
 ```
 
-Expected: **565 tests passing**.
+Expected: **553 tests passing**.
 
 ### Run one app or layer
 
@@ -317,7 +314,7 @@ python manage.py test apps.payments.tests.test_services
 | `recipes` | 114 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
 | `diary` | 79 | Day log upsert, meal entries + macros, daily health log, week summary |
 | `scanner` | 77 | Layered verdicts, brand/macros parsing, unreadable reasons, monthly quota (reserve/refund/idempotency), complements |
-| `payments` | 66 | Subscription state, scan-quota reserve/refund/reset, Stripe + MercadoPago checkout, signed webhooks, Stripe renewals, expiry downgrade |
+| `payments` | 54 | Subscription state, scan-quota reserve/refund/reset, Stripe checkout, signed webhooks, Stripe renewals, expiry downgrade |
 | `insights` | 44 | Weekly summary, streak, glycemic classification, water tracker |
 | `sync` | 29 | Batch idempotency, per-op failure isolation, shopping ops |
 | `market` | 16 | Weekly market generation, base catalog, item CRUD |
@@ -345,7 +342,7 @@ okroot-back/
 │   ├── recipes/      # Curated library, favorites, shopping list, availability
 │   ├── insights/     # Weekly summary, streak, glycemic, water
 │   ├── market/       # Weekly market from a base-food catalog
-│   ├── payments/     # Subscriptions, Stripe + MercadoPago, webhooks, quota
+│   ├── payments/     # Subscriptions, Stripe, webhooks, quota
 │   └── sync/         # Offline-first batch sync + idempotency audit log
 ├── config/
 │   ├── settings/
@@ -413,7 +410,7 @@ digests, backs up PostgreSQL, applies migrations, and checks `/api/schema/`.
 3. Configure host Nginx and TLS for both domains.
 4. Configure the repository variables and secrets in both repositories (see `docs/DEPLOYMENT.md`).
 5. Deploy staging first, verify it, then deploy production and install production maintenance cron.
-6. Register payment webhooks at `/api/payments/webhook/stripe/` (events `checkout.session.completed` and `invoice.paid`) and `/api/payments/webhook/mercadopago/`.
+6. Register payment webhooks at `/api/payments/webhook/stripe/` (events `checkout.session.completed` and `invoice.paid`).
 
 The complete first-deploy, verification, rollback and maintenance runbook is in
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).

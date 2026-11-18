@@ -10,7 +10,7 @@ class Subscription(models.Model):
     the expiry command downgrades it back to free when the window closes.
 
     No card data ever lives here — only the provider's own identifier in
-    ``external_subscription_id`` (PCI stays with MercadoPago / Stripe).
+    ``external_subscription_id`` (PCI stays with Stripe).
     """
 
     PLAN_FREE = "free"
@@ -29,10 +29,8 @@ class Subscription(models.Model):
         (STATUS_EXPIRED, "Expired"),
     ]
 
-    PAYMENT_MERCADOPAGO = "mercadopago"
     PAYMENT_STRIPE = "stripe"
     PAYMENT_METHOD_CHOICES = [
-        (PAYMENT_MERCADOPAGO, "MercadoPago"),
         (PAYMENT_STRIPE, "Stripe"),
     ]
 

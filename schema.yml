@@ -1025,45 +1025,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/WeeklyMarketResponse'
           description: ''
-  /api/payments/checkout/mercadopago/:
-    post:
-      operationId: payments_checkout_mercadopago_create
-      description: Shared checkout flow; subclasses plug in the provider's service
-        fn.
-      summary: Create a MercadoPago Pro checkout
-      tags:
-      - payments
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CheckoutRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/CheckoutRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/CheckoutRequest'
-        required: true
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CheckoutResponse'
-          description: ''
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PaymentErrorResponse'
-          description: ''
-        '502':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PaymentErrorResponse'
-          description: ''
   /api/payments/checkout/stripe/:
     post:
       operationId: payments_checkout_stripe_create
@@ -1116,20 +1077,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SubscriptionResponse'
           description: ''
-  /api/payments/webhook/mercadopago/:
-    post:
-      operationId: payments_webhook_mercadopago_create
-      description: MercadoPago payment notifications. Public; verified by HMAC signature.
-      summary: MercadoPago webhook
-      tags:
-      - payments
-      security:
-      - {}
-      responses:
-        '200':
-          description: No response body
-        '400':
-          description: No response body
   /api/payments/webhook/stripe/:
     post:
       operationId: payments_webhook_stripe_create
@@ -2697,12 +2644,9 @@ components:
       - error
     PaymentMethodEnum:
       enum:
-      - mercadopago
       - stripe
       type: string
-      description: |-
-        * `mercadopago` - MercadoPago
-        * `stripe` - Stripe
+      description: '* `stripe` - Stripe'
     PendingOperationInput:
       type: object
       properties:

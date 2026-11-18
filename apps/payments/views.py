@@ -1,4 +1,3 @@
-import json
 import logging
 
 from drf_spectacular.utils import extend_schema
@@ -15,14 +14,11 @@ from .serializers import (
     SubscriptionSerializer,
 )
 from .services import (
-    create_mercadopago_checkout,
     create_stripe_checkout,
     get_subscription,
-    process_mercadopago_webhook,
     process_stripe_webhook,
     reset_scan_period_if_needed,
     verify_and_parse_stripe_event,
-    verify_mercadopago_signature,
 )
 
 logger = logging.getLogger("apps.payments.services")
@@ -74,15 +70,6 @@ class _CheckoutView(APIView):
         )
 
 
-class MercadoPagoCheckoutView(_CheckoutView):
-    provider = "mercadopago"
-    checkout_fn = staticmethod(create_mercadopago_checkout)
-
-    @extend_schema(summary="Create a MercadoPago Pro checkout", **_CHECKOUT_SCHEMA)
-    def post(self, request):
-        return super().post(request)
-
-
 class StripeCheckoutView(_CheckoutView):
     provider = "stripe"
     checkout_fn = staticmethod(create_stripe_checkout)
@@ -90,51 +77,6 @@ class StripeCheckoutView(_CheckoutView):
     @extend_schema(summary="Create a Stripe Pro checkout", **_CHECKOUT_SCHEMA)
     def post(self, request):
         return super().post(request)
-
-
-class MercadoPagoWebhookView(APIView):
-    """MercadoPago payment notifications. Public; verified by HMAC signature."""
-
-    permission_classes = [AllowAny]
-    authentication_classes = []
-
-    @extend_schema(
-        summary="MercadoPago webhook", request=None, responses={200: None, 400: None}
-    )
-    def post(self, request):
-        raw = request.body
-        try:
-            body = json.loads(raw) if raw else {}
-        except (ValueError, TypeError):
-            body = {}
-
-        data_id = request.query_params.get("data.id") or (
-            body.get("data", {}) or {}
-        ).get("id")
-
-        if not verify_mercadopago_signature(
-            x_signature=request.headers.get("x-signature"),
-            x_request_id=request.headers.get("x-request-id"),
-            data_id=data_id,
-        ):
-            logger.warning("payments.webhook.mercadopago.invalid_signature")
-            return Response(
-                {"error": "Firma inválida."}, status=status.HTTP_400_BAD_REQUEST
-            )
-
-        logger.info("payments.webhook.mercadopago.received data_id=%s", data_id)
-        topic = (
-            body.get("type") or body.get("topic") or request.query_params.get("type")
-        )
-        if topic == "payment" and data_id:
-            try:
-                process_mercadopago_webhook(payment_id=data_id)
-            except Exception as exc:
-                # Acknowledge anyway so MercadoPago doesn't hammer retries; the
-                # client/cron reconciles on the next cycle.
-                logger.error("payments.webhook.mercadopago.process_error error=%s", exc)
-
-        return Response({"received": True}, status=status.HTTP_200_OK)
 
 
 class StripeWebhookView(APIView):

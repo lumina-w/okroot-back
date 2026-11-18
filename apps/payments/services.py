@@ -1,6 +1,6 @@
 """Business logic for subscriptions and payments.
 
-Everything that talks to MercadoPago or Stripe lives here — views only
+Everything that talks to Stripe lives here — views only
 orchestrate. External SDK calls are wrapped so they can be mocked in tests
 (the providers are never hit in the suite).
 
@@ -10,12 +10,9 @@ Money flow, in short:
     expiry    -> downgrade_expired_subscriptions() (cron) -> back to free
 """
 
-import hashlib
-import hmac
 import logging
 from datetime import UTC, date, datetime, time, timedelta
 
-import mercadopago
 import stripe
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -26,7 +23,6 @@ from django.utils import timezone
 
 from .constants import (
     FREE_MONTHLY_SCAN_LIMIT,
-    MERCADOPAGO_CURRENCY,
     PRO_PERIOD_DAYS,
     STRIPE_CURRENCY,
 )
@@ -44,10 +40,6 @@ class ScanQuotaExceeded(Exception):
 # ---------------------------------------------------------------------------
 # SDK clients (thin wrappers so tests can patch them)
 # ---------------------------------------------------------------------------
-
-
-def _mp_sdk():
-    return mercadopago.SDK(settings.MERCADOPAGO_ACCESS_TOKEN)
 
 
 def _stripe():
@@ -244,50 +236,6 @@ def activate_pro(*, user, payment_method, external_subscription_id):
 # ---------------------------------------------------------------------------
 
 
-def create_mercadopago_checkout(*, user, plan):
-    """Create a MercadoPago preference and return its hosted checkout URL.
-
-    ``external_reference`` carries our user id so the webhook can map the
-    approved payment back to the account. Bills in LATAM currency (ARS).
-    """
-    sdk = _mp_sdk()
-    preference = {
-        "items": [
-            {
-                "title": "OKroot Pro",
-                "quantity": 1,
-                "unit_price": float(settings.PRO_PRICE_ARS),
-                "currency_id": MERCADOPAGO_CURRENCY,
-            }
-        ],
-        "external_reference": str(user.id),
-        "back_urls": {
-            "success": settings.PAYMENTS_SUCCESS_URL,
-            "failure": settings.PAYMENTS_CANCEL_URL,
-            "pending": settings.PAYMENTS_CANCEL_URL,
-        },
-        "auto_return": "approved",
-        "notification_url": (
-            f"{settings.PAYMENTS_WEBHOOK_BASE_URL}/api/payments/webhook/mercadopago/"
-        ),
-    }
-    result = sdk.preference().create(preference)
-    response = result.get("response", {})
-    checkout_url = response.get("init_point") or response.get("sandbox_init_point")
-    if not checkout_url:
-        logger.error(
-            "payments.checkout.mercadopago.no_url user=%s resp=%s", user.pk, result
-        )
-        raise ValueError("MercadoPago no devolvió una URL de checkout.")
-
-    logger.info(
-        "payments.checkout.mercadopago.created user=%s preference_id=%s",
-        user.pk,
-        response.get("id"),
-    )
-    return checkout_url
-
-
 def create_stripe_checkout(*, user, plan):
     """Create a Stripe Checkout Session and return its hosted URL.
 
@@ -332,72 +280,6 @@ def create_stripe_checkout(*, user, plan):
 # ---------------------------------------------------------------------------
 # Webhook verification + processing
 # ---------------------------------------------------------------------------
-
-
-def verify_mercadopago_signature(*, x_signature, x_request_id, data_id):
-    """Validate a MercadoPago ``x-signature`` HMAC.
-
-    MercadoPago signs the manifest ``id:<data_id>;request-id:<req>;ts:<ts>;``
-    with HMAC-SHA256 using the dashboard webhook secret. Returns ``True`` only
-    when the recomputed v1 hash matches in constant time. Missing secret or
-    malformed header -> ``False`` (reject).
-    """
-    secret = settings.MERCADOPAGO_WEBHOOK_SECRET
-    if not secret or not x_signature:
-        return False
-
-    parts = {}
-    for piece in x_signature.split(","):
-        if "=" in piece:
-            key, _, value = piece.partition("=")
-            parts[key.strip()] = value.strip()
-
-    ts = parts.get("ts")
-    received_hash = parts.get("v1")
-    if not ts or not received_hash:
-        return False
-
-    manifest = f"id:{data_id};request-id:{x_request_id};ts:{ts};"
-    expected = hmac.new(secret.encode(), manifest.encode(), hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, received_hash)
-
-
-def process_mercadopago_webhook(*, payment_id):
-    """Fetch a MercadoPago payment and grant Pro if it was approved.
-
-    The webhook only carries a payment id; we call the API for the real
-    status and the ``external_reference`` (our user id). Anything other than
-    an approved payment is logged and ignored.
-    """
-    sdk = _mp_sdk()
-    result = sdk.payment().get(payment_id)
-    payment = result.get("response", {})
-    status_value = payment.get("status")
-
-    if status_value != "approved":
-        logger.info(
-            "payments.webhook.mercadopago.ignored payment=%s status=%s",
-            payment_id,
-            status_value,
-        )
-        return None
-
-    user_id = payment.get("external_reference")
-    user = User.objects.filter(pk=user_id).first()
-    if user is None:
-        logger.warning(
-            "payments.webhook.mercadopago.no_user payment=%s external_ref=%s",
-            payment_id,
-            user_id,
-        )
-        return None
-
-    external_id = str(payment.get("id") or payment_id)
-    return activate_pro(
-        user=user,
-        payment_method=Subscription.PAYMENT_MERCADOPAGO,
-        external_subscription_id=external_id,
-    )
 
 
 def verify_and_parse_stripe_event(*, payload, sig_header):
@@ -646,7 +528,7 @@ def cancel_stripe_renewal(user):
 
     Sets ``cancel_at_period_end`` on the Stripe subscription, so the paid
     period runs out and Stripe never bills the card again. A no-op for free
-    users, MercadoPago (one-off payments) and rows without a Stripe
+    users, manually granted Pro and rows without a Stripe
     subscription id. Returns True when Stripe was called.
 
     Raises ``stripe.StripeError`` when the call fails, so the caller can abort
