@@ -51,12 +51,12 @@ jobs:
   deploy:
     name: Deploy updated front image
     needs: [validate]
-    # TerraCore's persistent runner on the shared VPS (terracore-vps, user
-    # gh-runner): Hostinger drops inbound SSH from cloud IP ranges, so a hosted
-    # runner never reaches the VPS. This runner only dials out to github.com.
-    # gh-runner is in the docker group (root-equivalent): keep it on this job
-    # only, never on a job that runs for pull_request.
-    runs-on: [self-hosted, terracore-vps]
+    # OKroot's persistent runner on the shared VPS (okroot-vps): Hostinger
+    # drops inbound SSH from cloud IP ranges, so a hosted runner never reaches
+    # the VPS. This runner only dials out to github.com. Its user is in the
+    # docker group (root-equivalent): never use this label on a job that runs
+    # for pull_request.
+    runs-on: [self-hosted, okroot-vps]
     timeout-minutes: 15
     # Repository variables with a _PROD / _STG suffix instead of GitHub
     # environments, which do not reach private repositories on the Free plan.

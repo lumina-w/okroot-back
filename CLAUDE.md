@@ -250,20 +250,19 @@ through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
 
 | Moved to `[self-hosted, build, lumina-w]` | Still on `ubuntu-latest` | Why |
 |---|---|---|
-| `ci.yml` → `lint`, `migrations`, `test`, `gitleaks`; `cd-production.yml` → `verify`; `deploy-on-dispatch.yml` → `validate`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | `ci.yml` → `docker-build` | Image build on pull requests: needs a Docker daemon and must never reach `terracore-vps` |
-| | `cd-production.yml` → `deploy` | Carries the SSH deploy keys; not moved to the build VPS without an explicit decision (same as TerraCore) |
+| `ci.yml` → `lint`, `migrations`, `test`, `gitleaks`; `cd-production.yml` → `verify`; `deploy-on-dispatch.yml` → `validate`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | `ci.yml` → `docker-build` | Image build on pull requests: needs a Docker daemon and must never reach `okroot-vps` |
 
 A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
 `container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
-## Deploy runner: persistent `[self-hosted, terracore-vps]`
+## Deploy runner: persistent `[self-hosted, okroot-vps]`
 
-`cd-production.yml` → `docker-publish` and `deploy-on-dispatch.yml` → `deploy` run on the persistent runner TerraCore
-already has on the shared VPS (`terracore-vps`, system user `gh-runner`).
-Hostinger drops inbound SSH from cloud IP ranges, so a hosted runner never
-reaches the VPS; this runner only dials out to github.com and runs
-`ops/deploy-front.sh` in place, with no SSH. `gh-runner` is in the `docker`
-group, which is root-equivalent on the VPS: keep that label on that job only,
-never on `ci.yml` or any job that runs for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy runner.
+`cd-production.yml` → `docker-publish` and `deploy`, and `deploy-on-dispatch.yml` → `deploy`, run on
+OKroot's own persistent runner on the shared VPS (`okroot-vps`, registered at the org level, separate
+from TerraCore's `terracore-vps`). Hostinger drops inbound SSH from cloud IP ranges, so a hosted runner
+never reaches the VPS; this runner only dials out to github.com and deploys in place (`deploy.sh`,
+`ops/deploy-front.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
+is root-equivalent on the VPS: keep that label on those push/dispatch jobs only, never on `ci.yml` or
+any job that runs for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy runner.
 
 ## Git
 

@@ -14,10 +14,11 @@ record immutable `sha256:` digests; the deploy scripts only pull images, run
 database operations and recreate containers.
 
 Since GitHub-hosted runners stopped starting for this organization, the
-`docker-publish` job of both `cd-production.yml` workflows runs on the
-`terracore-vps` runner of the shared VPS (push to `stg`/`main` only, never
-`pull_request`). `ci.yml` → `docker-build` stays on `ubuntu-latest`: it runs
-for pull requests and must never reach that runner.
+`docker-publish` job of both `cd-production.yml` workflows, the backend
+`deploy` job and `deploy-on-dispatch.yml` → `deploy` run on OKroot's own
+persistent runner on the shared VPS, `okroot-vps` (push to `stg`/`main` or a
+dispatch only, never `pull_request`). `ci.yml` → `docker-build` stays on
+`ubuntu-latest`: it runs for pull requests and must never reach that runner.
 
 ## Architecture
 
@@ -53,13 +54,12 @@ Backend variables:
   the matching checkout.
 - `COMPOSE_PROJECT_NAME_STG`, `COMPOSE_PROJECT_NAME_PROD`: `okroot-staging`
   and `okroot-production`.
-- `HOSTINGER_HOST`: VPS hostname or IP (shared by both stacks).
-- `HOSTINGER_USER`: non-root deployment user in the Docker group.
+
+No `HOSTINGER_*` variable or SSH key is needed: every deploy job runs on the
+`okroot-vps` runner, on the VPS itself.
 
 Backend secrets:
 
-- `HOSTINGER_SSH_KEY`: private key for the deployment user (only for
-  `cd-production.yml` → `deploy`, which goes over SSH).
 - `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`:
   used by commit lint, PR title, gitleaks and the Claude workflows.
   `GITLEAKS_LICENSE` also goes in the Dependabot secrets.
@@ -80,8 +80,8 @@ Frontend secrets:
   same as the backend.
 
 Pushes to `stg` publish staging images. Pushes to `main` publish production
-images. Image publication still works while `DEPLOY_ENABLED_*` is `false`; SSH
-and repository dispatch are skipped.
+images. Image publication still works while `DEPLOY_ENABLED_*` is `false`; the
+VPS deploy and the repository dispatch are skipped.
 
 ## VPS prerequisites
 
@@ -272,50 +272,62 @@ expires 30 days after checkout even though Stripe keeps billing.
 
 ## Deploy runner
 
-`deploy-on-dispatch.yml` (frontend digest updates) runs its `deploy` job on the
-persistent runner TerraCore already has on the shared VPS: label
-`terracore-vps`, system user `gh-runner`. Hostinger drops inbound SSH from
-cloud IP ranges, so a GitHub-hosted runner never reaches the VPS; this runner
-only dials out to github.com and runs `ops/deploy-front.sh` in place.
-`cd-production.yml` → `deploy` still deploys over SSH from `ubuntu-latest`, as
-TerraCore's `cd-*` workflows do.
+OKroot has its own persistent self-hosted runner on the shared VPS, separate
+from TerraCore's `terracore-vps`: label `okroot-vps`, registered at the
+`lumina-w` organization level so both `okroot-back` and `okroot-front` can use
+it, running as its own systemd service and system user (`okroot-runner` in
+these examples). Hostinger drops inbound SSH from cloud IP ranges, so a
+GitHub-hosted runner never reaches the VPS; this runner only dials out to
+github.com and runs everything in place.
 
-`gh-runner` is in the `docker` group, which is root-equivalent on the VPS. Keep
-the `terracore-vps` label on that one job and never use it for `ci.yml` or any
-`pull_request` job.
+Jobs on it:
 
-What OKroot needs from that runner:
+- `okroot-back` `cd-production.yml` → `docker-publish` and `deploy`.
+- `okroot-back` `deploy-on-dispatch.yml` → `deploy`.
+- `okroot-front` `cd-production.yml` → `docker-publish`.
 
-1. **Access from this repository.** The runner must be available to
-   `lumina-w/okroot-back`: an organization runner whose runner group includes
-   this repository. A runner registered only on `lumina-w/terracore-back` never
-   picks up OKroot jobs, and the job stays queued.
+The runner user is in the `docker` group, which is root-equivalent on the VPS.
+Use the `okroot-vps` label only on those push or dispatch jobs, never on
+`ci.yml` or any `pull_request` job.
 
-2. **Read the checkouts and rewrite only the digest in each `.env`.**
-   `ops/set-image-digest.sh` rewrites the file in place, so it keeps its owner,
-   mode and ACL. Run `setfacl` after any `chmod`, never before: `chmod` resets
-   the ACL mask.
+What the runner user needs:
+
+1. **Docker.** Membership of the `docker` group, to build images and run
+   `docker compose` for both stacks.
+
+2. **Write access to both checkouts and their `.env`.** The backend `deploy`
+   job runs `git fetch` and `git reset --hard <sha>` in
+   `OKROOT_REPO_PATH_*`, rewrites the digest with `ops/set-image-digest.sh`
+   and runs `deploy.sh`. The checkout's `origin` must be fetchable by this
+   user, and Git must trust the directory if another user owns it
+   (`git config --global --add safe.directory <path>` as the runner user).
+   `ops/set-image-digest.sh` rewrites the `.env` in place, so it keeps its
+   owner, mode and ACL. Run `setfacl` after any `chmod`, never before:
+   `chmod` resets the ACL mask.
 
    ```bash
    for env in staging production; do
-     f=/opt/okroot/$env/app/.env
-     sudo chmod 640 "$f"
-     sudo setfacl -m u:gh-runner:rw "$f"
-     getfacl -p "$f"    # must show user:gh-runner:rw-
+     d=/opt/okroot/$env/app
+     sudo setfacl -R -m u:okroot-runner:rwX "$d"
+     sudo setfacl -R -d -m u:okroot-runner:rwX "$d"
+     sudo chmod 640 "$d/.env"
+     sudo setfacl -m u:okroot-runner:rw "$d/.env"
+     getfacl -p "$d/.env"    # must show user:okroot-runner:rw-
    done
    ```
 
-   `/opt/okroot` and both checkouts must stay traversable and readable (`755`).
+3. **Write access to the backup directory.** `deploy.sh` backs up PostgreSQL
+   before migrating (`ops/backup-pg.sh`, under `/opt/backups/okroot/`).
 
-3. **Pull the OKroot images.** If the GHCR packages are private, the
-   `gh-runner` GHCR login must be able to read `ghcr.io/lumina-w/okroot-front`:
+4. **Pull the OKroot images.** If the GHCR packages are private, the runner
+   user's GHCR login must be able to read both packages:
 
    ```bash
-   sudo -u gh-runner -H docker manifest inspect \
+   sudo -u okroot-runner -H docker manifest inspect \
      ghcr.io/lumina-w/okroot-front@sha256:<a digest that exists>   # JSON, not "unauthorized"
    ```
 
-This job does not use `HOSTINGER_*`; only `cd-production.yml` → `deploy` does.
+   The image push itself uses the job's `GITHUB_TOKEN` (`packages: write`).
 
 ## Deployment flow
 
@@ -326,8 +338,9 @@ For both repositories:
 3. GitHub builds, scans, and publishes staging images from `stg`.
 4. After staging validation, `stg` promotes to `main` through a pull request.
 5. GitHub builds, scans, and publishes production images from `main`.
-6. With `DEPLOY_ENABLED=true`, backend CD updates its digest over SSH and the
-   frontend CD dispatches its digest to the backend deployment workflow.
+6. With `DEPLOY_ENABLED=true`, backend CD updates its digest and deploys in
+   place on the `okroot-vps` runner, and the frontend CD dispatches its digest
+   to the backend deployment workflow, which deploys it on the same runner.
 
 No deployment command contains `docker compose build` or `docker build`.
 
