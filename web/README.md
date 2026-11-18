@@ -117,7 +117,7 @@ src/
 │   ├── recipes/    library, detail, favorites, recipe shopping list
 │   ├── shopping/   CSV upload + weekly rotation (offline-first)
 │   ├── insights/   weekly chart, streak, water, glycemic
-│   └── payments/   subscription, monthly quota, checkout (MercadoPago + Stripe)
+│   └── payments/   subscription, monthly quota, checkout (Stripe)
 │       └── <each>/ pages/ hooks/ stores/ api/ mappers/ types/ components/ routes.tsx
 ├── shared/
 │   ├── api/        request() wrapper, apiRoutes, isApiError, authBridge

@@ -639,13 +639,6 @@ export const handlers = [
     }),
   ),
 
-  http.post(`${API_BASE_URL}/payments/checkout/mercadopago/`, () =>
-    HttpResponse.json({
-      data: { checkout_url: "https://mp.example/checkout/abc" },
-      message: "Checkout created.",
-    }),
-  ),
-
   http.post(`${API_BASE_URL}/payments/checkout/stripe/`, () =>
     HttpResponse.json({
       data: { checkout_url: "https://stripe.example/cs_test_123" },

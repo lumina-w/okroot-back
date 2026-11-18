@@ -42,7 +42,7 @@ export const paymentsApi = {
       body: { plan: payload.plan ?? "pro", ...payload },
     }).then((r) => {
       const data = unwrapData<CheckoutResponseBackend>(r);
-      const url = data.checkout_url ?? data.url ?? data.init_point ?? "";
+      const url = data.checkout_url ?? data.url ?? "";
       return { checkoutUrl: url };
     });
   },

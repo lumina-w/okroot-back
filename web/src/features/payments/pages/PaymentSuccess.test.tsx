@@ -63,7 +63,7 @@ describe("PaymentSuccess", () => {
       ),
     );
 
-    renderAt("/payments/success?preference_id=pref_1");
+    renderAt("/payments/success?session_id=cs_test_1");
 
     expect(screen.getByText(/Procesando tu pago/i)).toBeInTheDocument();
   });

@@ -38,7 +38,7 @@ through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
 
 | Moved to `[self-hosted, build, lumina-w]` | Still on `ubuntu-latest` | Why |
 | --- | --- | --- |
-| `ci.yml` → `verify`, `gitleaks`; `cd-production.yml` → `verify`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `promote-dev-to-stg.yml`, `claude.yml`, `claude-code-review.yml` | `ci.yml` → `docker-build`; `cd-production.yml` → `docker-publish` | Image build: needs a Docker daemon, pending the kaniko design |
+| `ci.yml` → `verify`, `gitleaks`; `cd-production.yml` → `verify`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `promote-dev-to-stg.yml`, `claude.yml`, `claude-code-review.yml` | `ci.yml` → `docker-build` | Image build on pull requests: needs a Docker daemon and must never reach `terracore-vps`. `cd-production.yml` → `docker-publish` runs on `[self-hosted, terracore-vps]` (push only) |
 
 A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
 `container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
