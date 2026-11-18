@@ -38,7 +38,7 @@ interface PricingCardsProps {
   pendingProvider: CheckoutProvider | null;
 }
 
-/** Pro card (with per-provider checkout CTAs) and the free plan card. */
+/** Pro card (with the Stripe checkout CTA) and the free plan card. */
 export function PricingCards({
   plans,
   isPro,
@@ -108,19 +108,13 @@ export function PricingCards({
         ) : (
           <div className="flex flex-col gap-2">
             <CheckoutButton
-              provider="mercadopago"
-              onCheckout={onCheckout}
-              loading={pendingProvider === "mercadopago"}
-              disabled={pendingProvider !== null}
-            />
-            <CheckoutButton
               provider="stripe"
               onCheckout={onCheckout}
               loading={pendingProvider === "stripe"}
               disabled={pendingProvider !== null}
             />
             <p className="m-0 text-center font-sans text-[12.5px] text-muted">
-              Pago seguro vía MercadoPago o Stripe. Cancela cuando quieras.
+              Pago seguro con tarjeta vía Stripe. Cancela cuando quieras.
             </p>
           </div>
         )}

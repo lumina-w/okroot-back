@@ -2,8 +2,7 @@ import { Button } from "@/shared/ui";
 import type { CheckoutProvider } from "@/features/payments/types/payments";
 
 const PROVIDER_LABEL: Record<CheckoutProvider, string> = {
-  mercadopago: "Pagar con MercadoPago",
-  stripe: "Pagar con tarjeta (Stripe)",
+  stripe: "Pagar con tarjeta",
 };
 
 interface CheckoutButtonProps {
@@ -24,14 +23,12 @@ export function CheckoutButton({
   disabled,
 }: CheckoutButtonProps) {
   const label = PROVIDER_LABEL[provider];
-  const primary = provider === "mercadopago";
   return (
     <Button
-      variant={primary ? "primary" : "secondary"}
-      size={primary ? "lg" : "md"}
+      variant="primary"
+      size="lg"
       onClick={() => onCheckout(provider)}
       disabled={disabled || loading}
-      className={primary ? undefined : "text-ink"}
       aria-label={label}
     >
       {loading ? "Redirigiendo…" : label}

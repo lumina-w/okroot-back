@@ -23,11 +23,8 @@ export default function PaymentSuccess() {
   const attemptsRef = useRef(0);
   const setSubscription = useSubscriptionStore((s) => s.setSubscription);
 
-  // Stripe → session_id, MercadoPago → preference_id / payment_id.
-  const reference =
-    params.get("session_id") ??
-    params.get("preference_id") ??
-    params.get("payment_id");
+  // Stripe returns the Checkout Session id.
+  const reference = params.get("session_id");
 
   useEffect(() => {
     let cancelled = false;
