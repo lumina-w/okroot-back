@@ -344,7 +344,7 @@ Fuera del alcance del rediseño: `/terms` y `/privacy`. Solo heredan tokens y ti
 
 Por regla, la migración es solo de UI: no cambia lógica, hooks ni integraciones. Estas diferencias con `OKroot App.dc.html` existen por eso o porque el backend no respalda el dato.
 
-- **Planes y pagos:** sin selector Mensual/Anual (solo hay plan mensual), sin "7 días gratis · sin tarjeta" ni "Probar Pro 7 días" (no hay prueba). Los dos botones de pago van directos: MercadoPago primario y Stripe secundario.
+- **Planes y pagos:** sin selector Mensual/Anual (solo hay plan mensual), sin "7 días gratis · sin tarjeta" ni "Probar Pro 7 días" (no hay prueba). Un solo botón de pago, directo a Stripe (MercadoPago se retiró).
 - **Cuota del escáner:** muestra el límite mensual del backend, no "N de 10 hoy".
 - **Filas por condición:** el detalle es genérico ("Contiene ingredientes que no te convienen", "Sin problemas detectados"); el backend no entrega texto por condición.
 - **Insights:** el gráfico usa solo calorías (sin línea de proteína) y se mantienen las 6 tarjetas de datos del backend; no hay tarjeta de escaneos.

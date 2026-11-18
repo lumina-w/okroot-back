@@ -100,19 +100,4 @@ describe("useSubscription", () => {
 
     expect(assign).toHaveBeenCalledWith("https://stripe.example/cs_test_123");
   });
-
-  it("checkout(mercadopago) redirects to the hosted checkout URL", async () => {
-    const assign = vi
-      .spyOn(window.location, "assign")
-      .mockImplementation(() => {});
-    const { result } = renderHook(() => useSubscription(), {
-      wrapper: wrapper(),
-    });
-
-    await act(async () => {
-      await result.current.checkout("mercadopago");
-    });
-
-    expect(assign).toHaveBeenCalledWith("https://mp.example/checkout/abc");
-  });
 });
