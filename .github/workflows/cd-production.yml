@@ -38,10 +38,10 @@ jobs:
   docker-publish:
     name: Build, scan and push backend image
     needs: [verify]
-    # Builds on TerraCore's persistent runner on the shared VPS (terracore-vps,
-    # Docker available): GitHub-hosted runners no longer start for this org.
+    # OKroot's persistent runner on the shared VPS (okroot-vps, Docker
+    # available): GitHub-hosted runners no longer start for this org.
     # Push-only workflow (stg/main), never pull_request.
-    runs-on: [self-hosted, terracore-vps]
+    runs-on: [self-hosted, okroot-vps]
     timeout-minutes: 15
     permissions:
       contents: read
@@ -101,7 +101,11 @@ jobs:
   deploy:
     name: Deploy to Hostinger
     needs: [docker-publish]
-    runs-on: ubuntu-latest
+    # Same okroot-vps runner: Hostinger drops inbound SSH from cloud IP ranges,
+    # so the deploy runs in place on the VPS with no SSH hop. The runner user is
+    # in the docker group (root-equivalent): never use this label on a job that
+    # runs for pull_request.
+    runs-on: [self-hosted, okroot-vps]
     timeout-minutes: 20
     # Repository variables with a _PROD / _STG suffix instead of GitHub
     # environments: environments and organization secrets do not reach private
@@ -123,33 +127,24 @@ jobs:
 
       - name: Validate deployment configuration
         if: env.DEPLOY_ENABLED == 'true'
-        env:
-          HOSTINGER_HOST: ${{ vars.HOSTINGER_HOST }}
-          HOSTINGER_USER: ${{ vars.HOSTINGER_USER }}
-          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
         run: |
-          for name in HOSTINGER_HOST HOSTINGER_USER OKROOT_REPO_PATH OKROOT_ENV_FILE COMPOSE_PROJECT_NAME HOSTINGER_SSH_KEY; do
+          for name in OKROOT_REPO_PATH OKROOT_ENV_FILE COMPOSE_PROJECT_NAME; do
             if [[ -z "${!name}" ]]; then
-              echo "::error::$name is not configured (repository variable or secret)"
+              echo "::error::$name is not configured (repository variable)"
               exit 1
             fi
           done
 
-      - name: Deploy over SSH
+      # No SSH hop: this step runs on the VPS as the runner user, in place.
+      - name: Deploy on the VPS
         if: env.DEPLOY_ENABLED == 'true'
-        uses: appleboy/ssh-action@master
         env:
-          DEPLOY_BRANCH: ${{ github.ref_name }}
+          DEPLOY_SHA: ${{ github.sha }}
           BACK_IMAGE_DIGEST: ${{ needs.docker-publish.outputs.digest }}
-        with:
-          host: ${{ vars.HOSTINGER_HOST }}
-          username: ${{ vars.HOSTINGER_USER }}
-          key: ${{ secrets.HOSTINGER_SSH_KEY }}
-          envs: OKROOT_REPO_PATH,OKROOT_ENV_FILE,COMPOSE_PROJECT_NAME,DEPLOY_BRANCH,BACK_IMAGE_DIGEST
-          script: |
-            set -euo pipefail
-            cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH no esta definida}"
-            git fetch origin "$DEPLOY_BRANCH"
-            git reset --hard "origin/$DEPLOY_BRANCH"
-            OKROOT_ENV_FILE="$OKROOT_ENV_FILE" bash ops/set-image-digest.sh back "$BACK_IMAGE_DIGEST"
-            OKROOT_ENV_FILE="$OKROOT_ENV_FILE" COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" bash deploy.sh
+        run: |
+          set -euo pipefail
+          cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH no esta definida}"
+          git fetch origin "$DEPLOY_SHA"
+          git reset --hard "$DEPLOY_SHA"
+          OKROOT_ENV_FILE="$OKROOT_ENV_FILE" bash ops/set-image-digest.sh back "$BACK_IMAGE_DIGEST"
+          OKROOT_ENV_FILE="$OKROOT_ENV_FILE" COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" bash deploy.sh
