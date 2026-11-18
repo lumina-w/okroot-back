@@ -132,9 +132,7 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| POST | `/checkout/mercadopago/` | Yes | Create MercadoPago Pro checkout. Body: `{plan: "pro"}` |
 | POST | `/checkout/stripe/` | Yes | Create Stripe Pro checkout. Body: `{plan: "pro"}` |
-| POST | `/webhook/mercadopago/` | Public | MercadoPago webhook (HMAC-verified) |
 | POST | `/webhook/stripe/` | Public | Stripe webhook (signing-secret verified). Handles `checkout.session.completed` (activate Pro) and `invoice.paid` (renew to the billed period) |
 | GET | `/subscription/` | Yes | Current plan + scan quota |
 

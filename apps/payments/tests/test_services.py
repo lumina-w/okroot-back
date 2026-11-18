@@ -1,5 +1,3 @@
-import hashlib
-import hmac
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -219,26 +217,6 @@ class ActivateProTests(TestCase):
         self.assertEqual(sub.external_subscription_id, "sub_b")
 
 
-class MercadoPagoCheckoutTests(TestCase):
-    @patch("apps.payments.services.mercadopago")
-    def test_returns_checkout_url(self, mock_mp):
-        mock_mp.SDK.return_value.preference.return_value.create.return_value = {
-            "response": {"init_point": "https://mp.com/checkout/abc", "id": "pref_1"}
-        }
-        user = make_user()
-        url = services.create_mercadopago_checkout(user=user, plan="pro")
-        self.assertEqual(url, "https://mp.com/checkout/abc")
-
-    @patch("apps.payments.services.mercadopago")
-    def test_missing_url_raises(self, mock_mp):
-        mock_mp.SDK.return_value.preference.return_value.create.return_value = {
-            "response": {}
-        }
-        user = make_user()
-        with self.assertRaises(ValueError):
-            services.create_mercadopago_checkout(user=user, plan="pro")
-
-
 class StripeCheckoutTests(TestCase):
     @patch("apps.payments.services.stripe")
     def test_returns_checkout_url(self, mock_stripe):
@@ -249,80 +227,6 @@ class StripeCheckoutTests(TestCase):
         user = make_user()
         url = services.create_stripe_checkout(user=user, plan="pro")
         self.assertEqual(url, "https://checkout.stripe.com/xyz")
-
-
-@override_settings(MERCADOPAGO_WEBHOOK_SECRET="topsecret")
-class MercadoPagoSignatureTests(TestCase):
-    def _sign(self, data_id, req_id, ts):
-        manifest = f"id:{data_id};request-id:{req_id};ts:{ts};"
-        return hmac.new(b"topsecret", manifest.encode(), hashlib.sha256).hexdigest()
-
-    def test_valid_signature(self):
-        v1 = self._sign("999", "req-1", "1700000000")
-        ok = services.verify_mercadopago_signature(
-            x_signature=f"ts=1700000000,v1={v1}",
-            x_request_id="req-1",
-            data_id="999",
-        )
-        self.assertTrue(ok)
-
-    def test_tampered_signature_rejected(self):
-        ok = services.verify_mercadopago_signature(
-            x_signature="ts=1700000000,v1=deadbeef",
-            x_request_id="req-1",
-            data_id="999",
-        )
-        self.assertFalse(ok)
-
-    def test_missing_header_rejected(self):
-        self.assertFalse(
-            services.verify_mercadopago_signature(
-                x_signature=None, x_request_id="r", data_id="1"
-            )
-        )
-
-    @override_settings(MERCADOPAGO_WEBHOOK_SECRET="")
-    def test_no_secret_rejected(self):
-        self.assertFalse(
-            services.verify_mercadopago_signature(
-                x_signature="ts=1,v1=x", x_request_id="r", data_id="1"
-            )
-        )
-
-
-class MercadoPagoWebhookProcessTests(TestCase):
-    @patch("apps.payments.services.mercadopago")
-    def test_approved_payment_activates_pro(self, mock_mp):
-        user = make_user()
-        mock_mp.SDK.return_value.payment.return_value.get.return_value = {
-            "response": {
-                "status": "approved",
-                "external_reference": str(user.id),
-                "id": 555,
-            }
-        }
-        services.process_mercadopago_webhook(payment_id="555")
-        user.refresh_from_db()
-        self.assertTrue(user.is_pro)
-        self.assertEqual(user.subscription.external_subscription_id, "555")
-
-    @patch("apps.payments.services.mercadopago")
-    def test_rejected_payment_does_not_activate(self, mock_mp):
-        user = make_user()
-        mock_mp.SDK.return_value.payment.return_value.get.return_value = {
-            "response": {"status": "rejected", "external_reference": str(user.id)}
-        }
-        services.process_mercadopago_webhook(payment_id="1")
-        user.refresh_from_db()
-        self.assertFalse(user.is_pro)
-
-    @patch("apps.payments.services.mercadopago")
-    def test_unknown_user_is_noop(self, mock_mp):
-        mock_mp.SDK.return_value.payment.return_value.get.return_value = {
-            "response": {"status": "approved", "external_reference": "999999", "id": 1}
-        }
-        # Should not raise.
-        self.assertIsNone(services.process_mercadopago_webhook(payment_id="1"))
 
 
 class StripeWebhookProcessTests(TestCase):

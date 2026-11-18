@@ -19,7 +19,7 @@ proprietary (see `LICENSE`) — not open source.
 - google-auth for server-side Google ID-token verification
 - Anthropic SDK for label scanning (`anthropic.Anthropic`)
 - Cloudinary for image storage
-- Stripe + MercadoPago for subscription payments (hosted checkout + signed webhooks)
+- Stripe for subscription payments (hosted checkout + signed webhooks)
 - WhiteNoise + Gunicorn behind Nginx on a Hostinger VPS; `DatabaseCache` for shared throttle counters
 - django-axes (5 fails / 10 min IP lockout on `/api/auth/login/`)
 - DRF throttling: 20/h anon, 200/h user
@@ -37,7 +37,7 @@ All apps live in `apps/` — never create one at the root.
 | `recipes`  | Recipe library auto-filtered by user conditions, favorites, shopping list, seed command | implemented |
 | `insights` | Weekly nutrition summary, streak, glycemic data (diabetic-gated), water log | implemented |
 | `market`   | Weekly market generated from a base-food catalog, editable per-user items | implemented |
-| `payments` | Subscriptions, Stripe + MercadoPago checkout, signed webhooks, monthly scan quota, expiry downgrade | implemented |
+| `payments` | Subscriptions, Stripe checkout, signed webhooks, monthly scan quota, expiry downgrade | implemented |
 | `sync`     | `POST /api/sync/batch/` offline-queue drain + `PendingOperation` audit log | implemented |
 
 No "placeholder" apps remain. The "what's in my fridge" feature (Phase 2)
@@ -82,7 +82,7 @@ migrations — investigate drift.
   the response envelope. Never put ORM queries beyond a single `.get` /
   `.filter` in a view.
 - **Anthropic calls go in `services.py`.** Never in views, never in
-  serializers, never in models. Same for the Stripe / MercadoPago SDK
+  serializers, never in models. Same for the Stripe SDK
   clients (in `apps/payments/services.py`).
 - **Response envelope.** Success: `{"data": ..., "message": "..."}`.
   Error: `{"error": "...", "detail": "..."}` with HTTP status. Apply this

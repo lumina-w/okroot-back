@@ -8,10 +8,16 @@ This is the source of truth for the OKroot application stacks:
 
 ## Invariant
 
-The VPS never builds application code. GitHub Actions builds and scans backend
-and frontend images, pushes them to GHCR, and records immutable `sha256:`
-digests. The VPS only pulls images, runs database operations, and recreates
-containers.
+The VPS never builds application code outside GitHub Actions. The CD
+workflows build, scan and push the backend and frontend images to GHCR and
+record immutable `sha256:` digests; the deploy scripts only pull images, run
+database operations and recreate containers.
+
+Since GitHub-hosted runners stopped starting for this organization, the
+`docker-publish` job of both `cd-production.yml` workflows runs on the
+`terracore-vps` runner of the shared VPS (push to `stg`/`main` only, never
+`pull_request`). `ci.yml` → `docker-build` stays on `ubuntu-latest`: it runs
+for pull requests and must never reach that runner.
 
 ## Architecture
 
