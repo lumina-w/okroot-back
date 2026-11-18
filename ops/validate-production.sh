@@ -41,12 +41,13 @@ if [[ "$deployment_env" != "staging" && "$deployment_env" != "production" ]]; th
 fi
 
 if [[ "$deployment_env" == "production" ]]; then
+  # Stripe is the only required payment provider. MercadoPago is optional:
+  # with its credentials empty, its webhook rejects every request.
   integration_required=(
     GOOGLE_CLIENT_ID ANTHROPIC_API_KEY CLOUDINARY_URL EMAIL_BACKEND EMAIL_HOST
     EMAIL_HOST_USER EMAIL_HOST_PASSWORD DEFAULT_FROM_EMAIL
     FRONTEND_PASSWORD_RESET_URL FRONTEND_EMAIL_CONFIRM_URL
-    MERCADOPAGO_ACCESS_TOKEN MERCADOPAGO_WEBHOOK_SECRET STRIPE_SECRET_KEY
-    STRIPE_WEBHOOK_SECRET PAYMENTS_SUCCESS_URL PAYMENTS_CANCEL_URL
+    STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET PAYMENTS_SUCCESS_URL PAYMENTS_CANCEL_URL
     PAYMENTS_WEBHOOK_BASE_URL
   )
   for name in "${integration_required[@]}"; do

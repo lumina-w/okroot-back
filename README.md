@@ -150,7 +150,7 @@ All variables load from a `.env` file in the project root (via `django-environ`)
 | `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. Development defaults to `http://localhost:5173/...`; configure the production app URLs in `.env`. | `https://app.okroot.co/reset-password` |
 | `EMAIL_CONFIRMATION_TIMEOUT` | Optional | Email-confirmation link lifetime, seconds (default 24h). | `86400` |
 | `CONTENT_SECURITY_POLICY` | Optional | CSP header value (must allow Cloudinary `img-src`). Empty disables the header. | see `.env.example` |
-| `MERCADOPAGO_ACCESS_TOKEN` / `MERCADOPAGO_WEBHOOK_SECRET` | Payments | MercadoPago server credentials + webhook signing secret. | dashboard values |
+| `MERCADOPAGO_ACCESS_TOKEN` / `MERCADOPAGO_WEBHOOK_SECRET` | Payments | Optional. MercadoPago server credentials + webhook signing secret; Stripe is the only provider `ops/validate-production.sh` requires. | dashboard values |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Payments | Stripe secret key + webhook signing secret. | `sk_live_...` / `whsec_...` |
 | `PRO_PRICE_USD` / `PRO_PRICE_ARS` | Optional | Pro plan price per provider. Defaults `$4.99` / `4999 ARS`. | `4.99` |
 | `PAYMENTS_SUCCESS_URL` / `PAYMENTS_CANCEL_URL` / `PAYMENTS_WEBHOOK_BASE_URL` | Optional | Hosted-checkout return URLs + public base for the MercadoPago webhook. | `https://app.okroot.co/payments/...` |
