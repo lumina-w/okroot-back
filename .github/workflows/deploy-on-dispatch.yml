@@ -51,44 +51,43 @@ jobs:
   deploy:
     name: Deploy updated front image
     needs: [validate]
-    # Persistent runner registered on the OKroot VPS itself, like TerraCore's
-    # terracore-vps: Hostinger drops inbound SSH from cloud IP ranges, so a
-    # hosted runner never reaches the VPS. This runner only dials out to
-    # github.com. Its user is in the docker group (root-equivalent): keep it on
-    # this job only, never on a job that runs for pull_request.
-    runs-on: [self-hosted, okroot-vps]
+    # TerraCore's persistent runner on the shared VPS (terracore-vps, user
+    # gh-runner): Hostinger drops inbound SSH from cloud IP ranges, so a hosted
+    # runner never reaches the VPS. This runner only dials out to github.com.
+    # gh-runner is in the docker group (root-equivalent): keep it on this job
+    # only, never on a job that runs for pull_request.
+    runs-on: [self-hosted, terracore-vps]
     timeout-minutes: 15
-    environment: ${{ needs.validate.outputs.environment }}
+    # Repository variables with a _PROD / _STG suffix instead of GitHub
+    # environments, which do not reach private repositories on the Free plan.
+    env:
+      DEPLOY_ENABLED: ${{ vars[format('DEPLOY_ENABLED_{0}', needs.validate.outputs.environment == 'production' && 'PROD' || 'STG')] }}
+      OKROOT_REPO_PATH: ${{ vars[format('OKROOT_REPO_PATH_{0}', needs.validate.outputs.environment == 'production' && 'PROD' || 'STG')] }}
+      OKROOT_ENV_FILE: ${{ vars[format('OKROOT_ENV_FILE_{0}', needs.validate.outputs.environment == 'production' && 'PROD' || 'STG')] }}
+      COMPOSE_PROJECT_NAME: ${{ vars[format('COMPOSE_PROJECT_NAME_{0}', needs.validate.outputs.environment == 'production' && 'PROD' || 'STG')] }}
     concurrency:
       group: okroot-${{ needs.validate.outputs.environment }}-deploy
       cancel-in-progress: false
 
     steps:
       - name: Report disabled VPS deployment
-        if: vars.DEPLOY_ENABLED != 'true'
+        if: env.DEPLOY_ENABLED != 'true'
         run: echo "Frontend image published; VPS deployment is disabled for this environment."
 
       - name: Validate deployment configuration
-        if: vars.DEPLOY_ENABLED == 'true'
-        env:
-          OKROOT_REPO_PATH: ${{ vars.OKROOT_REPO_PATH }}
-          OKROOT_ENV_FILE: ${{ vars.OKROOT_ENV_FILE }}
-          COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
+        if: env.DEPLOY_ENABLED == 'true'
         run: |
           for name in OKROOT_REPO_PATH OKROOT_ENV_FILE COMPOSE_PROJECT_NAME; do
             if [[ -z "${!name}" ]]; then
-              echo "::error::$name is not configured in the selected environment"
+              echo "::error::$name is not configured (repository variable)"
               exit 1
             fi
           done
 
       # No SSH hop: this step runs on the VPS as the runner user, in place.
       - name: Update image digest on the VPS
-        if: vars.DEPLOY_ENABLED == 'true'
+        if: env.DEPLOY_ENABLED == 'true'
         env:
-          OKROOT_REPO_PATH: ${{ vars.OKROOT_REPO_PATH }}
-          OKROOT_ENV_FILE: ${{ vars.OKROOT_ENV_FILE }}
-          COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
           FRONT_IMAGE_DIGEST: ${{ needs.validate.outputs.digest }}
         run: |
           set -euo pipefail

@@ -222,21 +222,17 @@ FRONTEND_EMAIL_CONFIRM_URL = env(
 # How long an email-confirmation token stays valid, in seconds. 24h default.
 EMAIL_CONFIRMATION_TIMEOUT = env.int("EMAIL_CONFIRMATION_TIMEOUT", default=60 * 60 * 24)
 
-# --- Payments (MercadoPago + Stripe) ---------------------------------------
+# --- Payments (Stripe) -----------------------------------------------------
 # Provider credentials. Set in the production environment; never hardcoded.
 # Defaults are empty so
 # the app imports without them — calls fail loudly only when actually used.
-MERCADOPAGO_ACCESS_TOKEN = env("MERCADOPAGO_ACCESS_TOKEN", default="")
-MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", default="")
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
 
-# Pro pricing. Stripe bills USD; MercadoPago bills LATAM (ARS by default).
+# Pro pricing. Stripe bills USD.
 PRO_PRICE_USD = env("PRO_PRICE_USD", default="4.99")
-PRO_PRICE_ARS = env.int("PRO_PRICE_ARS", default=4999)
 
-# Where the hosted checkout sends the user back, and the public base URL the
-# MercadoPago webhook is registered against.
+# Where the hosted checkout sends the user back.
 PAYMENTS_SUCCESS_URL = env(
     "PAYMENTS_SUCCESS_URL",
     default="https://app.okroot.co/payments/success",
@@ -244,9 +240,6 @@ PAYMENTS_SUCCESS_URL = env(
 PAYMENTS_CANCEL_URL = env(
     "PAYMENTS_CANCEL_URL",
     default="https://app.okroot.co/payments/error",
-)
-PAYMENTS_WEBHOOK_BASE_URL = env(
-    "PAYMENTS_WEBHOOK_BASE_URL", default="https://app.okroot.co"
 )
 
 # Content-Security-Policy header value, emitted by config.middleware.

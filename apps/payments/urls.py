@@ -4,19 +4,9 @@ from . import views
 
 urlpatterns = [
     path(
-        "checkout/mercadopago/",
-        views.MercadoPagoCheckoutView.as_view(),
-        name="payments-checkout-mercadopago",
-    ),
-    path(
         "checkout/stripe/",
         views.StripeCheckoutView.as_view(),
         name="payments-checkout-stripe",
-    ),
-    path(
-        "webhook/mercadopago/",
-        views.MercadoPagoWebhookView.as_view(),
-        name="payments-webhook-mercadopago",
     ),
     path(
         "webhook/stripe/",

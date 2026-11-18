@@ -23,7 +23,7 @@ if [[ ! -f "$ENV_FILE" ]]; then
 fi
 
 # Rewrite the file in place (cat > file) instead of mv: the file keeps its
-# inode, owner, mode and ACL, so the okroot-vps runner user only needs
+# inode, owner, mode and ACL, so the deploy runner user (gh-runner) only needs
 # read/write on this one file, not write access on the checkout.
 temp_file="$(mktemp)"
 trap 'rm -f "$temp_file"' EXIT

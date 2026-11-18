@@ -8,10 +8,16 @@ This is the source of truth for the OKroot application stacks:
 
 ## Invariant
 
-The VPS never builds application code. GitHub Actions builds and scans backend
-and frontend images, pushes them to GHCR, and records immutable `sha256:`
-digests. The VPS only pulls images, runs database operations, and recreates
-containers.
+The VPS never builds application code outside GitHub Actions. The CD
+workflows build, scan and push the backend and frontend images to GHCR and
+record immutable `sha256:` digests; the deploy scripts only pull images, run
+database operations and recreate containers.
+
+Since GitHub-hosted runners stopped starting for this organization, the
+`docker-publish` job of both `cd-production.yml` workflows runs on the
+`terracore-vps` runner of the shared VPS (push to `stg`/`main` only, never
+`pull_request`). `ci.yml` → `docker-build` stays on `ubuntu-latest`: it runs
+for pull requests and must never reach that runner.
 
 ## Architecture
 
@@ -27,42 +33,55 @@ Both environments can share one VPS without sharing state:
 
 No database, Django, frontend, or Compose gateway port is public.
 
-## GitHub environments
+## GitHub repository variables and secrets
 
-The `staging` and `production` environments must exist in both
-`lumina-w/okroot-back` and `lumina-w/okroot-front`.
+Configuration lives in repository variables and secrets (Settings → Secrets and
+variables → Actions), not in GitHub environments or organization secrets: on the
+Free plan neither reaches a private repository. Values that differ between
+staging and production carry a `_STG` or `_PROD` suffix, and the workflows pick
+the suffix from the branch (`stg` or `main`) or from the dispatch payload. The
+suffix is chosen as a literal, so a missing `_PROD` value stays empty instead of
+falling back to the staging one.
 
-Backend variables per environment:
+Backend variables:
 
-- `DEPLOY_ENABLED`: `false` until the VPS and secrets are ready, then `true`.
-- `HOSTINGER_HOST`: VPS hostname or IP.
+- `DEPLOY_ENABLED_STG`, `DEPLOY_ENABLED_PROD`: `false` until the VPS and
+  secrets are ready, then `true`.
+- `OKROOT_REPO_PATH_STG`, `OKROOT_REPO_PATH_PROD`: `/opt/okroot/staging/app`
+  and `/opt/okroot/production/app`.
+- `OKROOT_ENV_FILE_STG`, `OKROOT_ENV_FILE_PROD`: absolute `.env` path inside
+  the matching checkout.
+- `COMPOSE_PROJECT_NAME_STG`, `COMPOSE_PROJECT_NAME_PROD`: `okroot-staging`
+  and `okroot-production`.
+- `HOSTINGER_HOST`: VPS hostname or IP (shared by both stacks).
 - `HOSTINGER_USER`: non-root deployment user in the Docker group.
-- `OKROOT_REPO_PATH`: `/opt/okroot/staging/app` or
-  `/opt/okroot/production/app`.
-- `OKROOT_ENV_FILE`: absolute `.env` path inside the matching checkout.
-- `COMPOSE_PROJECT_NAME`: `okroot-staging` or `okroot-production`.
-- `OKROOT_DOMAIN`: `stg.okroot.co` or `app.okroot.co`.
-- `OKROOT_HTTP_PORT`: `8081` or `8080`.
 
-Backend secret per environment:
+Backend secrets:
 
-- `HOSTINGER_SSH_KEY`: private key for the deployment user.
+- `HOSTINGER_SSH_KEY`: private key for the deployment user (only for
+  `cd-production.yml` → `deploy`, which goes over SSH).
+- `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`:
+  used by commit lint, PR title, gitleaks and the Claude workflows.
+  `GITLEAKS_LICENSE` also goes in the Dependabot secrets.
 
-Frontend variables per environment:
+Frontend variables:
 
-- `DEPLOY_ENABLED`: same state as the matching backend environment.
-- `VITE_API_BASE_URL`: `https://stg.okroot.co/api` or
-  `https://app.okroot.co/api`.
-- `VITE_GOOGLE_CLIENT_ID`: public Google OAuth web client ID, if enabled.
+- `DEPLOY_ENABLED_STG`, `DEPLOY_ENABLED_PROD`: same state as the backend.
+- `VITE_API_BASE_URL_STG`: `https://stg.okroot.co/api`.
+- `VITE_API_BASE_URL_PROD`: `https://app.okroot.co/api`.
+- `VITE_GOOGLE_CLIENT_ID_STG`, `VITE_GOOGLE_CLIENT_ID_PROD`: public Google
+  OAuth web client ID, if enabled.
 
-Frontend secret per environment:
+Frontend secrets:
 
 - `OKROOT_BACK_DISPATCH_TOKEN`: fine-grained token allowed to send repository
   dispatch events to `lumina-w/okroot-back`.
+- `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`:
+  same as the backend.
 
 Pushes to `stg` publish staging images. Pushes to `main` publish production
-images. Image publication still works while `DEPLOY_ENABLED=false`; SSH and
-repository dispatch are skipped.
+images. Image publication still works while `DEPLOY_ENABLED_*` is `false`; SSH
+and repository dispatch are skipped.
 
 ## VPS prerequisites
 
@@ -253,33 +272,26 @@ expires 30 days after checkout even though Stripe keeps billing.
 
 ## Deploy runner
 
-`deploy-on-dispatch.yml` (frontend digest updates) runs its `deploy` job on a
-persistent runner on the VPS, labelled `okroot-vps`, the same model TerraCore
-uses with `terracore-vps`. Hostinger drops inbound SSH from cloud IP ranges, so
-a GitHub-hosted runner never reaches the VPS; this runner only dials out to
-github.com and runs `ops/deploy-front.sh` in place. `cd-production.yml` →
-`deploy` still deploys over SSH from `ubuntu-latest`, as TerraCore's `cd-*`
-workflows do.
+`deploy-on-dispatch.yml` (frontend digest updates) runs its `deploy` job on the
+persistent runner TerraCore already has on the shared VPS: label
+`terracore-vps`, system user `gh-runner`. Hostinger drops inbound SSH from
+cloud IP ranges, so a GitHub-hosted runner never reaches the VPS; this runner
+only dials out to github.com and runs `ops/deploy-front.sh` in place.
+`cd-production.yml` → `deploy` still deploys over SSH from `ubuntu-latest`, as
+TerraCore's `cd-*` workflows do.
 
-The runner user is in the `docker` group, which is root-equivalent on the VPS.
-Register it on `lumina-w/okroot-back` only, keep the `okroot-vps` label on that
-one job, and never use it for `ci.yml` or any `pull_request` job. Use its own
-system user, not TerraCore's `gh-runner`, so neither product's runner can write
-the other's files.
+`gh-runner` is in the `docker` group, which is root-equivalent on the VPS. Keep
+the `terracore-vps` label on that one job and never use it for `ci.yml` or any
+`pull_request` job.
 
-1. Create the user and give it Docker access:
+What OKroot needs from that runner:
 
-   ```bash
-   sudo useradd --system --create-home --shell /bin/bash okroot-runner
-   sudo usermod -aG docker okroot-runner
-   ```
+1. **Access from this repository.** The runner must be available to
+   `lumina-w/okroot-back`: an organization runner whose runner group includes
+   this repository. A runner registered only on `lumina-w/terracore-back` never
+   picks up OKroot jobs, and the job stays queued.
 
-2. In `lumina-w/okroot-back` → Settings → Actions → Runners → New self-hosted
-   runner, follow GitHub's Linux steps as `okroot-runner`, add the label
-   `okroot-vps` when `config.sh` asks, and install it as a service
-   (`sudo ./svc.sh install okroot-runner && sudo ./svc.sh start`).
-
-3. Let it read the checkouts and rewrite only the digest in each `.env`.
+2. **Read the checkouts and rewrite only the digest in each `.env`.**
    `ops/set-image-digest.sh` rewrites the file in place, so it keeps its owner,
    mode and ACL. Run `setfacl` after any `chmod`, never before: `chmod` resets
    the ACL mask.
@@ -288,22 +300,22 @@ the other's files.
    for env in staging production; do
      f=/opt/okroot/$env/app/.env
      sudo chmod 640 "$f"
-     sudo setfacl -m u:okroot-runner:rw "$f"
-     getfacl -p "$f"    # must show user:okroot-runner:rw-
+     sudo setfacl -m u:gh-runner:rw "$f"
+     getfacl -p "$f"    # must show user:gh-runner:rw-
    done
    ```
 
    `/opt/okroot` and both checkouts must stay traversable and readable (`755`).
 
-4. If the GHCR packages are private, log in once as the runner user with a
-   token that can only read packages, typed at the prompt:
+3. **Pull the OKroot images.** If the GHCR packages are private, the
+   `gh-runner` GHCR login must be able to read `ghcr.io/lumina-w/okroot-front`:
 
    ```bash
-   sudo -u okroot-runner -H docker login ghcr.io -u <github-user>
+   sudo -u gh-runner -H docker manifest inspect \
+     ghcr.io/lumina-w/okroot-front@sha256:<a digest that exists>   # JSON, not "unauthorized"
    ```
 
-The backend environments no longer need `HOSTINGER_*` for this job; they still
-need them for `cd-production.yml` → `deploy`.
+This job does not use `HOSTINGER_*`; only `cd-production.yml` → `deploy` does.
 
 ## Deployment flow
 
