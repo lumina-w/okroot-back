@@ -11,7 +11,6 @@ interface ImportMetaEnv {
   /** Publishable keys — optional: the hosted-redirect checkout flow does not
    *  require a client SDK. Present for future embedded (Elements/Bricks) use. */
   readonly VITE_STRIPE_PUBLIC_KEY?: string;
-  readonly VITE_MERCADOPAGO_PUBLIC_KEY?: string;
 }
 
 interface ImportMeta {

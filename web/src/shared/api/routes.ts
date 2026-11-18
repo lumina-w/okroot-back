@@ -4,7 +4,7 @@
  * `CheckoutProvider` is inlined here (rather than imported from the payments
  * feature) so this shared module never depends on a feature.
  */
-type CheckoutProvider = "mercadopago" | "stripe";
+type CheckoutProvider = "stripe";
 
 export const apiRoutes = {
   auth: {

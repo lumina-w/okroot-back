@@ -39,7 +39,7 @@ export interface SubscriptionBackend {
 
 /* ── Checkout ─────────────────────────────────────────────────── */
 
-export type CheckoutProvider = "mercadopago" | "stripe";
+export type CheckoutProvider = "stripe";
 
 /** Optional buyer fields some providers require; never card data. */
 export interface CheckoutPayload {
@@ -56,5 +56,4 @@ export interface CheckoutResponse {
 export interface CheckoutResponseBackend {
   checkout_url?: string;
   url?: string;
-  init_point?: string; // MercadoPago naming
 }
