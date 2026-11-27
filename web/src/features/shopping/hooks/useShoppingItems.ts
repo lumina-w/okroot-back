@@ -6,7 +6,7 @@ import { shoppingListApi } from "@/shared/api/shoppingListApi";
 import { generateIdempotencyKey, savePendingOp } from "@/shared/db/db";
 import { connectivityManager } from "@/shared/connectivity/connectivity";
 import { shoppingApi } from "@/features/shopping/api/shoppingApi";
-import { mapShoppingItem, mapShoppingItems } from "@/features/shopping/mappers/shoppingMapper";
+import { mapShoppingItems } from "@/features/shopping/mappers/shoppingMapper";
 import {
   annotateRotation,
   currentWeekNumber,
@@ -15,6 +15,7 @@ import {
 import type { ApiError } from "@/shared/types/http";
 import type {
   AddShoppingListItemPayload,
+  ShoppingListItem,
   UpdateShoppingListItemPayload,
 } from "@/shared/api/shoppingListApi";
 import type {
@@ -55,6 +56,15 @@ function optimisticItem(payload: AddShoppingListItemPayload): ShoppingItem {
   };
 }
 
+function fromApiItem(item: ShoppingListItem): ShoppingItem {
+  return {
+    ...item,
+    quantity: item.quantity ?? 0,
+    unit: item.unit ?? "",
+    category: item.category ?? "otros",
+  };
+}
+
 function mergeOptimisticUpdate(
   existing: ShoppingItem | undefined,
   id: number,
@@ -92,6 +102,14 @@ async function enqueue(
   });
 }
 
+function toSyncPayload(payload: UpdateShoppingListItemPayload) {
+  const { checked, ...fields } = payload;
+  return {
+    ...fields,
+    ...(checked !== undefined ? { bought: checked } : {}),
+  };
+}
+
 /**
  * Persisted shopping-list items (`/recipes/shopping-list/items/`), reading
  * and writing through shared/api/shoppingListApi's CRUD — the one working
@@ -124,15 +142,24 @@ export function useShoppingItems(): UseShoppingItemsResult {
     AddShoppingListItemPayload
   >({
     mutationFn: async (payload) => {
+      const itemIdempotencyKey = generateIdempotencyKey();
       if (!connectivityManager.isOnline()) {
-        await enqueue("create", { ...payload });
+        await enqueue("create", {
+          ...payload,
+          idempotency_key: itemIdempotencyKey,
+        });
         return optimisticItem(payload);
       }
       try {
-        return mapShoppingItem(await shoppingListApi.addShoppingItem(payload));
+        return fromApiItem(
+          await shoppingListApi.addShoppingItem(payload, itemIdempotencyKey),
+        );
       } catch (err) {
         if (isApiError(err) && err.status === 0) {
-          await enqueue("create", { ...payload });
+          await enqueue("create", {
+            ...payload,
+            idempotency_key: itemIdempotencyKey,
+          });
         }
         throw err;
       }
@@ -152,19 +179,25 @@ export function useShoppingItems(): UseShoppingItemsResult {
   >({
     mutationFn: async ({ id, payload }) => {
       if (!connectivityManager.isOnline()) {
-        await enqueue("update", { id, ...payload });
+        await enqueue("update", {
+          backend_id: id,
+          ...toSyncPayload(payload),
+        });
         const existing = queryClient
           .getQueryData<ShoppingItem[]>(ITEMS_KEY)
           ?.find((it) => it.id === id);
         return mergeOptimisticUpdate(existing, id, payload);
       }
       try {
-        return mapShoppingItem(
+        return fromApiItem(
           await shoppingListApi.updateShoppingItem(id, payload),
         );
       } catch (err) {
         if (isApiError(err) && err.status === 0) {
-          await enqueue("update", { id, ...payload });
+          await enqueue("update", {
+            backend_id: id,
+            ...toSyncPayload(payload),
+          });
         }
         throw err;
       }
@@ -179,14 +212,16 @@ export function useShoppingItems(): UseShoppingItemsResult {
   const deleteMutation = useMutation<number, ApiError, number>({
     mutationFn: async (id) => {
       if (!connectivityManager.isOnline()) {
-        await enqueue("delete", { id });
+        await enqueue("delete", { backend_id: id });
         return id;
       }
       try {
         await shoppingListApi.deleteShoppingItem(id);
         return id;
       } catch (err) {
-        if (isApiError(err) && err.status === 0) await enqueue("delete", { id });
+        if (isApiError(err) && err.status === 0) {
+          await enqueue("delete", { backend_id: id });
+        }
         throw err;
       }
     },
@@ -257,7 +292,9 @@ export function useShoppingItems(): UseShoppingItemsResult {
     updateQuantity,
     removeItem,
     isMutating:
-      addMutation.isPending || updateMutation.isPending || deleteMutation.isPending,
+      addMutation.isPending ||
+      updateMutation.isPending ||
+      deleteMutation.isPending,
     refetch: () => void itemsQuery.refetch(),
   };
 }

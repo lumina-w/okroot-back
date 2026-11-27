@@ -2,8 +2,8 @@
 //
 // Canonical resource: GET/POST /recipes/shopping-list/items/,
 // PATCH/DELETE /recipes/shopping-list/items/:id/ (owned by recipesApi's
-// mutations — see shopping/hooks/useShoppingItems.ts). `checked` is the
-// canonical name for the bought/checked flag from here on.
+// mutations — see shopping/hooks/useShoppingItems.ts). The backend field is
+// `bought`; the UI domain maps it to `checked`.
 
 /**
  * Valid item categories (normalized: lowercase, no accents).
@@ -44,7 +44,7 @@ export interface ShoppingItemBackend {
   quantity?: number | string | null;
   unit?: string | null;
   category?: string | null;
-  checked?: boolean;
+  bought?: boolean;
 }
 
 /**
