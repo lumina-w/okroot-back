@@ -92,7 +92,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "is_email_verified",
         ]
 
-    def get_free_monthly_scan_limit(self, obj):
+    def get_free_monthly_scan_limit(self, obj) -> int:
         return FREE_MONTHLY_SCAN_LIMIT
 
     def get_has_password(self, obj) -> bool:
