@@ -33,7 +33,7 @@
 | **Framework** | Django 5.1 + Django REST Framework 3.15 |
 | **Database** | PostgreSQL (production), SQLite fallback for local dev |
 | **Authentication** | JWT via `djangorestframework-simplejwt` 5.3 + Google ID-token verification via `google-auth` 2 |
-| **AI** | Claude (`claude-sonnet-4`) via the official Anthropic Python SDK (`anthropic` 0.30) for food-label analysis |
+| **AI** | Claude (`claude-sonnet-5-5`) via the official Anthropic Python SDK (`anthropic` 0.30) for food-label analysis |
 | **Image storage** | Cloudinary (`django-cloudinary-storage`) for recipe and avatar images |
 | **Payments** | Stripe (hosted checkout + signed webhooks) |
 | **API docs** | OpenAPI 3 schema + Swagger UI + ReDoc via `drf-spectacular` 0.29 |

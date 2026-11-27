@@ -21,6 +21,8 @@ _IMAGE_SIGNATURES = {
     "image/png": b"\x89PNG\r\n\x1a\n",
 }
 
+SCAN_MODEL = "claude-sonnet-5-5"
+
 _FALLBACK_ANALYSIS_TEXT = "Servicio de análisis no disponible. Intentá de nuevo."
 
 # Actionable Spanish copy per unreadable cause. Used to guarantee an
@@ -319,7 +321,7 @@ def analyze_scan_image(
     try:
         client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=30.0)
         response = client.messages.create(
-            model="claude-sonnet-4-20250514",
+            model=SCAN_MODEL,
             max_tokens=1024,
             system=system_prompt,
             messages=[
