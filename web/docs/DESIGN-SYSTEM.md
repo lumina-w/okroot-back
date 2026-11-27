@@ -314,11 +314,11 @@ Fuera del alcance del rediseño: `/terms` y `/privacy`. Solo heredan tokens y ti
 
 1. Bloque `@theme` de `src/styles/globals.css` reemplazado por los tokens de `docs/design-system/theme.css` (con alias legados, ver §3). Estado: **hecho**.
 2. Fuentes autoalojadas (Bricolage `400..800`, Jakarta `400..800`). Estado: **hecho**.
-3. Find & replace de tokens: `--color-violet` → `--color-primary`, `--color-deep` → `--color-ink`/`--color-accent`, `--color-lavender` → `--color-violet-soft`, `border-hairline` → `border` 1px `--color-line`. Estado: **pantallas migradas**; quedan usos en `Terms`/`Privacy` y componentes menores.
+3. Find & replace de tokens: `--color-violet` → `--color-primary`, `--color-deep` → `--color-ink`/`--color-accent`, `--color-lavender` → `--color-violet-soft`, `border-hairline` → `border` 1px `--color-line`. Estado: **hecho**.
 4. `Header.tsx` oscuro eliminado a favor del top bar + `Header` de contenido. Estado: **hecho**.
-5. Copy de `vos` a `tú` y `Root` → `OKroot`. Estado: **hecho en las pantallas migradas**. Revisar `usePageTitle`, `index.html` y `Terms`/`Privacy`.
+5. Copy de `vos` a `tú` y `Root` → `OKroot`. Estado: **hecho en las pantallas migradas**. Revisar `Terms`/`Privacy`.
 6. Marcar `.claude/skills/root-design/` como obsoleto. Estado: **hecho**.
-7. Quitar los alias legados de `globals.css` cuando ningún archivo los use.
+7. Quitar los alias legados de `globals.css`. Estado: **hecho**.
 
 ---
 
@@ -333,6 +333,7 @@ Fuera del alcance del rediseño: `/terms` y `/privacy`. Solo heredan tokens y ti
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 2.0 | 2026-11-27 | Reorganización de `src/shared/ui/` en `atoms/`, `molecules/` y `organisms/` (manteniendo el barrel `index.ts`), organismo `BarChart` compartido para `WeeklyChart` y `GlycemicWidget`, unificación de estilos de veredicto en `shared/lib/verdictTheme.ts`, migración de `UpgradePrompt` sobre `Sheet` y eliminación de alias/tokens legados de Root v1.0 |
 | 2.0 | 2026-11-17 | Pantalla "Crea tu contraseña." (layout de login: BrandMark, título auth, dos `PasswordInput`, CTA lg con flecha, "Cerrar sesión" ghost). Perfil: botón `danger-outline` "Eliminar cuenta" bajo "Cerrar sesión", que abre un `Sheet` con lo que se borra, los 30 días de gracia, la renovación de Pro, contraseña y CTA `danger-outline`. Login: `Alert` info con la fecha de eliminación |
 | 2.0 | 2026-11-17 | App nativa (Capacitor): botón "Continuar con Apple" en iOS, botón propio de Google en la app, sin tab Pro, sin ProBanner, modal de límite sin CTA de compra y footer de login sin "Sin App Store" |
 | 2.0 | 2026-09-30 | Bottom nav siempre visible con sesión iniciada (también en detalles, Términos, Privacidad y 404), salvo Perfil y auth/onboarding. Se mueve de `MainLayout` a `PhoneFrame` (#60) |

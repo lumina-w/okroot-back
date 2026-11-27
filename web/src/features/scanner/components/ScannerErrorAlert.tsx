@@ -1,4 +1,4 @@
-import { Alert } from "@/shared/ui/Alert";
+import { Alert } from "@/shared/ui";
 
 interface ScannerErrorAlertProps {
   message: string;

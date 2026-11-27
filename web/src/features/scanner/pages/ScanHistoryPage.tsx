@@ -6,47 +6,7 @@ import { Skeleton, Button, Alert } from "@/shared/ui";
 import { useScanHistory } from "@/features/scanner/hooks/useScanHistory";
 import { formatRecentDate } from "@/features/scanner/lib/formatRecentDate";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
-import type { ScanVerdict } from "@/features/scanner/types/scanner";
-
-interface VerdictStyle {
-  bg: string;
-  fg: string;
-  mark: string;
-  label: string;
-}
-
-const VERDICT_STYLE: Record<ScanVerdict, VerdictStyle> = {
-  ok: {
-    bg: "var(--color-ok-bg)",
-    fg: "var(--color-ok)",
-    mark: "✓",
-    label: "Apto",
-  },
-  caution: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-    mark: "!",
-    label: "Cuidado",
-  },
-  no: {
-    bg: "var(--color-no-bg)",
-    fg: "var(--color-no)",
-    mark: "✕",
-    label: "No apto",
-  },
-  needs_complement: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-    mark: "!",
-    label: "Cuidado",
-  },
-  unknown: {
-    bg: "var(--color-cream-deep)",
-    fg: "var(--color-muted)",
-    mark: "?",
-    label: "Sin datos",
-  },
-};
+import { getVerdictTheme } from "@/shared/lib/verdictTheme";
 
 export default function ScanHistoryPage() {
   usePageTitle("Historial de escaneos");
@@ -121,7 +81,7 @@ export default function ScanHistoryPage() {
 
         <div className="flex flex-col gap-2.5">
           {scans.map((s) => {
-            const cfg = VERDICT_STYLE[s.verdict] ?? VERDICT_STYLE.unknown;
+            const cfg = getVerdictTheme(s.verdict);
             const name = s.productName?.trim() || "Producto sin nombre";
             return (
               <article

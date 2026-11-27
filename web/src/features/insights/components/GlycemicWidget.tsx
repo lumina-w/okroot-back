@@ -1,3 +1,5 @@
+import { shortWeekdayLabel } from "@/shared/lib/dateUtils";
+import { BarChart, type BarChartItem } from "@/shared/ui";
 import {
   getClassificationColor,
   type GlycemicSummary,
@@ -34,11 +36,6 @@ const LABEL_ES: Record<"low" | "medium" | "high", string> = {
   high: "Alta",
 };
 
-function dayLabel(date: string): string {
-  const d = new Date(`${date}T00:00:00`);
-  return ["D", "L", "M", "M", "J", "V", "S"][d.getDay()];
-}
-
 const TITLE = "m-0 font-display text-card font-bold text-ink";
 const SHELL =
   "flex flex-col gap-3.5 rounded-card border border-line bg-white p-5";
@@ -58,6 +55,16 @@ export function GlycemicWidget({ glycemic }: GlycemicWidgetProps) {
   }
 
   const maxGl = Math.max(...glycemic.days.map((d) => d.estimatedGl), 1);
+  const items: BarChartItem[] = glycemic.days.map((d) => ({
+    id: d.date,
+    label: shortWeekdayLabel(d.date),
+    heightPct: Math.max(6, Math.round((d.estimatedGl / maxGl) * 100)),
+    ariaLabel: `${d.date}: GL ${d.estimatedGl.toFixed(0)}, clasificación ${d.classification}`,
+    barClassName: "rounded-lg",
+    barStyle: {
+      background: COLOR[getClassificationColor(d.classification)].solid,
+    },
+  }));
 
   return (
     <div className={SHELL}>
@@ -84,35 +91,15 @@ export function GlycemicWidget({ glycemic }: GlycemicWidgetProps) {
         </p>
       )}
 
-      <div
+      <BarChart
+        items={items}
         role="list"
-        aria-label="Carga glucémica por día"
-        className="grid h-[90px] items-end gap-2"
-        style={{
-          gridTemplateColumns: `repeat(${glycemic.days.length}, minmax(0, 1fr))`,
-        }}
-      >
-        {glycemic.days.map((d) => {
-          const color = COLOR[getClassificationColor(d.classification)].solid;
-          const h = Math.max(6, Math.round((d.estimatedGl / maxGl) * 100));
-          return (
-            <div
-              key={d.date}
-              role="listitem"
-              className="flex h-full flex-col items-center justify-end gap-1.5"
-            >
-              <div
-                style={{ height: `${h}%`, background: color }}
-                className="w-full rounded-lg"
-                aria-label={`${d.date}: GL ${d.estimatedGl.toFixed(0)}, clasificación ${d.classification}`}
-              />
-              <span className="font-sans text-nav font-semibold text-muted">
-                {dayLabel(d.date)}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+        ariaLabel="Carga glucémica por día"
+        heightClassName="h-[90px]"
+        labelsInsideColumn
+        columnClassName="flex h-full flex-col items-center justify-end gap-1.5"
+        labelClassName="font-sans text-nav font-semibold text-muted"
+      />
 
       <div className="flex gap-3.5 font-sans text-micro font-normal normal-case tracking-normal text-muted">
         {(["green", "yellow", "red"] as const).map((k, i) => (

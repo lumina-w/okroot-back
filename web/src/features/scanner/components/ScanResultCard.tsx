@@ -1,14 +1,12 @@
 import { Button } from "@/shared/ui";
+import { getVerdictTheme } from "@/shared/lib/verdictTheme";
 import { MacrosGrid } from "@/features/scanner/components/MacrosGrid";
 import {
   buildConditionRows,
   ROW_MARK,
   type ActiveConditions,
 } from "@/features/scanner/lib/conditionRows";
-import type {
-  ScanResultDomain,
-  ScanVerdict,
-} from "@/features/scanner/types/scanner";
+import type { ScanResultDomain } from "@/features/scanner/types/scanner";
 
 /**
  * Shown when the verdict is `unknown` but the backend didn't return a concrete
@@ -16,46 +14,6 @@ import type {
  */
 const UNKNOWN_FALLBACK =
   "No pudimos leer la etiqueta con claridad. Suele pasar por foto borrosa, poca luz, reflejos sobre el envase o texto cortado. Vuelve a intentar enfocando la lista de ingredientes con buena iluminación.";
-
-interface VerdictStyle {
-  bg: string;
-  fg: string;
-  eyebrow: string;
-  big: string;
-}
-
-const VERDICT_STYLE: Record<ScanVerdict, VerdictStyle> = {
-  ok: {
-    bg: "var(--color-ok-bg)",
-    fg: "var(--color-ok)",
-    eyebrow: "Seguro para ti",
-    big: "Sí",
-  },
-  caution: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-    eyebrow: "Con cuidado",
-    big: "Ojo",
-  },
-  no: {
-    bg: "var(--color-no-bg)",
-    fg: "var(--color-no)",
-    eyebrow: "No apto para ti",
-    big: "No",
-  },
-  needs_complement: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-    eyebrow: "Con cuidado",
-    big: "Ojo",
-  },
-  unknown: {
-    bg: "var(--color-cream-deep)",
-    fg: "var(--color-muted)",
-    eyebrow: "Sin información",
-    big: "?",
-  },
-};
 
 interface ScanResultCardProps {
   result: ScanResultDomain;
@@ -69,7 +27,7 @@ export function ScanResultCard({
   onRescan,
   conditions = {},
 }: ScanResultCardProps) {
-  const cfg = VERDICT_STYLE[result.verdict] ?? VERDICT_STYLE.unknown;
+  const cfg = getVerdictTheme(result.verdict);
   const rows = buildConditionRows(result, conditions);
   const summary =
     result.analysisText?.trim() ||

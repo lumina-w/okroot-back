@@ -87,30 +87,6 @@
   --color-no: #b23b3b;
   --color-no-bg: #fbeded;
 
-  /* ── Legacy aliases (remove in the cleanup phase) ── */
-  --color-violet: var(--color-primary);
-  --color-deep: var(--color-accent);
-  --color-purple: var(--color-accent);
-  --color-purple-ink: var(--color-accent);
-  --color-lavender: var(--color-violet-soft);
-  --color-mist: var(--color-violet-mist);
-  --color-neutral: var(--color-cream);
-  --color-stone: var(--color-cream-warm);
-  --color-honey: var(--color-faint);
-  --color-text: var(--color-ink);
-  --color-border: var(--color-line);
-  --color-cream-edge: #ebe5d9;
-  --color-ok-text: var(--color-ok);
-  --color-no-text: var(--color-no);
-  --color-danger: var(--color-no);
-  --color-danger-solid: #c44a4a;
-  --color-deep-20: rgb(88 28 135 / 0.2);
-  --color-deep-90: rgb(88 28 135 / 0.9);
-  --color-violet-20: rgb(148 51 234 / 0.2);
-  --color-violet-30: rgb(148 51 234 / 0.3);
-  --color-cream-60: rgb(250 248 245 / 0.6);
-  --color-cream-80: rgb(250 248 245 / 0.8);
-
   /* ── Typography ──────────────────────────────── */
   --ff-display:
     "Bricolage Grotesque", "Bricolage Grotesque Fallback", sans-serif;
@@ -327,7 +303,7 @@
         )
         no-repeat,
       var(--color-cream);
-    color: var(--color-text);
+    color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
@@ -348,7 +324,7 @@
   }
 
   a {
-    color: var(--color-violet);
+    color: var(--color-primary);
     text-decoration: none;
   }
 
@@ -412,17 +388,6 @@
   }
   .banner-top {
     top: var(--pro-banner-h);
-  }
-
-  /* Landing surfaces use a crisp 1px line. */
-  .border-hairline {
-    border: 1px solid var(--color-line);
-  }
-  .border-t-hairline {
-    border-top: 1px solid var(--color-line);
-  }
-  .border-b-hairline {
-    border-bottom: 1px solid var(--color-line);
   }
 
   /* Design system v2 gradients (the only ones allowed) */
@@ -496,42 +461,42 @@
     font-weight: 600;
     font-size: 20px;
     line-height: 1.15;
-    color: var(--color-text);
+    color: var(--color-ink);
   }
   .t-display-sm {
     font-family: var(--font-display);
     font-weight: 600;
     font-size: 16px;
     line-height: 1.15;
-    color: var(--color-text);
+    color: var(--color-ink);
   }
   .t-data-lg {
     font-family: var(--font-display);
     font-weight: 600;
     font-size: 24px;
     line-height: 1.25;
-    color: var(--color-purple-ink);
+    color: var(--color-accent);
   }
   .t-data-md {
     font-family: var(--font-display);
     font-weight: 600;
     font-size: 18px;
     line-height: 1.25;
-    color: var(--color-purple-ink);
+    color: var(--color-accent);
   }
   .t-body-md {
     font-family: var(--font-sans);
     font-weight: 400;
     font-size: 14px;
     line-height: 1.5;
-    color: var(--color-text);
+    color: var(--color-ink);
   }
   .t-body-sm {
     font-family: var(--font-sans);
     font-weight: 400;
     font-size: 13px;
     line-height: 1.5;
-    color: var(--color-text);
+    color: var(--color-ink);
   }
   .t-caption {
     font-family: var(--font-sans);

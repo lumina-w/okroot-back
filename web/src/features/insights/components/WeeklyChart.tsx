@@ -1,14 +1,10 @@
-import { todayIsoDate } from "@/shared/lib/dateUtils";
+import { shortWeekdayLabel, todayIsoDate } from "@/shared/lib/dateUtils";
+import { BarChart, type BarChartItem } from "@/shared/ui";
 import type { WeeklyDay } from "@/features/insights/types/insights";
 
 interface WeeklyChartProps {
   days: WeeklyDay[];
   calorieTarget?: number;
-}
-
-function dayLabel(date: string): string {
-  const d = new Date(`${date}T00:00:00`);
-  return ["D", "L", "M", "M", "J", "V", "S"][d.getDay()];
 }
 
 /** Bar chart of calories per day with a dashed goal line. */
@@ -29,6 +25,24 @@ export function WeeklyChart({ days, calorieTarget = 2000 }: WeeklyChartProps) {
   );
   const targetPct = (calorieTarget / max) * 100;
 
+  const items: BarChartItem[] = days.map((d) => {
+    const isToday = d.date === today;
+    const over = d.totalCalories > calorieTarget;
+    return {
+      id: d.date,
+      label: shortWeekdayLabel(d.date),
+      heightPct: Math.max(6, Math.round((d.totalCalories / max) * 100)),
+      ariaLabel: `${d.date}: ${Math.round(d.totalCalories)} kcal`,
+      barClassName: `box-border rounded-[10px] border transition-[height] duration-300 ${
+        isToday
+          ? "border-primary bg-violet-mist"
+          : over
+            ? "border-transparent bg-caution-bar"
+            : "border-transparent bg-primary"
+      }`,
+    };
+  });
+
   return (
     <div className="flex flex-col gap-3.5 rounded-card border border-line bg-white p-5">
       <div className="flex items-baseline justify-between">
@@ -40,60 +54,12 @@ export function WeeklyChart({ days, calorieTarget = 2000 }: WeeklyChartProps) {
         </span>
       </div>
 
-      <div
-        role="img"
-        aria-label="Gráfico semanal de calorías por día"
-        className="relative grid h-[150px] items-end gap-2"
-        style={{
-          gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
-        }}
-      >
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 border-t-[1.5px] border-dashed border-violet-line"
-          style={{ bottom: `${targetPct}%` }}
-        />
-        {days.map((d) => {
-          const isToday = d.date === today;
-          const over = d.totalCalories > calorieTarget;
-          const h = Math.max(6, Math.round((d.totalCalories / max) * 100));
-          return (
-            <div
-              key={d.date}
-              className="flex h-full flex-col items-center justify-end"
-            >
-              <div
-                className={`box-border w-full rounded-[10px] border transition-[height] duration-300 ${
-                  isToday
-                    ? "border-primary bg-violet-mist"
-                    : over
-                      ? "border-transparent bg-caution-bar"
-                      : "border-transparent bg-primary"
-                }`}
-                style={{ height: `${h}%` }}
-                aria-label={`${d.date}: ${Math.round(d.totalCalories)} kcal`}
-              />
-            </div>
-          );
-        })}
-      </div>
-
-      <div
-        className="grid gap-2"
-        style={{
-          gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
-        }}
-        aria-hidden="true"
-      >
-        {days.map((d) => (
-          <span
-            key={d.date}
-            className="text-center font-sans text-micro font-semibold leading-none tracking-normal text-muted"
-          >
-            {dayLabel(d.date)}
-          </span>
-        ))}
-      </div>
+      <BarChart
+        items={items}
+        ariaLabel="Gráfico semanal de calorías por día"
+        heightClassName="h-[150px]"
+        dashedLinePct={targetPct}
+      />
     </div>
   );
 }

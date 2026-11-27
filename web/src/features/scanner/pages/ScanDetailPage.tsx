@@ -10,10 +10,8 @@ import {
 } from "@/features/scanner/lib/conditionRows";
 import { useAuthStore } from "@/features/auth/stores/auth";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
-import type {
-  ScanRiskLevel,
-  ScanVerdict,
-} from "@/features/scanner/types/scanner";
+import { getVerdictTheme } from "@/shared/lib/verdictTheme";
+import type { ScanRiskLevel } from "@/features/scanner/types/scanner";
 
 const RISK_LABEL: Record<ScanRiskLevel, string> = {
   safe: "Seguro",
@@ -21,17 +19,6 @@ const RISK_LABEL: Record<ScanRiskLevel, string> = {
   contains: "Contiene",
   needs_complement: "Requiere complemento",
   unknown: "Sin determinar",
-};
-
-const CHIP_TONE: Record<ScanVerdict, { bg: string; fg: string }> = {
-  ok: { bg: "var(--color-ok-bg)", fg: "var(--color-ok)" },
-  caution: { bg: "var(--color-caution-bg)", fg: "var(--color-caution)" },
-  no: { bg: "var(--color-no-bg)", fg: "var(--color-no)" },
-  needs_complement: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-  },
-  unknown: { bg: "var(--color-cream-deep)", fg: "var(--color-muted)" },
 };
 
 function formatDate(iso?: string): string {
@@ -78,7 +65,7 @@ export default function ScanDetailPage() {
     );
   }
 
-  const tone = CHIP_TONE[scan.verdict] ?? CHIP_TONE.unknown;
+  const tone = getVerdictTheme(scan.verdict);
   const rows = buildConditionRows(scan, {
     celiac: user?.isCeliaca,
     diabetes: user?.isDiabetica,

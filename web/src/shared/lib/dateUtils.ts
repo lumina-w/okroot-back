@@ -26,3 +26,11 @@ export function addDaysIso(iso: string, days: number): string {
 export function isCurrentWeek(iso: string): boolean {
   return mondayOfIso(iso) === mondayOfIso();
 }
+
+const SHORT_WEEKDAYS = ["D", "L", "M", "M", "J", "V", "S"] as const;
+
+/** Single-letter Spanish weekday initial (D..S) for an ISO date string. */
+export function shortWeekdayLabel(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  return SHORT_WEEKDAYS[d.getDay()];
+}

@@ -2,36 +2,8 @@ import { Link } from "react-router-dom";
 
 import { formatRecentDate } from "@/features/scanner/lib/formatRecentDate";
 import { VerdictBadge } from "@/features/scanner/components/VerdictBadge";
-import type {
-  ScanResultDomain,
-  ScanVerdict,
-} from "@/features/scanner/types/scanner";
-
-interface TileStyle {
-  bg: string;
-  fg: string;
-  mark: string;
-}
-
-const TILE: Record<ScanVerdict, TileStyle> = {
-  ok: { bg: "var(--color-ok-bg)", fg: "var(--color-ok)", mark: "✓" },
-  caution: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-    mark: "!",
-  },
-  no: { bg: "var(--color-no-bg)", fg: "var(--color-no)", mark: "✕" },
-  needs_complement: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-    mark: "!",
-  },
-  unknown: {
-    bg: "var(--color-cream-deep)",
-    fg: "var(--color-muted)",
-    mark: "?",
-  },
-};
+import { getVerdictTheme } from "@/shared/lib/verdictTheme";
+import type { ScanResultDomain } from "@/features/scanner/types/scanner";
 
 interface RecentScansProps {
   scans: ScanResultDomain[];
@@ -62,7 +34,7 @@ export function RecentScans({ scans }: RecentScansProps) {
       </div>
       <ul className="m-0 list-none overflow-hidden rounded-card border border-line bg-white p-0">
         {scans.map((s, i) => {
-          const tile = TILE[s.verdict] ?? TILE.unknown;
+          const tile = getVerdictTheme(s.verdict);
           return (
             <li key={s.id}>
               <Link
