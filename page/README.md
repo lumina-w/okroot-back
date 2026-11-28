@@ -71,6 +71,11 @@ antes del deploy. No las definas en Preview: stg no tiene base de datos.
 
 ## Pendientes
 
+- **Fuente única de verdad para recetas (`okroot-back` + `okroot-page`):**
+  - Reemplazar los `.md` locales (`src/content/recetas/*.md`) consumiendo en **build-time** (`astro build` en [content.config.ts](src/content.config.ts)) el endpoint público de solo lectura de `okroot-back` (`GET /api/recipes/public/`).
+  - Todas las recetas deben estar libres de gluten, lactosa y azúcar añadida.
+  - **App (`okroot-front`):** filtra las recetas según la condición del usuario (`is_celiaca`, `is_diabetica`, `is_lactosa`).
+  - **Landing (`okroot-page`):** muestra las recetas agrupadas únicamente por tipo (`Desayuno`, `Almuerzo`, `Cena`, `Snack`, `Postre`, `Bebida`), sin filtrar por condición.
 - Mockups de recetas / dashboard usan datos de muestra (marcados con `TODO`).
 - Textos legales (`src/pages/privacidad.astro`, `terminos.astro`,
   `habeas-data.astro`, `cookies.astro`) son preliminares.
