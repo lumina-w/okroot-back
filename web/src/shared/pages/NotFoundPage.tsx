@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { Home } from "lucide-react";
 import { Button } from "@/shared/ui";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 
@@ -17,7 +18,12 @@ export default function NotFoundPage() {
       <p className="m-0 font-sans text-body text-muted">
         Puede que la hayan movido.
       </p>
-      <Button onClick={() => navigate("/")} fullWidth={false} className="px-6">
+      <Button
+        onClick={() => navigate("/")}
+        fullWidth={false}
+        className="px-6"
+        icon={<Home size={18} strokeWidth={1.8} aria-hidden="true" />}
+      >
         Volver al inicio
       </Button>
     </div>

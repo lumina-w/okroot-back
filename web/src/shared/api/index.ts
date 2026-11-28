@@ -14,3 +14,4 @@ export {
 export type { JWTPayload, NormalizedError } from "@/shared/api/client";
 
 export { initAuthBridge } from "@/shared/api/authBridge";
+export { formatApiError } from "@/shared/api/errorMessage";

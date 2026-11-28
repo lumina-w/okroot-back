@@ -45,7 +45,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           aria-describedby={describedBy}
           className={cn(
             compact
-              ? "w-full h-[46px] px-2.5 rounded-[14px] bg-white"
+              ? "w-full h-[46px] px-2.5 rounded-input bg-white"
               : "w-full h-[52px] px-4 rounded-input bg-white",
             "font-sans text-body text-ink",
             "border-2 border-line-strong outline-none",

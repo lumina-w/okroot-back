@@ -15,7 +15,7 @@ const BASE_TABS = [
   { to: "/scanner", label: "Escáner", Icon: ScanLine },
   { to: "/diary", label: "Diario", Icon: BookOpen },
   { to: "/recipes", label: "Recetas", Icon: ChefHat },
-  { to: "/insights", label: "Insights", Icon: BarChart3 },
+  { to: "/insights", label: "Semana", Icon: BarChart3 },
 ] as const;
 
 const MARKET_TAB = {
@@ -39,8 +39,8 @@ export function BottomNav() {
       aria-label="Navegación principal"
       className={cn(
         "fixed inset-x-3 bottom-[22px] z-30 mx-auto max-w-[calc(28rem-24px)]",
-        "h-[70px] rounded-select border border-line px-1 shadow-nav",
-        "bg-[rgb(250_248_245_/_0.88)] backdrop-blur-[12px]",
+        "h-[70px] rounded-select px-1 shadow-nav",
+        "bg-cream/90 backdrop-blur-[12px]",
         "grid",
         tabs.length === 5 ? "grid-cols-5" : "grid-cols-4",
       )}

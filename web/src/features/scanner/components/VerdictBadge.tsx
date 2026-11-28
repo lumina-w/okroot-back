@@ -1,3 +1,4 @@
+import { Pill, type PillVariant } from "@/shared/ui";
 import { getVerdictTheme } from "@/shared/lib/verdictTheme";
 import type { ScanVerdict } from "@/features/scanner/types/scanner";
 
@@ -5,17 +6,25 @@ interface VerdictBadgeProps {
   verdict: ScanVerdict;
 }
 
-/** Small state pill (mark + label). */
+const VERDICT_TO_PILL: Record<ScanVerdict, PillVariant> = {
+  ok: "ok",
+  caution: "caution",
+  needs_complement: "caution",
+  no: "no",
+  unknown: "warning",
+};
+
+/** Small state pill (mark + label) built on the design-system `Pill` atom. */
 export function VerdictBadge({ verdict }: VerdictBadgeProps) {
   const cfg = getVerdictTheme(verdict);
 
   return (
-    <span
-      className="inline-flex items-center gap-1 rounded-full px-3 py-[5px] font-sans text-label font-bold"
-      style={{ background: cfg.bg, color: cfg.fg }}
+    <Pill
+      variant={VERDICT_TO_PILL[verdict] ?? "warning"}
+      icon={cfg.mark}
+      className="font-bold"
     >
-      <span aria-hidden="true">{cfg.mark}</span>
       {cfg.label}
-    </span>
+    </Pill>
   );
 }

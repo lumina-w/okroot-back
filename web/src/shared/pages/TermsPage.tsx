@@ -1,16 +1,21 @@
-import { BackButton } from "@/shared/ui";
+import { BackButton, StickyBar } from "@/shared/ui";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 
 export default function TermsPage() {
   usePageTitle("Términos y condiciones");
   return (
     <div className="screen min-h-dvh bg-cream banner-pt pb-[120px]">
-      <div className="sticky banner-top z-20 bg-cream px-6 py-4 flex items-center gap-3 border-b border-line">
-        <BackButton label="Volver" />
-        <h1 className="font-display font-semibold text-display-sm text-ink m-0">
-          Términos y condiciones
-        </h1>
-      </div>
+      <StickyBar
+        className="banner-top px-4 py-2.5"
+        left={
+          <>
+            <BackButton label="Volver" />
+            <h1 className="font-display font-semibold text-display-sm text-ink m-0">
+              Términos y condiciones
+            </h1>
+          </>
+        }
+      />
 
       <article
         className="px-6 py-6 flex flex-col gap-5 font-sans text-body-md text-ink leading-[1.65]"

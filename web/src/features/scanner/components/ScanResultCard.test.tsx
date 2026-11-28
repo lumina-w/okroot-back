@@ -52,8 +52,8 @@ describe("ScanResultCard", () => {
         onRescan={vi.fn()}
       />,
     );
-    expect(screen.getByText("celiac")).toBeDefined();
-    expect(screen.getByText("lactosa")).toBeDefined();
+    expect(screen.getByText("Celiaquía")).toBeDefined();
+    expect(screen.getByText("Intolerancia a la lactosa")).toBeDefined();
   });
 
   it("shows the cross-contamination warning when present", () => {
@@ -85,13 +85,72 @@ describe("ScanResultCard", () => {
       <ScanResultCard
         result={makeResult({
           hiddenIngredients: ["trazas de soja"],
+          ingredientDetails: [
+            {
+              ingredient: "trazas de soja",
+              condition: "Celiaquía",
+              why: "Riesgo de contaminación cruzada con trigo en planta.",
+              detectedAs: "Advertencia 'Puede contener derivados de soja y trigo' al pie de la etiqueta.",
+            },
+          ],
           suggestedComplements: ["arroz integral"],
         })}
         onRescan={vi.fn()}
       />,
     );
-    expect(screen.getByText("trazas de soja")).toBeDefined();
+    expect(screen.getAllByText("trazas de soja").length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByText(/Riesgo de contaminación cruzada con trigo/),
+    ).toBeDefined();
+    expect(
+      screen.getByText(/Puede contener derivados de soja y trigo/),
+    ).toBeDefined();
     expect(screen.getByText("arroz integral")).toBeDefined();
+  });
+
+  it("renders Claude's structured conditionEvaluations and complementDetails directly", () => {
+    render(
+      <ScanResultCard
+        result={makeResult({
+          verdict: "needs_complement",
+          riskLevel: "needs_complement",
+          conditionEvaluations: [
+            {
+              condition: "celiac",
+              state: "ok",
+              detail: "Libre de TACC verificado en el envase.",
+            },
+            {
+              condition: "lactose",
+              state: "ok",
+              detail: "Sin leche ni derivados lácteos declarados.",
+            },
+            {
+              condition: "diabetes",
+              state: "caution",
+              detail: "26 g de carbohidratos rápidos con solo 0,5 g de fibra.",
+            },
+          ],
+          complementDetails: [
+            {
+              complement: "Aguacate · 1/4 unidad",
+              why: "Aporta grasa monoinsaturada y fibra que modulan la curva de glucosa.",
+            },
+          ],
+        })}
+        onRescan={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText("Libre de TACC verificado en el envase."),
+    ).toBeDefined();
+    expect(
+      screen.getByText("Sin leche ni derivados lácteos declarados."),
+    ).toBeDefined();
+    expect(screen.getByText("Aguacate · 1/4 unidad")).toBeDefined();
+    expect(
+      screen.getByText(/Aporta grasa monoinsaturada y fibra/),
+    ).toBeDefined();
   });
 
   it("calls onRescan when 'Nuevo escaneo' is clicked", () => {

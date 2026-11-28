@@ -149,11 +149,11 @@
 
   /* ── Radius ──────────────────────────────────── */
   --radius-check: 8px;
-  --radius-tile: 12px;
+  --radius-tile: 16px;
   --radius-input: 16px;
-  --radius-select: 20px;
-  --radius-card: 24px;
-  --radius-hero: 28px;
+  --radius-select: 16px;
+  --radius-card: 16px;
+  --radius-hero: 16px;
   --radius-full: 9999px;
   /* Legacy radius scale */
   --radius: 8px;
@@ -423,6 +423,51 @@
   /* Button press */
   .press\:scale-down:active {
     transform: scale(0.98);
+  }
+
+  /* Global OKroot typewriter loader */
+  @keyframes okroot-write-letter {
+    0% {
+      opacity: 0;
+      transform: translateY(3px) scale(0.9);
+    }
+    14%,
+    80% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    94%,
+    100% {
+      opacity: 0;
+      transform: translateY(-1px) scale(0.96);
+    }
+  }
+  @keyframes okroot-write-cursor {
+    0%,
+    49% {
+      opacity: 1;
+    }
+    50%,
+    100% {
+      opacity: 0;
+    }
+  }
+  .okroot-write-letter {
+    opacity: 0;
+    animation: okroot-write-letter 1.05s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .okroot-write-cursor {
+    animation: okroot-write-cursor 0.55s steps(1, end) infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .okroot-write-letter {
+      animation: none;
+      opacity: 1;
+      transform: none;
+    }
+    .okroot-write-cursor {
+      display: none;
+    }
   }
 
   /* Screen shell */

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Upload } from "lucide-react";
 
-import { BackButton, Spinner, Alert } from "@/shared/ui";
+import { BackButton, Spinner, Alert, ConfirmSheet, StickyBar } from "@/shared/ui";
 import { ShoppingListItem } from "@/features/shopping/components/ShoppingListItem";
 import { AddItemForm } from "@/features/shopping/components/AddItemForm";
 import { useShoppingItems } from "@/features/shopping/hooks/useShoppingItems";
@@ -24,6 +24,22 @@ export default function ShoppingList() {
   } = useShoppingItems();
 
   const [addOpen, setAddOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await removeItem(pendingDelete.id);
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const errMsg =
     isError && error && isApiError(error)
@@ -36,8 +52,8 @@ export default function ShoppingList() {
 
   return (
     <div className="screen min-h-dvh pb-[120px]">
-      <div className="flex flex-col gap-4 px-5 pt-14">
-        <BackButton label="Volver" className="self-start" />
+      <StickyBar left={<BackButton label="Volver" />} />
+      <div className="flex flex-col gap-4 px-5 pt-3">
 
         <h1 className="m-0 font-display text-title-detail font-extrabold text-ink">
           Mi lista
@@ -104,12 +120,27 @@ export default function ShoppingList() {
                 item={item}
                 onToggleChecked={(id) => void toggleChecked(id)}
                 onUpdateQuantity={(id, q) => void updateQuantity(id, q)}
-                onRemove={(id) => void removeItem(id)}
+                onRemove={(id) =>
+                  setPendingDelete({ id, name: item.name })
+                }
               />
             ))}
           </ul>
         )}
       </div>
+
+      <ConfirmSheet
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title="¿Eliminar de la lista?"
+        description={`Se eliminará "${pendingDelete?.name ?? ""}" de tu lista de compras. Esta acción no se puede revertir.`}
+        confirmLabel={deleting ? "Eliminando…" : "Eliminar"}
+        destructive
+        isPending={deleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

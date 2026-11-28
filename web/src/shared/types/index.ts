@@ -22,11 +22,13 @@ export interface User {
   id: string | number;
   email: string;
   name: string;
+  avatarUrl?: string;
   /** Display labels, e.g. ['Celíaca', 'Diabética T2'] */
   conditions?: string[];
   /** Backend slugs, e.g. ['celiaca', 'diabetica'] */
   dietary_restrictions?: string[];
   tdee_override?: number | null;
+  birthDate?: string | null;
   age?: number | null;
   weight?: number | null;
   height?: number | null;

@@ -1,18 +1,7 @@
 import { forwardRef } from "react";
 import { cn } from "@/shared/lib/utils";
 
-export type ButtonVariant =
-  | "primary"
-  | "secondary"
-  | "soft"
-  | "dark"
-  | "danger-outline"
-  /** @deprecated alias of `secondary`. */
-  | "ghost"
-  /** @deprecated alias of `dark`. */
-  | "accent"
-  /** @deprecated alias of `danger-outline`. */
-  | "destructive";
+export type ButtonVariant = "primary" | "secondary" | "destructive";
 
 /** md = 52px (inline actions), lg = 56px (screen CTA). */
 export type ButtonSize = "md" | "lg";
@@ -22,24 +11,13 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   fullWidth?: boolean;
   icon?: React.ReactNode;
-  /** Where the icon sits relative to the label (default: start). */
-  iconPosition?: "start" | "end";
 }
-
-const SECONDARY =
-  "bg-white text-primary border border-line hover:text-accent hover:border-primary";
-const DARK = "bg-ink text-white hover:bg-ink-2";
-const DANGER_OUTLINE = "bg-white text-no border border-line hover:border-no";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary: "bg-primary text-white hover:bg-primary-hover shadow-cta",
-  secondary: SECONDARY,
-  soft: "bg-violet-soft text-primary hover:text-accent",
-  dark: DARK,
-  "danger-outline": DANGER_OUTLINE,
-  ghost: SECONDARY,
-  accent: DARK,
-  destructive: DANGER_OUTLINE,
+  secondary:
+    "bg-white text-primary border border-line hover:text-accent hover:border-primary",
+  destructive: "bg-no text-white hover:opacity-90",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -54,7 +32,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       size = "md",
       fullWidth = true,
       icon,
-      iconPosition = "start",
       children,
       className,
       disabled,
@@ -63,12 +40,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref,
   ) {
-    const iconNode = (
-      <span className="shrink-0" aria-hidden="true">
-        {icon}
-      </span>
-    );
-
     return (
       <button
         ref={ref}
@@ -76,7 +47,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={disabled}
         className={cn(
           "inline-flex items-center justify-center gap-2",
-          "font-sans font-semibold rounded-full",
+          "font-sans font-semibold rounded-input",
           SIZE_CLASSES[size],
           "transition-[transform,background-color,border-color,color,box-shadow,opacity] duration-200",
           "active:scale-[0.98]",
@@ -88,9 +59,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         )}
         {...props}
       >
-        {icon && iconPosition === "start" && iconNode}
+        {icon && (
+          <span className="shrink-0" aria-hidden="true">
+            {icon}
+          </span>
+        )}
         {children}
-        {icon && iconPosition === "end" && iconNode}
       </button>
     );
   },

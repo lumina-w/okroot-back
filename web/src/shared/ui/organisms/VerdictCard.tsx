@@ -1,3 +1,4 @@
+import { Bookmark, RotateCcw } from "lucide-react";
 import { Button } from "../atoms/Button";
 import { getVerdictTheme } from "@/shared/lib/verdictTheme";
 import type { ScanResult } from "@/shared/types";
@@ -128,19 +129,26 @@ export function VerdictCard({ data, onSave, onRescan }: VerdictCardProps) {
         )}
 
         <div className="flex gap-2.5">
-          {onSave && (
-            <Button variant="primary" onClick={onSave} className="flex-1">
-              Guardar al diario
-            </Button>
-          )}
           <Button
             variant={onSave ? "secondary" : "primary"}
             onClick={onRescan}
             fullWidth={!onSave}
+            className={onSave ? "flex-1" : undefined}
             aria-label="Escanear otro producto"
+            icon={<RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />}
           >
             Nuevo escaneo
           </Button>
+          {onSave && (
+            <Button
+              variant="primary"
+              onClick={onSave}
+              className="flex-1"
+              icon={<Bookmark size={18} strokeWidth={1.8} aria-hidden="true" />}
+            >
+              Guardar al diario
+            </Button>
+          )}
         </div>
 
         <p className="font-sans text-micro leading-normal text-faint m-0 normal-case tracking-normal">

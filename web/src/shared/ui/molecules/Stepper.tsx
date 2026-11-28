@@ -10,7 +10,7 @@ interface StepperProps {
 }
 
 const STEP_BUTTON =
-  "w-[34px] h-[34px] rounded-full grid place-items-center text-[18px] leading-none text-ink transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+  "w-[34px] h-[34px] rounded-input grid place-items-center text-[18px] leading-none text-ink transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
 /** Pill with border: `−` · value · `+`. */
 export function Stepper({
@@ -24,7 +24,7 @@ export function Stepper({
   return (
     <span
       className={cn(
-        "inline-flex items-center h-9 rounded-full border border-line bg-white",
+        "inline-flex items-center h-9 rounded-input border border-line bg-white",
         className,
       )}
     >

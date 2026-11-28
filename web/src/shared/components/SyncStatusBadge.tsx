@@ -70,7 +70,7 @@ export function SyncStatusBadge() {
 
   return (
     <div
-      className="mx-5 mt-3.5 flex items-center gap-2.5 rounded-input bg-ink px-3.5 py-2.5"
+      className="mx-5 mt-3.5 flex items-center gap-2.5 rounded-input bg-accent px-3.5 py-2.5"
       role="status"
       aria-live="polite"
     >

@@ -3,9 +3,9 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Check } from "lucide-react";
+import { ArrowLeft, Check, LogIn, Mail, RotateCcw } from "lucide-react";
 
-import { Alert, BackButton, Button, Input, PasswordInput } from "@/shared/ui";
+import { Alert, BackButton, Button, Input, PasswordInput, StickyBar } from "@/shared/ui";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { authApi } from "@/features/auth/api/authApi";
 import { isApiError } from "@/shared/api";
@@ -96,13 +96,20 @@ export default function ResetPasswordPage() {
   );
 
   return (
-    <div className="screen flex min-h-dvh flex-col gap-6 px-6 pb-8 pt-[60px]">
-      <BackButton to="/login" label="Volver" className="self-start" />
+    <div className="screen flex min-h-dvh flex-col gap-6 px-6 pb-8">
+      <StickyBar
+        className="mx-0"
+        left={<BackButton to="/login" label="Volver" />}
+      />
 
       {hasIncompleteLink ? (
         <div className="flex flex-col gap-5">
           <Alert>El enlace de recuperación está incompleto.</Alert>
-          <Button size="lg" onClick={() => navigate("/reset-password")}>
+          <Button
+            size="lg"
+            onClick={() => navigate("/reset-password")}
+            icon={<RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />}
+          >
             Solicitar otro enlace
           </Button>
         </div>
@@ -142,6 +149,7 @@ export default function ResetPasswordPage() {
               className="mt-2"
               disabled={isConfirmingRequest}
               aria-busy={isConfirmingRequest}
+              icon={<Check size={18} strokeWidth={1.8} aria-hidden="true" />}
             >
               {isConfirmingRequest ? "Guardando…" : "Guardar contraseña"}
             </Button>
@@ -160,7 +168,11 @@ export default function ResetPasswordPage() {
               Ya puedes iniciar sesión con tu contraseña nueva.
             </p>
           </div>
-          <Button size="lg" onClick={() => navigate("/login")}>
+          <Button
+            size="lg"
+            onClick={() => navigate("/login")}
+            icon={<LogIn size={18} strokeWidth={1.8} aria-hidden="true" />}
+          >
             Iniciar sesión
           </Button>
         </div>
@@ -196,6 +208,7 @@ export default function ResetPasswordPage() {
               size="lg"
               disabled={isRequesting}
               aria-busy={isRequesting}
+              icon={<Mail size={18} strokeWidth={1.8} aria-hidden="true" />}
             >
               {isRequesting ? "Enviando…" : "Enviar enlace"}
             </Button>
@@ -220,6 +233,7 @@ export default function ResetPasswordPage() {
             variant="secondary"
             size="lg"
             onClick={() => navigate("/login")}
+            icon={<ArrowLeft size={18} strokeWidth={1.8} aria-hidden="true" />}
           >
             Volver al inicio de sesión
           </Button>

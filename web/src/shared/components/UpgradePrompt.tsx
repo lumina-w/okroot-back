@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Crown } from "lucide-react";
+import { Check, Crown } from "lucide-react";
 
 import { Button, Sheet } from "@/shared/ui";
 import { purchasesEnabled } from "@/shared/lib/platform";
@@ -57,6 +57,7 @@ export function UpgradePrompt({
         <div className="flex flex-col gap-2">
           <Button
             variant="primary"
+            icon={<Crown size={18} strokeWidth={1.8} aria-hidden="true" />}
             onClick={() => {
               onClose();
               navigate("/upgrade");
@@ -73,7 +74,11 @@ export function UpgradePrompt({
           </button>
         </div>
       ) : (
-        <Button variant="primary" onClick={onClose}>
+        <Button
+          variant="primary"
+          onClick={onClose}
+          icon={<Check size={18} strokeWidth={1.8} aria-hidden="true" />}
+        >
           Entendido
         </Button>
       )}

@@ -1,6 +1,18 @@
+import { useState } from "react";
 import { useParams } from "react-router-dom";
+import { Camera, Maximize2 } from "lucide-react";
 
-import { BackButton, Spinner } from "@/shared/ui";
+import {
+  Alert,
+  BackButton,
+  Card,
+  Pill,
+  Sheet,
+  Spinner,
+  StickyBar,
+} from "@/shared/ui";
+import { ComplementRecommendationList } from "@/features/scanner/components/ComplementRecommendationList";
+import { IngredientExplanationList } from "@/features/scanner/components/IngredientExplanationList";
 import { MacrosGrid } from "@/features/scanner/components/MacrosGrid";
 import { VerdictBadge } from "@/features/scanner/components/VerdictBadge";
 import { useScanDetail } from "@/features/scanner/hooks/useScanDetail";
@@ -8,18 +20,12 @@ import {
   buildConditionRows,
   ROW_MARK,
 } from "@/features/scanner/lib/conditionRows";
+import {
+  formatScanRiskSummary,
+  resolveIngredientDetails,
+} from "@/features/scanner/lib/ingredientExplanations";
 import { useAuthStore } from "@/features/auth/stores/auth";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
-import { getVerdictTheme } from "@/shared/lib/verdictTheme";
-import type { ScanRiskLevel } from "@/features/scanner/types/scanner";
-
-const RISK_LABEL: Record<ScanRiskLevel, string> = {
-  safe: "Seguro",
-  trace_risk: "Trazas posibles",
-  contains: "Contiene",
-  needs_complement: "Requiere complemento",
-  unknown: "Sin determinar",
-};
 
 function formatDate(iso?: string): string {
   if (!iso) return "";
@@ -43,6 +49,7 @@ export default function ScanDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { scan, isLoading, isError } = useScanDetail(id);
   const user = useAuthStore((s) => s.user);
+  const [photoOpen, setPhotoOpen] = useState(false);
 
   usePageTitle(scan?.productName ?? "Detalle del escaneo");
 
@@ -65,32 +72,22 @@ export default function ScanDetailPage() {
     );
   }
 
-  const tone = getVerdictTheme(scan.verdict);
   const rows = buildConditionRows(scan, {
     celiac: user?.isCeliaca,
     diabetes: user?.isDiabetica,
     lactose: user?.isLactosa,
   });
+  const ingredientExplanations = resolveIngredientDetails(scan);
 
   return (
     <div className="screen min-h-dvh pb-[120px]">
+      <StickyBar left={<BackButton to="/scanner/history" label="Historial" />} />
+
       <article
         aria-labelledby="scan-title"
-        className="flex flex-col gap-[18px] px-5 pt-14"
+        className="flex flex-col gap-[18px] px-5 pt-3"
       >
-        <BackButton
-          to="/scanner/history"
-          label="Historial"
-          className="self-start"
-        />
-
-        <div className="flex flex-col gap-2.5">
-          <div className="flex items-center gap-2">
-            <VerdictBadge verdict={scan.verdict} />
-            <span className="ml-auto font-sans text-label text-muted">
-              {RISK_LABEL[scan.riskLevel]}
-            </span>
-          </div>
+        <div className="flex flex-col gap-2">
           <h1
             id="scan-title"
             className="m-0 font-display text-title-detail font-extrabold text-ink"
@@ -100,20 +97,64 @@ export default function ScanDetailPage() {
           {scan.brand && (
             <p className="m-0 font-sans text-label text-muted">{scan.brand}</p>
           )}
+          <div className="flex flex-wrap items-center gap-2">
+            <VerdictBadge verdict={scan.verdict} />
+            <Pill variant="eyebrow" className="whitespace-normal leading-snug">
+              {formatScanRiskSummary(scan)}
+            </Pill>
+          </div>
           <span className="font-sans text-body-sm text-muted">
             {formatDate(scan.createdAt ?? scan.scannedAt)}
           </span>
         </div>
 
+        {scan.thumbnailUrl ? (
+          <button
+            type="button"
+            onClick={() => setPhotoOpen(true)}
+            aria-label="Ampliar foto del escaneo"
+            className="group relative overflow-hidden rounded-card border border-line bg-white text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <img
+              src={scan.thumbnailUrl}
+              alt={`Foto de ${scan.productName?.trim() || "producto escaneado"}`}
+              className="block h-[210px] w-full object-cover"
+            />
+            <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-input bg-accent/85 px-3 py-1 font-sans text-micro font-semibold text-white backdrop-blur-xs">
+              <Maximize2 size={12} aria-hidden="true" />
+              Ver foto
+            </span>
+          </button>
+        ) : (
+          <div
+            aria-label="Vista previa de etiqueta sin foto"
+            className="flex flex-col items-center justify-center gap-2 rounded-card border border-dashed border-line bg-cream-deep/60 px-5 py-7 text-center"
+          >
+            <div className="grid h-11 w-11 place-items-center rounded-full bg-white text-muted shadow-card">
+              <Camera size={20} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <p className="m-0 font-sans text-body-sm font-semibold text-ink-2">
+              Vista previa de etiqueta (mockup)
+            </p>
+            <p className="m-0 max-w-[260px] font-sans text-label text-muted">
+              La foto real tomada con la cámara se mostrará aquí en tus próximos escaneos.
+            </p>
+          </div>
+        )}
+
         {scan.analysisText?.trim() && (
-          <p className="m-0 whitespace-pre-line rounded-card border border-line bg-white px-[18px] py-4 font-sans text-body leading-[1.6] text-ink-2">
-            {scan.analysisText}
-          </p>
+          <Card padding="px-[18px] py-4">
+            <p className="m-0 whitespace-pre-line font-sans text-body leading-[1.6] text-ink-2">
+              {scan.analysisText}
+            </p>
+          </Card>
         )}
 
         {rows.length > 0 && (
-          <ul
-            className="m-0 list-none rounded-card border border-line bg-white px-[18px] py-1"
+          <Card
+            as="ul"
+            padding="px-[18px] py-1"
+            className="m-0 list-none"
             aria-label="Condiciones"
           >
             {rows.map((row) => {
@@ -141,50 +182,53 @@ export default function ScanDetailPage() {
                 </li>
               );
             })}
-          </ul>
+          </Card>
         )}
 
         {scan.crossContaminationWarning && (
-          <p className="m-0 rounded-input bg-caution-bg px-4 py-3 font-sans text-body-sm font-medium text-caution">
+          <Alert variant="info">
             Posible contaminación cruzada en la elaboración.
-          </p>
+          </Alert>
         )}
+
+        <IngredientExplanationList items={ingredientExplanations} />
+
+        {scan.hiddenIngredients &&
+          scan.hiddenIngredients.length > 0 &&
+          ingredientExplanations.length === 0 && (
+            <div className="flex flex-col gap-2">
+              <span className={MICRO_LABEL}>Ingredientes detectados</span>
+              <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+                {scan.hiddenIngredients.map((h) => (
+                  <li key={h}>
+                    <Pill variant="condition">{h}</Pill>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+        <ComplementRecommendationList
+          details={scan.complementDetails}
+          fallbackNames={scan.suggestedComplements}
+        />
 
         <MacrosGrid macros={scan.macros} tone="white" />
-
-        {scan.hiddenIngredients && scan.hiddenIngredients.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <span className={MICRO_LABEL}>Ingredientes ocultos</span>
-            <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-              {scan.hiddenIngredients.map((h) => (
-                <li
-                  key={h}
-                  className="rounded-full px-3 py-[7px] font-sans text-label font-semibold"
-                  style={{ background: tone.bg, color: tone.fg }}
-                >
-                  {h}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {scan.suggestedComplements && scan.suggestedComplements.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <span className={MICRO_LABEL}>Complementos sugeridos</span>
-            <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-              {scan.suggestedComplements.map((s) => (
-                <li
-                  key={s}
-                  className="rounded-full bg-ok-bg px-3 py-[7px] font-sans text-label font-semibold text-ok"
-                >
-                  {s}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </article>
+
+      {scan.thumbnailUrl && (
+        <Sheet
+          open={photoOpen}
+          onOpenChange={setPhotoOpen}
+          title={scan.productName?.trim() || "Foto del escaneo"}
+        >
+          <img
+            src={scan.thumbnailUrl}
+            alt={`Foto completa de ${scan.productName?.trim() || "producto escaneado"}`}
+            className="max-h-[70dvh] w-full rounded-input object-contain bg-cream-deep"
+          />
+        </Sheet>
+      )}
     </div>
   );
 }
