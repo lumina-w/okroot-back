@@ -1,42 +1,40 @@
-# Reporte docs-sync OKroot: 2026-11-15 (full)
-
-Sin commits nuevos desde el sync del 2026-11-10. Auditoría completa contra `dev` de los tres repos (back `e204f97`, front `f919380`, page `e3524ad`).
+# Reporte de sync incremental 2026-11-28
 
 ## Docs
-
 | Doc | Resultado |
 |---|---|
-| context | Sin cambios (`context-2026-11-10.md`) |
-| status | Sin cambios (`status-2026-11-10.md`): conteos verificados (139/121/61 commits, 15 modelos, 505 tests back en 34 archivos, 54 archivos y unas 279 pruebas front, 25 rutas, 11 páginas + 16 recetas); hallazgos #1, #2, #9 a #19 siguen abiertos |
-| roadmap | Actualizado a `roadmap-2026-11-15.md` |
-| data-model | Actualizado a `data-model-2026-11-15.md` |
-| design | Actualizado a `design-2026-11-15.md` |
-| product | Sin cambios (`product-2026-10-25.md`) |
+| context | Actualizado (`context-2026-11-28.md`): Apple, Stripe único, app nativa, deploy en runner del VPS, modelo del escáner, cron de purga |
+| status | Actualizado: HEADs, conteos, trabajo reciente, hallazgos nuevos (#20) y resueltos (#11, #18) |
+| roadmap | Actualizado: hechos recientes y pendientes nuevos |
+| data-model | Actualizado: `SocialAccount`, campos de `User` y `ScanEntry`, migraciones, Stripe único |
+| product | Actualizado: auth, borrado de cuenta, escáner, pagos, app nativa, plan de recetas |
+| design | Actualizado: diseño atómico de `shared/ui`, radios, alias legados eliminados |
+| business-model | Protegido, no existe en este repo; no se tocó |
 
 ## Desincronizaciones
-
 | Doc | Qué decía | Qué dice el repo | Acción |
 |---|---|---|---|
-| data-model | `public.leads` solo según `supabase/leads.sql` (product de tres valores, único `(product, email)`) | `okroot-page/README.md`: el 2026-11-08 se aplicó `wavival_quote_leads` (valor `wavival`, índice único parcial, 12 columnas y 2 índices nuevos) | Agregada sección con el esquema real; la base: No verificado |
-| roadmap | Sin pendiente de `leads.sql` | `README.md` de page lo lista como pendiente (`8df0ebd`) | Agregado a Pendiente |
-| design | Radios legados "sm a xl" | `globals.css` también define `--radius-2xl: 20px` | Corregido |
+| context | Stripe + MercadoPago; deploy por SSH con `DEPLOY_ENABLED` | Solo Stripe; deploy en runner `okroot-vps` con `DEPLOY_ENABLED_STG/PROD` | Corregido |
+| status #11 | Modelo `claude-sonnet-4-20250514` | `SCAN_MODEL = "claude-sonnet-5-5"` | Marcado resuelto |
+| status #18 | `appleboy/ssh-action@master` | Ya no hay salto SSH | Marcado resuelto |
+| data-model | 15 modelos; `PRO_PRICE_ARS` | 16 modelos; `PRO_PRICE_ARS` eliminado | Corregido |
+| design | Alias legados en `globals.css`; radios 12/20/24/28 | Alias eliminados; radios 16 | Corregido |
 
 ## Inconsistencias en los repos (solo reportar)
-
-- `okroot-page/supabase/leads.sql` no refleja el esquema real (status #19).
-- Conteo de tests desactualizado: `okroot-back/CLAUDE.md` dice 503 (línea 109) y 494 (línea 261), hay 505; `okroot-front/README.md` dice 205 en 33 archivos y `.claude/CHECKPOINT.md` 304 en 54.
-- Docstring de `Subscription.scans_used` dice "never decremented" (`apps/payments/models.py:53-55`).
-- `okroot-back/CLAUDE.md` sigue titulado "Root Backend"; prompt del escáner en voseo (`apps/scanner/services.py:146-148`).
-- Precio Pro distinto entre back/app (USD 4.99, ARS 4999) y landing (COP 59.900 / mes, COP 449.000 / año).
-- `business-model` (protegido) no existe en este repo de docs; no se pudo contrastar.
+- Macros: el back guarda `kcal`, el front lee `calories` (sigue abierto, status #1). El README del front aún dice que los nombres son supuestos.
+- `okroot-page/README.md` propone `GET /api/recipes/public/`, que no existe en `okroot-back/apps/recipes/urls.py`.
+- Voseo en el back (prompt del escáner y email de vencimiento); `okroot-back/CLAUDE.md` sigue titulado "Root Backend".
+- Conteos de tests: README del back dice 553, se cuentan 566 funciones `test_`.
+- Docstring de `Subscription.scans_used` ("nunca se decrementa") contradice `refund_scan_quota`.
 
 ## Dudas para la usuaria
-
-- ¿Se confirma en Supabase que la migración `wavival_quote_leads` está aplicada?
-- ¿Está activo `DEPLOY_ENABLED` y el VPS sirve `stg.okroot.co` y `app.okroot.co`?
+- No verificado: si el runner `okroot-vps` y las variables `DEPLOY_ENABLED_*` ya están configurados, y si el VPS sirve tráfico.
+- No verificado: estado de `stg` y `main` (el clon solo trae `dev`).
+- Decisión de precios (COP, plan anual) sigue sin reflejarse en back ni app.
+- No leí línea por línea `okroot-front/docs/DESIGN-SYSTEM.md` tras el cambio de radios; conviene confirmar si otras secciones quedaron con valores viejos.
 
 ## Generado por script
 
-- Modo: full
+- Modo: incremental
 - Docs asignados a Claude: context, status, roadmap, data-model, product, design
-- Docs generados por script: ninguno
+- Docs generados por script: changelog-2026-11-28.md

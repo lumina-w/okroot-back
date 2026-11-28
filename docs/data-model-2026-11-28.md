@@ -1,8 +1,8 @@
 # Data model: OKroot
 
-Última actualización: 2026-11-15
+Última actualización: 2026-11-28
 
-Fuente: `okroot-back/apps/*/models.py`, `okroot-front/src/shared/db/db.ts`, `okroot-page/supabase/leads.sql`. Sin cambios de modelos, migraciones ni esquema Dexie desde el 2026-09-23.
+Fuente: `okroot-back/apps/*/models.py`, `okroot-front/src/shared/db/db.ts`, `okroot-page/supabase/leads.sql`. Cambios desde el 2026-11-10: `SocialAccount`, campos nuevos en `User` y `ScanEntry`, y proveedor de pago único; el esquema Dexie no cambió (versión 5).
 
 ## Backend (PostgreSQL, Django)
 
@@ -14,22 +14,27 @@ Fuente: `okroot-back/apps/*/models.py`, `okroot-front/src/shared/db/db.ts`, `okr
 |---|---|---|
 | email | Email, único | USERNAME_FIELD |
 | name | Char(150) | requerido |
+| avatar_url | Text, vacío por defecto | nuevo (`users/0008`) |
 | is_celiaca, is_diabetica, is_lactosa | Bool | condiciones |
 | fit_goal | Char | `none`, `reduce_fat`, `build_muscle`, `maintain` |
 | weight_kg, height_cm | Float, null | entradas TDEE |
+| birth_date | Date, null | nuevo (`users/0009`) |
 | age | Int, null | |
 | activity_level | Char | `sedentary`, `light`, `moderate`, `active`, `very_active` |
 | tdee_kcal, daily_calorie_target | Int, null | calculados |
 | is_pro | Bool | espejo de la suscripción |
 | prefer_local_ingredients | Bool | |
 | is_active, is_staff, is_email_verified, onboarding_complete | Bool | |
+| deletion_requested_at | DateTime, null | borrado de cuenta solicitado; la purga ocurre `ACCOUNT_DELETION_GRACE_DAYS` (30 por defecto) después; iniciar sesión antes la cancela (`users/0007`) |
 | date_joined | DateTime | |
 
 **UserTrigger**: user (FK, `triggers`), ingredient_name, condition (`celiac`, `diabetes`, `lactose`), confirmed, notes, created_at. Único `(user, ingredient_name, condition)`.
 
+**SocialAccount** (`users/0006`): user (FK, `social_accounts`), provider (`apple`), subject, refresh_token_encrypted (cifrado en reposo, `apps/users/crypto.py`; solo para revocar el permiso al borrar la cuenta), created_at. Únicos `(provider, subject)` y `(user, provider)`. Los usuarios de Apple se buscan por `sub` y solo la primera vez por email.
+
 ### scanner
 
-**ScanEntry**: user (FK, `scan_entries`), product_name, brand, verdict (`ok`, `caution`, `no`, `needs_complement`, `unknown`), analysis_text, thumbnail_url, risk_level (`safe`, `trace_risk`, `contains`, `needs_complement`, `unknown`), unreadable_reason (`blurry`, `low_resolution`, `poor_lighting`, `glare`, `cropped_text`, `no_ingredients_list`, null), cross_contamination_warning, triggered_conditions (JSON), hidden_ingredients (JSON), suggested_complements (JSON), macros (JSON null; claves `serving`, `kcal`, `protein_g`, `carbs_g`, `fat_g`, `fiber_g`, `sugars_g`), tokens_used, idempotency_key (UUID único null), synced_at, created_at.
+**ScanEntry**: user (FK, `scan_entries`), product_name, brand, verdict (`ok`, `caution`, `no`, `needs_complement`, `unknown`), analysis_text, thumbnail_url, risk_level (`safe`, `trace_risk`, `contains`, `needs_complement`, `unknown`), unreadable_reason (`blurry`, `low_resolution`, `poor_lighting`, `glare`, `cropped_text`, `no_ingredients_list`, null), cross_contamination_warning, triggered_conditions (JSON), condition_evaluations (JSON; `[{condition, state, detail}]`), hidden_ingredients (JSON), ingredient_details (JSON; `[{ingredient, condition, why, detected_as}]`), suggested_complements (JSON), complement_details (JSON; `[{complement, why}]`), macros (JSON null; claves `serving`, `kcal`, `protein_g`, `carbs_g`, `fat_g`, `fiber_g`, `sugars_g`), tokens_used, idempotency_key (UUID único null), synced_at, created_at.
 
 ### diary
 
@@ -61,9 +66,9 @@ Fuente: `okroot-back/apps/*/models.py`, `okroot-front/src/shared/db/db.ts`, `okr
 
 ### payments
 
-**Subscription** (OneToOne con User, `subscription`): plan (`free`, `pro`), status (`active`, `cancelled`, `expired`), current_period_start, current_period_end, payment_method (`mercadopago`, `stripe`), scans_used, scans_period_start, external_subscription_id (indexado, dedupe de webhooks), created_at, updated_at. Propiedad `is_pro` = plan pro y status activo.
+**Subscription** (OneToOne con User, `subscription`): plan (`free`, `pro`), status (`active`, `cancelled`, `expired`), current_period_start, current_period_end, payment_method (solo `stripe`; `mercadopago` se eliminó en `payments/0003`), scans_used, scans_period_start, external_subscription_id (indexado, dedupe de webhooks), created_at, updated_at. Propiedad `is_pro` = plan pro y status activo.
 
-Constantes (`apps/payments/constants.py`): `PRO_PERIOD_DAYS = 30`, `FREE_MONTHLY_SCAN_LIMIT = 30` por mes calendario UTC, MercadoPago en ARS, Stripe en USD. Precios por env: `PRO_PRICE_USD` (default 4.99), `PRO_PRICE_ARS` (default 4999).
+Constantes (`apps/payments/constants.py`): `PRO_PERIOD_DAYS = 30`, `FREE_MONTHLY_SCAN_LIMIT = 30` por mes calendario UTC, Stripe en USD (`STRIPE_CURRENCY`). Precio por env: `PRO_PRICE_USD` (default 4.99); `PRO_PRICE_ARS` ya no existe en el repo.
 
 ### sync
 
@@ -73,12 +78,12 @@ Constantes (`apps/payments/constants.py`): `PRO_PERIOD_DAYS = 30`, `FREE_MONTHLY
 
 | App | Archivos |
 |---|---|
-| users | 0001, 0002_usertrigger, 0003, 0004_alter_usertrigger_condition, 0004_merge_leaves, 0005 |
-| scanner | 0001 a 0007 |
+| users | 0001, 0002_usertrigger, 0003, 0004_alter_usertrigger_condition, 0004_merge_leaves, 0005, 0006_socialaccount, 0007_account_deletion, 0008_user_avatar_url, 0009_user_birth_date |
+| scanner | 0001 a 0009 (0008 `ingredient_details`, 0009 `condition_and_complement_details`) |
 | diary | 0001, 0002_dailyhealthlog, 0002_rename_macro_fields_add_recipe, 0003, 0005, 0006, 0007 (no hay 0004) |
 | recipes | 0001, 0002_align_fields_and_related_names, 0002_recipeingredient_recipefavorite, 0003, 0005, 0006_seed_recipes, 0007_shoppinglistitem (no hay 0004) |
 | insights, market | 0001 |
-| payments | 0001, 0002 |
+| payments | 0001, 0002, 0003_remove_mercadopago_payment_method |
 | sync | 0001, 0002 |
 
 ## Frontend (IndexedDB, Dexie)
@@ -123,4 +128,4 @@ Esquema real según `okroot-page/README.md` (Pendientes): el 2026-11-08 se aplic
 
 Colección de contenido `recetas` (Astro, `src/content.config.ts`): 16 archivos `.md`, validados con Zod (categoría, tiempos, porciones, dificultad, restricciones, ingredientes, beneficios con fuente, `destacada`, `ancho`).
 
-*Sincronizado: 2026-11-15 | Commits revisados: okroot-back e204f97, okroot-front f919380, okroot-page e3524ad*
+*Sincronizado: 2026-11-28 | Commits revisados: okroot-back a4d0070, okroot-front 28918c7, okroot-page 6e567d2*
