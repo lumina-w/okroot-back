@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db.models import Count
@@ -10,20 +10,26 @@ from apps.recipes.models import RecipeFavorite
 ZERO = Decimal("0.0")
 
 
-def get_weekly_summary(user):
+def _resolve_week_range(week_start: date | None = None) -> tuple[date, date]:
+    if week_start is not None:
+        return week_start, week_start + timedelta(days=6)
     today = timezone.localdate()
-    start_date = today - timedelta(days=6)
+    return today - timedelta(days=6), today
+
+
+def get_weekly_summary(user, week_start: date | None = None):
+    start_date, end_date = _resolve_week_range(week_start)
 
     day_logs = {
         dl.date: dl
         for dl in DayLog.objects.prefetch_related("entries__recipe").filter(
-            user=user, date__range=(start_date, today)
+            user=user, date__range=(start_date, end_date)
         )
     }
     health_logs = {
         hl.date: hl
         for hl in DailyHealthLog.objects.filter(
-            user=user, date__range=(start_date, today)
+            user=user, date__range=(start_date, end_date)
         )
     }
 
@@ -115,7 +121,7 @@ def get_weekly_summary(user):
     if user.is_diabetica:
         high_carb = MealEntry.objects.filter(
             day_log__user=user,
-            day_log__date__range=(start_date, today),
+            day_log__date__range=(start_date, end_date),
             carbs_g__gt=50,
         ).exists()
         if high_carb:
@@ -152,7 +158,7 @@ def get_weekly_summary(user):
 
     result = {
         "date_from": start_date,
-        "date_to": today,
+        "date_to": end_date,
         "days": days,
         "avg_calories": round(avg_calories, 1),
         "avg_protein": round(avg_protein, 1),
@@ -219,14 +225,13 @@ def _classify_gl(gl_value):
     return "high"
 
 
-def get_glycemic_data(user):
-    today = timezone.localdate()
-    start_date = today - timedelta(days=6)
+def get_glycemic_data(user, week_start: date | None = None):
+    start_date, end_date = _resolve_week_range(week_start)
 
     day_logs = {
         dl.date: dl
         for dl in DayLog.objects.prefetch_related("entries__recipe").filter(
-            user=user, date__range=(start_date, today)
+            user=user, date__range=(start_date, end_date)
         )
     }
 

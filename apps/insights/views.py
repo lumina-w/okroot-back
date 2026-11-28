@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -22,6 +24,22 @@ from .serializers import (
 )
 
 
+def _parse_week_param(request):
+    raw = request.query_params.get("week")
+    if not raw:
+        return None, None
+    try:
+        return date.fromisoformat(raw), None
+    except ValueError:
+        return None, Response(
+            {
+                "error": "Fecha inválida.",
+                "detail": "El parámetro 'week' debe tener formato YYYY-MM-DD.",
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
 class InsightsAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -34,7 +52,10 @@ class WeeklySummaryView(InsightsAPIView):
         summary="Weekly nutrition summary for current user",
     )
     def get(self, request):
-        data = services.get_weekly_summary(request.user)
+        week_start, err = _parse_week_param(request)
+        if err is not None:
+            return err
+        data = services.get_weekly_summary(request.user, week_start=week_start)
         return Response({"data": data, "message": "Weekly summary retrieved."})
 
 
@@ -69,7 +90,10 @@ class GlycemicView(InsightsAPIView):
                 },
                 status=status.HTTP_403_FORBIDDEN,
             )
-        data = services.get_glycemic_data(request.user)
+        week_start, err = _parse_week_param(request)
+        if err is not None:
+            return err
+        data = services.get_glycemic_data(request.user, week_start=week_start)
         return Response({"data": data, "message": "Glycemic data retrieved."})
 
 

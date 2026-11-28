@@ -424,6 +424,15 @@ DJANGO_SETTINGS_MODULE=config.settings.production \
   python manage.py check --deploy
 ```
 
+## Roadmap / Pendientes
+
+- **Fuente única de verdad para recetas (`okroot-back` + `okroot-page`):**
+  - Unificar el catálogo curado de recetas en `okroot-back` (`apps/recipes`, gestionado desde Django Admin / `seed_data.py`) como única fuente de verdad, exponiendo un endpoint público de solo lectura (ej. `GET /api/recipes/public/`) que `okroot-page` consumirá en **build-time** (`astro build`).
+  - Todas las recetas deben mantenerse libres de gluten, lactosa y azúcar añadida.
+  - **App (`okroot-front`):** filtra las recetas según las condiciones del usuario (`is_celiaca`, `is_diabetica`, `is_lactosa`).
+  - **Landing (`okroot-page`):** muestra las recetas organizadas por tipo (`Desayuno`, `Almuerzo`, `Cena`, `Snack`, `Postre`, `Bebida`), sin filtrar por condición.
+  - **Admin (`RecipeAdmin`):** mejorar la carga/edición en `/admin/recipes/recipe/` con editor línea por línea para `ingredients` y `steps` (en lugar de JSON crudo) e importador de recetas desde JSON/Markdown.
+
 ## License
 
 **Proprietary, © 2026 Lúmina W S.A.S. All rights reserved.**

@@ -16,6 +16,7 @@ from .models import UserTrigger
 from .serializers import (
     AccountDeletionResponseSerializer,
     AppleAuthSerializer,
+    ChangePasswordSerializer,
     DeleteAccountSerializer,
     EmailConfirmationSerializer,
     EmptyDataResponseSerializer,
@@ -361,6 +362,43 @@ class SetPasswordView(APIView):
             )
         return Response(
             {"data": UserProfileSerializer(user).data, "message": "Password set."}
+        )
+
+
+class ChangePasswordView(APIView):
+    @extend_schema(
+        request=ChangePasswordSerializer,
+        responses={
+            200: UserProfileResponseSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+        },
+        summary="Change the authenticated user's password",
+    )
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid data", "detail": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user = request.user
+        current_password = serializer.validated_data["current_password"]
+        if not user.has_usable_password() or not user.check_password(current_password):
+            return Response(
+                {
+                    "error": "Invalid password",
+                    "detail": "La contraseña actual es incorrecta.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user.set_password(serializer.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        return Response(
+            {
+                "data": UserProfileSerializer(user).data,
+                "message": "Contraseña actualizada.",
+            }
         )
 
 

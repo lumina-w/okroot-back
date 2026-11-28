@@ -1,5 +1,10 @@
+import base64
+import io
+import re
+
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
@@ -7,6 +12,13 @@ from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
 
 from .models import User, UserTrigger
 from .utils import calculate_calorie_target, calculate_tdee
+
+MAX_AVATAR_BYTES = 5 * 1024 * 1024  # 5 MB
+_AVATAR_DATA_URI_RE = re.compile(
+    r"^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$",
+    re.IGNORECASE,
+)
+_ALLOWED_PIL_FORMATS = {"JPEG", "PNG", "WEBP"}
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -65,12 +77,14 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "id",
             "email",
             "name",
+            "avatar_url",
             "is_celiaca",
             "is_diabetica",
             "is_lactosa",
             "fit_goal",
             "weight_kg",
             "height_cm",
+            "birth_date",
             "age",
             "activity_level",
             "tdee_kcal",
@@ -133,6 +147,18 @@ class SetPasswordSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, min_length=8)
 
     def validate_password(self, value):
+        try:
+            validate_password(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages)) from exc
+        return value
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True, max_length=128)
+    new_password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_new_password(self, value):
         try:
             validate_password(value)
         except DjangoValidationError as exc:
@@ -219,16 +245,21 @@ class UserTriggerResponseSerializer(serializers.Serializer):
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
-    weight_kg = serializers.FloatField(required=False, min_value=1)
-    height_cm = serializers.FloatField(required=False, min_value=1)
-    age = serializers.IntegerField(required=False, min_value=1)
+    weight_kg = serializers.FloatField(required=False, allow_null=True, min_value=1)
+    height_cm = serializers.FloatField(required=False, allow_null=True, min_value=1)
+    birth_date = serializers.DateField(required=False, allow_null=True)
+    age = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    avatar_url = serializers.CharField(required=False, allow_blank=True)
 
     class Meta:
         model = User
         fields = [
             "name",
+            "email",
+            "avatar_url",
             "weight_kg",
             "height_cm",
+            "birth_date",
             "age",
             "activity_level",
             "fit_goal",
@@ -238,8 +269,97 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             "prefer_local_ingredients",
         ]
 
+    def validate_name(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("El nombre no puede estar vacío.")
+        return cleaned
+
+    def validate_email(self, value):
+        normalized = User.objects.normalize_email(value).strip()
+        if not normalized:
+            raise serializers.ValidationError("El correo no puede estar vacío.")
+        if (
+            User.objects.filter(email__iexact=normalized)
+            .exclude(pk=self.instance.pk)
+            .exists()
+        ):
+            raise serializers.ValidationError("Ya existe una cuenta con este correo.")
+        return normalized
+
+    def validate_avatar_url(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            return ""
+        if cleaned.startswith("https://res.cloudinary.com/"):
+            return cleaned
+        match = _AVATAR_DATA_URI_RE.match(cleaned)
+        if not match:
+            raise serializers.ValidationError(
+                "Formato de imagen inválido. Solo se permiten JPG, PNG o WebP."
+            )
+        try:
+            raw = base64.b64decode(match.group(2), validate=True)
+        except Exception as exc:
+            raise serializers.ValidationError("Imagen corrupta o inválida.") from exc
+        if len(raw) > MAX_AVATAR_BYTES:
+            raise serializers.ValidationError(
+                "La imagen supera el tamaño máximo permitido de 5 MB."
+            )
+        try:
+            with Image.open(io.BytesIO(raw)) as img:
+                img.verify()
+                if img.format not in _ALLOWED_PIL_FORMATS:
+                    raise serializers.ValidationError(
+                        "Solo se permiten imágenes JPG, PNG o WebP."
+                    )
+        except (UnidentifiedImageError, OSError, SyntaxError) as exc:
+            raise serializers.ValidationError(
+                "El archivo no corresponde a una imagen válida (JPG, PNG o WebP)."
+            ) from exc
+        return cleaned
+
+    def validate_birth_date(self, value):
+        if value is None:
+            return None
+        from datetime import date
+
+        today = date.today()
+        if value > today:
+            raise serializers.ValidationError(
+                "La fecha de nacimiento no puede ser futura."
+            )
+        age = today.year - value.year - ((today.month, today.day) < (value.month, value.day))
+        if age < 13 or age > 120:
+            raise serializers.ValidationError(
+                "Debes tener al menos 13 años para usar OKroot."
+            )
+        return value
+
     def update(self, instance, validated_data):
-        tdee_fields = {"weight_kg", "height_cm", "age", "activity_level", "fit_goal"}
+        from datetime import date
+
+        avatar_url = validated_data.get("avatar_url")
+        if avatar_url and avatar_url.startswith("data:image/"):
+            uploaded = _upload_avatar_to_cloudinary(avatar_url, instance.pk)
+            if uploaded:
+                validated_data["avatar_url"] = uploaded
+
+        if "birth_date" in validated_data and validated_data["birth_date"] is not None:
+            bday = validated_data["birth_date"]
+            today = date.today()
+            validated_data["age"] = (
+                today.year - bday.year - ((today.month, today.day) < (bday.month, bday.day))
+            )
+
+        tdee_fields = {
+            "weight_kg",
+            "height_cm",
+            "birth_date",
+            "age",
+            "activity_level",
+            "fit_goal",
+        }
         recalculate = any(field in validated_data for field in tdee_fields)
 
         for field, value in validated_data.items():
@@ -259,3 +379,32 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
 
         instance.save()
         return instance
+
+
+def _upload_avatar_to_cloudinary(data_uri: str, user_id: int) -> str:
+    """Upload a base64 avatar data URI to Cloudinary when configured."""
+    import os
+    import sys
+
+    from django.conf import settings as django_settings
+
+    if "test" in sys.argv:
+        return ""
+    if not (
+        os.environ.get("CLOUDINARY_URL")
+        or getattr(django_settings, "CLOUDINARY_URL", "")
+    ):
+        return ""
+    try:
+        import cloudinary.uploader
+
+        result = cloudinary.uploader.upload(
+            data_uri,
+            folder="okroot/avatars",
+            public_id=f"user_{user_id}",
+            overwrite=True,
+            resource_type="image",
+        )
+        return str(result.get("secure_url") or "")
+    except Exception:
+        return ""
