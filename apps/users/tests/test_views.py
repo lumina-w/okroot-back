@@ -244,6 +244,59 @@ class ProfileUpdateViewTest(APITestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.name, "Updated Name")
 
+    def test_profile_update_email_and_conflict(self):
+        other = User.objects.create_user(
+            email="other@example.com", name="Other", password="pass"
+        )
+        response = self.client.patch(
+            "/api/auth/profile/", {"email": "newmail@example.com"}
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "newmail@example.com")
+
+        conflict = self.client.patch(
+            "/api/auth/profile/", {"email": other.email.upper()}
+        )
+        self.assertEqual(conflict.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("email", conflict.data["detail"])
+
+    def test_profile_update_avatar_url(self):
+        import base64
+        import io
+
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new("RGB", (2, 2), color=(120, 80, 200)).save(buf, format="PNG")
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        data_uri = f"data:image/png;base64,{b64}"
+
+        response = self.client.patch(
+            "/api/auth/profile/",
+            {"avatar_url": data_uri, "age": None, "weight_kg": None, "height_cm": None},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.avatar_url, data_uri)
+
+        # Reject SVG / script / fake image headers
+        for bad_uri in (
+            "data:image/svg+xml;base64,PHN2Zz48c2NyaXB0Pjwvc2NyaXB0Pjwvc3ZnPg==",
+            "data:image/png;base64," + base64.b64encode(b"#!/bin/bash\nrm -rf /").decode(),
+            "javascript:alert(1)",
+        ):
+            bad_res = self.client.patch(
+                "/api/auth/profile/", {"avatar_url": bad_uri}, format="json"
+            )
+            self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        cleared = self.client.patch("/api/auth/profile/", {"avatar_url": ""})
+        self.assertEqual(cleared.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.avatar_url, "")
+
     def test_profile_update_recalculates_tdee(self):
         original_tdee = self.user.tdee_kcal
         response = self.client.patch("/api/auth/profile/", {"weight_kg": 70})
@@ -253,9 +306,85 @@ class ProfileUpdateViewTest(APITestCase):
         self.assertEqual(self.user.tdee_kcal, expected_tdee)
         self.assertNotEqual(self.user.tdee_kcal, original_tdee)
 
+    def test_profile_update_birth_date_calculates_age(self):
+        from datetime import date, timedelta
+
+        response = self.client.patch(
+            "/api/auth/profile/", {"birth_date": "1996-05-15"}
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        today = date.today()
+        expected_age = (
+            today.year
+            - 1996
+            - ((today.month, today.day) < (5, 15))
+        )
+        self.assertEqual(self.user.birth_date, date(1996, 5, 15))
+        self.assertEqual(self.user.age, expected_age)
+
+        future = (today + timedelta(days=5)).isoformat()
+        bad = self.client.patch("/api/auth/profile/", {"birth_date": future})
+        self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_profile_update_unauthenticated(self):
         self.client.force_authenticate(user=None)
         response = self.client.patch("/api/auth/profile/", {"name": "Hacker"})
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class ChangePasswordViewTest(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="pwtest@example.com",
+            name="PW Test",
+            password="OldPassword123!",
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def test_change_password_success(self):
+        response = self.client.post(
+            "/api/auth/change-password/",
+            {
+                "current_password": "OldPassword123!",
+                "new_password": "NewSecurePassword456!",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewSecurePassword456!"))
+
+    def test_change_password_wrong_current(self):
+        response = self.client.post(
+            "/api/auth/change-password/",
+            {
+                "current_password": "WrongPassword!",
+                "new_password": "NewSecurePassword456!",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("OldPassword123!"))
+
+    def test_change_password_too_short(self):
+        response = self.client.post(
+            "/api/auth/change-password/",
+            {
+                "current_password": "OldPassword123!",
+                "new_password": "short",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_change_password_unauthenticated(self):
+        self.client.force_authenticate(user=None)
+        response = self.client.post(
+            "/api/auth/change-password/",
+            {
+                "current_password": "OldPassword123!",
+                "new_password": "NewSecurePassword456!",
+            },
+        )
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
 
