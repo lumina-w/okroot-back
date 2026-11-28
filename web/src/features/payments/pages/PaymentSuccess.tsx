@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Check } from "lucide-react";
+import { BookOpen, Check, ShoppingBag } from "lucide-react";
 
 import { MainLayout } from "@/shared/layout/MainLayout";
 import { Button } from "@/shared/ui";
@@ -120,13 +120,18 @@ export default function PaymentSuccess() {
               </p>
             </div>
             <div className="flex w-full flex-col gap-2.5">
-              <Button size="lg" onClick={() => navigate("/diary")}>
+              <Button
+                size="lg"
+                onClick={() => navigate("/diary")}
+                icon={<BookOpen size={18} strokeWidth={1.8} aria-hidden="true" />}
+              >
                 Ir al diario
               </Button>
               <Button
                 size="lg"
                 variant="secondary"
                 onClick={() => navigate("/market")}
+                icon={<ShoppingBag size={18} strokeWidth={1.8} aria-hidden="true" />}
               >
                 Ver mi mercado
               </Button>

@@ -15,10 +15,10 @@ export interface ShoppingListBackend {
 export interface ShoppingListItemBackend {
   id: number;
   name: string;
-  quantity?: number | null;
+  quantity?: number | string | null;
   unit?: string | null;
   category?: string | null;
-  checked?: boolean;
+  bought?: boolean;
 }
 
 /* ── Frontend shapes (camelCase) ────────────────────────────── */
@@ -43,9 +43,9 @@ export interface ShoppingListItem {
 
 export interface AddShoppingListItemPayload {
   name: string;
-  quantity?: number;
-  unit?: string;
-  category?: string;
+  quantity: number;
+  unit: string;
+  category: string;
 }
 
 export interface UpdateShoppingListItemPayload {
@@ -75,10 +75,10 @@ export function mapShoppingListItem(
   return {
     id: b.id,
     name: b.name,
-    quantity: b.quantity ?? null,
+    quantity: b.quantity == null ? null : Number(b.quantity),
     unit: b.unit ?? null,
     category: b.category ?? null,
-    checked: b.checked ?? false,
+    checked: b.bought ?? false,
   };
 }
 
@@ -93,10 +93,14 @@ export const shoppingListApi = {
 
   addShoppingItem(
     payload: AddShoppingListItemPayload,
+    idempotencyKey: string,
   ): Promise<ShoppingListItem> {
     return request<{ data: ShoppingListItemBackend }>(
       apiRoutes.recipes.shoppingItems,
-      { method: "POST", body: payload },
+      {
+        method: "POST",
+        body: { ...payload, idempotency_key: idempotencyKey },
+      },
     ).then((r) => mapShoppingListItem(r.data));
   },
 
@@ -106,7 +110,15 @@ export const shoppingListApi = {
   ): Promise<ShoppingListItem> {
     return request<{ data: ShoppingListItemBackend }>(
       apiRoutes.recipes.shoppingItem(id),
-      { method: "PATCH", body: payload },
+      {
+        method: "PATCH",
+        body: {
+          ...payload,
+          ...(payload.checked !== undefined
+            ? { bought: payload.checked, checked: undefined }
+            : {}),
+        },
+      },
     ).then((r) => mapShoppingListItem(r.data));
   },
 

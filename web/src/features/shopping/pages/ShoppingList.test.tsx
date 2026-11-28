@@ -60,7 +60,14 @@ describe("ShoppingList", () => {
         HttpResponse.json({
           data: {
             items: [
-              { id: 1, name: "Arroz", quantity: 2, unit: "kg", category: "granos", checked: false },
+              {
+                id: 1,
+                name: "Arroz",
+                quantity: 2,
+                unit: "kg",
+                category: "granos",
+                bought: false,
+              },
             ],
           },
         }),

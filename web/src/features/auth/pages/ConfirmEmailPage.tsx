@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Check, X } from "lucide-react";
+import { Check, LogIn, X } from "lucide-react";
 
 import { Button } from "@/shared/ui";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
@@ -66,7 +66,11 @@ export default function ConfirmEmailPage() {
             : "El enlace puede haber expirado o no ser válido."}
       </p>
       {!loading && (
-        <Button size="lg" onClick={() => navigate("/login")}>
+        <Button
+          size="lg"
+          onClick={() => navigate("/login")}
+          icon={<LogIn size={18} strokeWidth={1.8} aria-hidden="true" />}
+        >
           Ir a iniciar sesión
         </Button>
       )}

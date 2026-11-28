@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { BackButton, Toast, type ToastMessage } from "@/shared/ui";
+import { BackButton, StickyBar, Toast, type ToastMessage } from "@/shared/ui";
 import { UploadForm } from "@/features/shopping/components/UploadForm";
 import { useShoppingItems } from "@/features/shopping/hooks/useShoppingItems";
 import { connectivityManager } from "@/shared/connectivity/connectivity";
@@ -40,12 +40,8 @@ export default function ShoppingListUpload() {
 
   return (
     <div className="screen min-h-dvh pb-[120px]">
-      <div className="flex flex-col gap-[18px] px-5 pt-14">
-        <BackButton
-          to="/shopping-list"
-          label="Mi lista"
-          className="self-start"
-        />
+      <StickyBar left={<BackButton to="/shopping-list" label="Mi lista" />} />
+      <div className="flex flex-col gap-[18px] px-5 pt-3">
 
         <div className="flex flex-col gap-2">
           <h1 className="m-0 font-display text-title-detail font-extrabold text-ink">

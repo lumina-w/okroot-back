@@ -130,7 +130,7 @@ export function PricingCards({
             id="plan-free"
             className="m-0 font-display text-[20px] font-extrabold tracking-[-0.03em] text-ink"
           >
-            {free?.name ?? "Free"}
+            {free?.name ?? "Gratis"}
           </h3>
           <span className="rounded-full bg-cream-deep px-2.5 py-[5px] font-sans text-micro font-semibold leading-none tracking-normal text-ink-2">
             Tu plan

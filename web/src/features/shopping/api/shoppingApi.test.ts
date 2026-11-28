@@ -20,7 +20,14 @@ describe("shoppingApi.listItems", () => {
         HttpResponse.json({
           data: {
             items: [
-              { id: 1, name: "Arroz", quantity: 2, unit: "kg", category: "granos", checked: false },
+              {
+                id: 1,
+                name: "Arroz",
+                quantity: 2,
+                unit: "kg",
+                category: "granos",
+                bought: false,
+              },
             ],
           },
         }),
@@ -28,18 +35,25 @@ describe("shoppingApi.listItems", () => {
     );
     const items = await shoppingApi.listItems();
     expect(items).toEqual([
-      { id: 1, name: "Arroz", quantity: 2, unit: "kg", category: "granos", checked: false },
+      {
+        id: 1,
+        name: "Arroz",
+        quantity: 2,
+        unit: "kg",
+        category: "granos",
+        bought: false,
+      },
     ]);
   });
 
   it("accepts a raw array response", async () => {
     server.use(
       http.get(`${API_BASE_URL}/recipes/shopping-list/items/`, () =>
-        HttpResponse.json([{ id: 2, name: "Huevo", checked: true }]),
+        HttpResponse.json([{ id: 2, name: "Huevo", bought: true }]),
       ),
     );
     const items = await shoppingApi.listItems();
-    expect(items).toEqual([{ id: 2, name: "Huevo", checked: true }]);
+    expect(items).toEqual([{ id: 2, name: "Huevo", bought: true }]);
   });
 
   it("returns an empty array on an unrecognized shape", async () => {

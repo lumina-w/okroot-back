@@ -12,7 +12,7 @@ export interface PricingPlan {
 export const PLANS: PricingPlan[] = [
   {
     id: "free",
-    name: "Free",
+    name: "Gratis",
     amount: 0,
     currency: "USD",
     interval: null,

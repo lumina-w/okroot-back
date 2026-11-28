@@ -29,7 +29,7 @@ export function Segmented<T extends string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        "grid p-1 rounded-full bg-white border border-line",
+        "grid p-1 rounded-input bg-white border border-line",
         className,
       )}
       style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}
@@ -48,10 +48,10 @@ export function Segmented<T extends string>({
             }
             onClick={() => onChange(opt.value)}
             className={cn(
-              "h-10 rounded-full font-sans text-body-sm font-semibold",
+              "h-10 rounded-input font-sans text-body-sm font-semibold",
               "transition-colors duration-150",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-              active ? "bg-ink text-white" : "bg-transparent text-ink",
+              active ? "bg-primary text-white" : "bg-transparent text-ink",
             )}
           >
             {opt.label}

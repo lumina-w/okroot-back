@@ -11,7 +11,7 @@ export function mapShoppingItem(b: ShoppingItemBackend): ShoppingItem {
     quantity: Number(b.quantity ?? 0),
     unit: b.unit ?? "",
     category: b.category ?? "otros",
-    checked: b.checked ?? false,
+    checked: b.bought ?? false,
   };
 }
 

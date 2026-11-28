@@ -1,4 +1,4 @@
-import { describe, it, beforeEach } from "vitest";
+import { describe, it, beforeEach, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -46,6 +46,14 @@ function TestWrapper({
 
 describe("Smoke tests — key pages render without crashing", () => {
   beforeEach(() => {
+    window.google = {
+      accounts: {
+        id: {
+          initialize: vi.fn(),
+          renderButton: vi.fn(),
+        },
+      },
+    };
     localStorage.clear();
     useAuthStore.getState().clearAuth();
     useAuthStore.getState().setSession(fakeAuth);

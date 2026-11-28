@@ -27,7 +27,7 @@ export function BackButton({
         else navigate(-1);
       }}
       className={cn(
-        "inline-flex items-center gap-1 h-10 pl-2 pr-3.5 rounded-full",
+        "inline-flex items-center gap-1 h-10 pl-2 pr-3.5 rounded-input",
         "bg-white border border-line",
         "font-sans text-body-sm font-semibold text-ink",
         "transition-transform duration-200 active:scale-[0.98]",

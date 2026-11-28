@@ -2,7 +2,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLocation, useNavigate, type Location } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, LogOut } from "lucide-react";
 
 import { Alert, BrandMark, Button, PasswordInput } from "@/shared/ui";
 import { useAuth } from "@/features/auth/hooks/useAuth";
@@ -127,11 +127,15 @@ export default function SetPasswordPage() {
           disabled={isPending}
           aria-busy={isPending}
           icon={<ArrowRight size={18} strokeWidth={1.8} />}
-          iconPosition="end"
         >
           {isPending ? "Guardando…" : "Guardar y continuar"}
         </Button>
-        <Button type="button" variant="ghost" onClick={onSignOut}>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onSignOut}
+          icon={<LogOut size={18} strokeWidth={1.8} aria-hidden="true" />}
+        >
           Cerrar sesión
         </Button>
       </form>

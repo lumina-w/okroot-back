@@ -7,6 +7,7 @@ import {
   Info,
   ChevronLeft,
   ChevronRight,
+  RotateCcw,
 } from "lucide-react";
 
 import { MainLayout } from "@/shared/layout/MainLayout";
@@ -74,8 +75,8 @@ interface ChipGroupProps<T extends string | number> {
 }
 
 const CHIP_BASE =
-  "h-[38px] shrink-0 rounded-full border px-4 font-sans text-body-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-const CHIP_ON = "border-ink bg-ink text-white";
+  "h-[38px] shrink-0 rounded-input border px-4 font-sans text-body-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const CHIP_ON = "border-primary bg-primary text-white";
 const CHIP_OFF = "border-line bg-white text-ink";
 
 function ChipGroup<T extends string | number>({
@@ -369,14 +370,14 @@ export default function RecetasPage() {
         <div className="flex gap-2">
           <Link
             to="/recipes/shopping-list"
-            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink font-sans text-body-sm font-semibold text-white transition-transform duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-input bg-primary font-sans text-body-sm font-semibold text-white transition-transform duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             <ShoppingCart size={16} strokeWidth={1.8} aria-hidden="true" />
             Lista de compras
           </Link>
           <Link
             to="/shopping-list"
-            className="flex h-11 flex-1 items-center justify-center rounded-full border border-line bg-white font-sans text-body-sm font-semibold text-ink transition-[border-color,transform] duration-200 hover:border-primary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="flex h-11 flex-1 items-center justify-center rounded-input border border-line bg-white font-sans text-body-sm font-semibold text-ink transition-[border-color,transform] duration-200 hover:border-primary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Mi lista
           </Link>
@@ -542,10 +543,11 @@ export default function RecetasPage() {
               Nada con ese filtro
             </span>
             <Button
-              variant="soft"
+              variant="secondary"
               fullWidth={false}
               onClick={clearFilters}
               className="h-[42px] px-[18px] text-body-sm"
+              icon={<RotateCcw size={16} strokeWidth={1.8} aria-hidden="true" />}
             >
               Ver todas las recetas
             </Button>
@@ -572,10 +574,10 @@ export default function RecetasPage() {
               fullWidth={false}
               disabled={!hasNextPage || isFetching}
               onClick={() => setPage((p) => p + 1)}
+              icon={<ChevronRight size={16} strokeWidth={1.8} aria-hidden="true" />}
               className="h-11 px-4 text-body-sm"
             >
               Siguiente
-              <ChevronRight size={16} strokeWidth={1.8} aria-hidden="true" />
             </Button>
           </div>
         )}

@@ -15,12 +15,14 @@ export interface UserProfile {
   id: number;
   email: string;
   name: string;
+  avatar_url?: string;
   is_celiaca: boolean;
   is_diabetica: boolean;
   is_lactosa: boolean;
   fit_goal: string;
   weight_kg: number | null;
   height_cm: number | null;
+  birth_date?: string | null;
   age: number | null;
   activity_level: string;
   tdee_kcal: number | null;
@@ -73,6 +75,12 @@ export interface SetPasswordPayload {
   password: string;
 }
 
+/** Body for POST /auth/change-password/. */
+export interface ChangePasswordPayload {
+  current_password: string;
+  new_password: string;
+}
+
 /** Body for POST /auth/delete-account/. */
 export interface DeleteAccountPayload {
   password: string;
@@ -104,10 +112,13 @@ export interface OnboardingPayload {
 /** Body for PATCH /auth/profile/ — all fields optional (partial update). */
 export interface ProfileUpdatePayload {
   name?: string;
+  email?: string;
+  avatar_url?: string;
   is_celiaca?: boolean;
   is_diabetica?: boolean;
   is_lactosa?: boolean;
   fit_goal?: string;
+  birth_date?: string | null;
   age?: number | null;
   weight_kg?: number | null;
   height_cm?: number | null;

@@ -48,7 +48,7 @@ export function AppleSignInButton({
         type="button"
         disabled={disabled || busy}
         onClick={() => void handleClick()}
-        className="inline-flex w-full items-center justify-center gap-3 rounded-full bg-black px-6 py-[14px] font-sans text-body-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
+        className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-input bg-black px-6 font-sans text-body-lg font-semibold text-white transition-[transform,opacity] duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40"
       >
         <svg
           width="16"

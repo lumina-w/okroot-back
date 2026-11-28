@@ -1,46 +1,7 @@
-import { Button } from "./Button";
-import type { ScanResult, Verdict } from "@/shared/types";
-
-interface VerdictConfig {
-  bg: string;
-  fg: string;
-  eyebrow: string;
-  big: string;
-}
-
-/** Copy and colors per verdict state (DESIGN-SYSTEM §2). */
-const VERDICT_CONFIG: Record<Verdict, VerdictConfig> = {
-  ok: {
-    bg: "var(--color-ok-bg)",
-    fg: "var(--color-ok)",
-    eyebrow: "Seguro para ti",
-    big: "Sí",
-  },
-  caution: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-    eyebrow: "Con cuidado",
-    big: "Ojo",
-  },
-  no: {
-    bg: "var(--color-no-bg)",
-    fg: "var(--color-no)",
-    eyebrow: "No apto para ti",
-    big: "No",
-  },
-  needs_complement: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-    eyebrow: "Con cuidado",
-    big: "Ojo",
-  },
-  unknown: {
-    bg: "var(--color-cream-deep)",
-    fg: "var(--color-muted)",
-    eyebrow: "Sin información",
-    big: "?",
-  },
-};
+import { Bookmark, RotateCcw } from "lucide-react";
+import { Button } from "../atoms/Button";
+import { getVerdictTheme } from "@/shared/lib/verdictTheme";
+import type { ScanResult } from "@/shared/types";
 
 interface VerdictCardProps {
   data: ScanResult;
@@ -60,7 +21,7 @@ function splitAnalysis(text: string): { title: string; body: string } {
 }
 
 export function VerdictCard({ data, onSave, onRescan }: VerdictCardProps) {
-  const cfg = VERDICT_CONFIG[data.verdict] ?? VERDICT_CONFIG.unknown;
+  const cfg = getVerdictTheme(data.verdict);
   const tags = data.triggered_conditions ?? data.tags ?? [];
 
   const { title, body } = data.name
@@ -168,19 +129,26 @@ export function VerdictCard({ data, onSave, onRescan }: VerdictCardProps) {
         )}
 
         <div className="flex gap-2.5">
-          {onSave && (
-            <Button variant="primary" onClick={onSave} className="flex-1">
-              Guardar al diario
-            </Button>
-          )}
           <Button
             variant={onSave ? "secondary" : "primary"}
             onClick={onRescan}
             fullWidth={!onSave}
+            className={onSave ? "flex-1" : undefined}
             aria-label="Escanear otro producto"
+            icon={<RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />}
           >
             Nuevo escaneo
           </Button>
+          {onSave && (
+            <Button
+              variant="primary"
+              onClick={onSave}
+              className="flex-1"
+              icon={<Bookmark size={18} strokeWidth={1.8} aria-hidden="true" />}
+            >
+              Guardar al diario
+            </Button>
+          )}
         </div>
 
         <p className="font-sans text-micro leading-normal text-faint m-0 normal-case tracking-normal">

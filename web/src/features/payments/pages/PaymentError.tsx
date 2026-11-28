@@ -1,5 +1,5 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { X } from "lucide-react";
+import { ArrowLeft, RotateCcw, X } from "lucide-react";
 
 import { MainLayout } from "@/shared/layout/MainLayout";
 import { Button } from "@/shared/ui";
@@ -40,13 +40,18 @@ export default function PaymentError() {
         </div>
 
         <div className="flex w-full flex-col gap-2.5">
-          <Button size="lg" onClick={() => navigate("/upgrade")}>
+          <Button
+            size="lg"
+            onClick={() => navigate("/upgrade")}
+            icon={<RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />}
+          >
             Intentar de nuevo
           </Button>
           <Button
             size="lg"
             variant="secondary"
             onClick={() => navigate("/diary")}
+            icon={<ArrowLeft size={18} strokeWidth={1.8} aria-hidden="true" />}
           >
             Volver al diario
           </Button>

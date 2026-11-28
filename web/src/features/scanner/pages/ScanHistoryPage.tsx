@@ -1,59 +1,33 @@
-import { Trash2, ScanLine, ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import {
+  Trash2,
+  ScanLine,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  RotateCcw,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { MainLayout } from "@/shared/layout/MainLayout";
-import { Skeleton, Button, Alert } from "@/shared/ui";
+import { Skeleton, Button, Alert, ConfirmSheet, StickyBar } from "@/shared/ui";
 import { useScanHistory } from "@/features/scanner/hooks/useScanHistory";
 import { formatRecentDate } from "@/features/scanner/lib/formatRecentDate";
+import { formatApiError } from "@/shared/api";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
-import type { ScanVerdict } from "@/features/scanner/types/scanner";
-
-interface VerdictStyle {
-  bg: string;
-  fg: string;
-  mark: string;
-  label: string;
-}
-
-const VERDICT_STYLE: Record<ScanVerdict, VerdictStyle> = {
-  ok: {
-    bg: "var(--color-ok-bg)",
-    fg: "var(--color-ok)",
-    mark: "✓",
-    label: "Apto",
-  },
-  caution: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-    mark: "!",
-    label: "Cuidado",
-  },
-  no: {
-    bg: "var(--color-no-bg)",
-    fg: "var(--color-no)",
-    mark: "✕",
-    label: "No apto",
-  },
-  needs_complement: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-    mark: "!",
-    label: "Cuidado",
-  },
-  unknown: {
-    bg: "var(--color-cream-deep)",
-    fg: "var(--color-muted)",
-    mark: "?",
-    label: "Sin datos",
-  },
-};
+import { getVerdictTheme } from "@/shared/lib/verdictTheme";
 
 export default function ScanHistoryPage() {
   usePageTitle("Historial de escaneos");
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: string | number;
+    name: string;
+  } | null>(null);
   const {
     scans,
     isLoading,
     isError,
+    error,
+    refetch,
     remove,
     isRemoving,
     hasNextPage,
@@ -61,16 +35,26 @@ export default function ScanHistoryPage() {
     loadMore,
   } = useScanHistory();
 
+  async function handleConfirmDelete() {
+    if (!pendingDelete) return;
+    await remove(pendingDelete.id);
+    setPendingDelete(null);
+  }
+
   return (
-    <MainLayout>
-      <header className="flex flex-col items-start gap-3 px-5 pt-7">
-        <Link
-          to="/scanner"
-          className="inline-flex h-8 items-center gap-0.5 rounded-full border border-line bg-white pl-1.5 pr-3 font-sans text-micro font-semibold leading-none tracking-normal text-violet-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <ChevronLeft size={16} strokeWidth={1.8} aria-hidden="true" />
-          Escáner{scans.length > 0 ? ` · ${scans.length}` : ""}
-        </Link>
+    <div className="screen min-h-dvh pb-8">
+      <StickyBar
+        left={
+          <Link
+            to="/scanner"
+            className="inline-flex h-8 items-center gap-0.5 rounded-full border border-line bg-white pl-1.5 pr-3 font-sans text-micro font-semibold leading-none tracking-normal text-violet-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <ChevronLeft size={16} strokeWidth={1.8} aria-hidden="true" />
+            Escáner{scans.length > 0 ? ` · ${scans.length}` : ""}
+          </Link>
+        }
+      />
+      <header className="flex flex-col items-start gap-3 px-5 pt-4">
         <h1 className="m-0 font-display text-title font-extrabold text-ink">
           Historial
         </h1>
@@ -90,10 +74,20 @@ export default function ScanHistoryPage() {
         )}
 
         {!isLoading && isError && (
-          <Alert variant="destructive">
-            No pudimos cargar tu historial. Revisa tu conexión e intenta de
-            nuevo.
-          </Alert>
+          <div className="flex flex-col gap-3">
+            <Alert variant="destructive">
+              {formatApiError(error, "No pudimos cargar tu historial.")}
+            </Alert>
+            <Button
+              variant="secondary"
+              onClick={refetch}
+              icon={
+                <RotateCcw size={16} strokeWidth={1.8} aria-hidden="true" />
+              }
+            >
+              Reintentar
+            </Button>
+          </div>
         )}
 
         {!isLoading && !isError && scans.length === 0 && (
@@ -121,7 +115,7 @@ export default function ScanHistoryPage() {
 
         <div className="flex flex-col gap-2.5">
           {scans.map((s) => {
-            const cfg = VERDICT_STYLE[s.verdict] ?? VERDICT_STYLE.unknown;
+            const cfg = getVerdictTheme(s.verdict);
             const name = s.productName?.trim() || "Producto sin nombre";
             return (
               <article
@@ -164,7 +158,7 @@ export default function ScanHistoryPage() {
                 </Link>
                 <button
                   type="button"
-                  onClick={() => void remove(s.id)}
+                  onClick={() => setPendingDelete({ id: s.id, name })}
                   disabled={isRemoving}
                   aria-label={`Eliminar escaneo de ${s.productName?.trim() || "producto"}`}
                   className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-line-strong transition-colors duration-150 hover:bg-no-bg hover:text-no focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
@@ -181,11 +175,25 @@ export default function ScanHistoryPage() {
             variant="secondary"
             onClick={loadMore}
             disabled={isFetchingNextPage}
+            icon={<ChevronDown size={18} strokeWidth={1.8} aria-hidden="true" />}
           >
             {isFetchingNextPage ? "Cargando…" : "Cargar más"}
           </Button>
         )}
       </div>
-    </MainLayout>
+
+      <ConfirmSheet
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title="¿Eliminar escaneo?"
+        description={`Se eliminará "${pendingDelete?.name ?? ""}" de tu historial. Esta acción no se puede revertir.`}
+        confirmLabel={isRemoving ? "Eliminando…" : "Eliminar"}
+        destructive
+        isPending={isRemoving}
+        onConfirm={handleConfirmDelete}
+      />
+    </div>
   );
 }

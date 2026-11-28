@@ -4,6 +4,7 @@ import type {
   AccountDeletionResult,
   AddTriggerPayload,
   AuthResponse,
+  ChangePasswordPayload,
   DeleteAccountPayload,
   LoginPayload,
   LogoutPayload,
@@ -132,6 +133,14 @@ export const authApi = {
   /** POST /auth/set-password/ — first password for a Google/Apple account. */
   setPassword(payload: SetPasswordPayload): Promise<User> {
     return request<unknown>(apiRoutes.auth.setPassword, {
+      method: "POST",
+      body: payload,
+    }).then((r) => mapUserProfileToUser(unwrapData<UserProfile>(r)));
+  },
+
+  /** POST /auth/change-password/ — update password for an existing account. */
+  changePassword(payload: ChangePasswordPayload): Promise<User> {
+    return request<unknown>(apiRoutes.auth.changePassword, {
       method: "POST",
       body: payload,
     }).then((r) => mapUserProfileToUser(unwrapData<UserProfile>(r)));

@@ -44,7 +44,7 @@ export function ProBanner() {
   };
 
   return (
-    <div className="mx-5 mt-3.5 flex h-11 items-center gap-2 rounded-input bg-ink pl-4 pr-1.5">
+    <div className="mx-5 mt-3.5 flex h-11 items-center gap-2 rounded-input bg-accent pl-4 pr-1.5">
       <Link
         to="/upgrade"
         className="flex-1 font-sans text-label leading-[1.25] text-[#f2f2f2]"

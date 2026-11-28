@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Check } from "lucide-react";
 
 import { MainLayout } from "@/shared/layout/MainLayout";
 import {
@@ -6,6 +7,8 @@ import {
   Card,
   MealAccordion,
   Button,
+  ConfirmSheet,
+  DatePickerModal,
   Spinner,
   Input,
   Alert,
@@ -17,7 +20,7 @@ import {
   mealSlotFromType,
   todayIsoDate,
 } from "@/features/diary/mappers/diaryMapper";
-import { isApiError } from "@/shared/api";
+import { formatApiError } from "@/shared/api";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import type {
   MealEntry,
@@ -92,6 +95,7 @@ export default function DiarioPage() {
     isLoading: isDayLoading,
     error: diaryError,
     deleteMeal,
+    isDeletingMeal,
   } = useDiary(selectedDate);
 
   const weekQuery = useDiaryWeek();
@@ -107,6 +111,10 @@ export default function DiarioPage() {
 
   const [sheetSlot, setSheetSlot] = useState<MealSlot | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
   const [skin, setSkin] = useState<SkinStatus | "">("");
   const [glucose, setGlucose] = useState("");
   const [energy, setEnergy] = useState<EnergyLevel | 0>(0);
@@ -152,7 +160,19 @@ export default function DiarioPage() {
 
   const handleRemove = (uiId: string) => {
     const num = Number(uiId);
-    if (Number.isFinite(num)) void deleteMeal(num);
+    if (!Number.isFinite(num)) return;
+    const match = entries.find((e) => e.id === num);
+    setPendingDelete({ id: num, name: match?.foodName ?? "esta comida" });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    try {
+      await deleteMeal(pendingDelete.id);
+      setPendingDelete(null);
+    } catch {
+      /* surfaced via diaryError */
+    }
   };
 
   const handleSaveHealth = async () => {
@@ -169,10 +189,12 @@ export default function DiarioPage() {
     }
   };
 
-  const errorMsg =
-    diaryError && isApiError(diaryError) ? diaryError.message : null;
-  const healthErrMsg =
-    healthError && isApiError(healthError) ? healthError.message : null;
+  const errorMsg = diaryError
+    ? formatApiError(diaryError, "No se pudo cargar tu diario.")
+    : null;
+  const healthErrMsg = healthError
+    ? formatApiError(healthError, "No se pudo guardar el registro.")
+    : null;
 
   const macroBars = [
     { label: "Prot", val: totalsNum.protein, goal: PROTEIN_GOAL, unit: "g" },
@@ -217,7 +239,7 @@ export default function DiarioPage() {
                     onClick={() => setSelectedDate(day.date)}
                     className={`flex h-[60px] w-full flex-col items-center justify-center gap-0.5 rounded-input border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       isSelected
-                        ? "border-ink bg-ink text-white"
+                        ? "border-primary bg-primary text-white"
                         : "border-line bg-white text-ink"
                     }`}
                     aria-label={`${dayLabel} ${dayNum}, ${day.entriesCount} comidas`}
@@ -240,23 +262,18 @@ export default function DiarioPage() {
         )}
 
         {/* Any-date picker (keeps access to days outside the strip) */}
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor="diary-date"
-            className="shrink-0 font-sans text-label font-semibold text-ink-2"
-          >
-            Otra fecha
-          </label>
-          <input
-            id="diary-date"
-            type="date"
-            value={selectedDate}
-            max={todayIsoDate()}
-            onChange={(e) => setSelectedDate(e.target.value || todayIsoDate())}
-            className="h-11 flex-1 cursor-pointer rounded-full border border-line bg-white px-4 font-sans text-body-sm text-ink accent-primary outline-none transition-colors duration-150 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary"
-            aria-label="Seleccionar fecha del diario"
-          />
-        </div>
+        <DatePickerModal
+          id="diary-date"
+          label="Otra fecha"
+          inlineLabel
+          compact
+          modalTitle="Seleccionar fecha del diario"
+          modalDescription="Elige cualquier día para consultar o registrar tus comidas y síntomas."
+          value={selectedDate}
+          max={todayIsoDate()}
+          onChange={(nextDate) => setSelectedDate(nextDate || todayIsoDate())}
+          aria-label="Seleccionar fecha del diario"
+        />
 
         {errorMsg && <Alert variant="destructive">{errorMsg}</Alert>}
 
@@ -484,6 +501,7 @@ export default function DiarioPage() {
             onClick={handleSaveHealth}
             disabled={isSavingHealth}
             aria-busy={isSavingHealth}
+            icon={<Check size={18} strokeWidth={1.8} aria-hidden="true" />}
           >
             {isSavingHealth
               ? "Guardando…"
@@ -508,6 +526,19 @@ export default function DiarioPage() {
           date={selectedDate}
         />
       )}
+
+      <ConfirmSheet
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title="¿Eliminar comida?"
+        description={`Se eliminará "${pendingDelete?.name ?? ""}" de tu diario. Esta acción no se puede revertir.`}
+        confirmLabel={isDeletingMeal ? "Eliminando…" : "Eliminar"}
+        destructive
+        isPending={isDeletingMeal}
+        onConfirm={handleConfirmDelete}
+      />
     </MainLayout>
   );
 }

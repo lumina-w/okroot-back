@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Wheat, Droplet, Milk, X } from "lucide-react";
+import { ArrowRight, Wheat, Droplet, Milk, Plus, X } from "lucide-react";
 
-import { Alert, BackButton, Button, Input, SelectableCard } from "@/shared/ui";
+import { Alert, BackButton, Button, ConfirmSheet, Input, SelectableCard, StickyBar } from "@/shared/ui";
 import { useAuthStore } from "@/features/auth/stores/auth";
 import { useTriggers } from "@/features/auth/hooks/useTriggers";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
@@ -67,6 +67,16 @@ export default function OnboardingPage() {
   const [height, setHeight] = useState("");
   const [activityLevel, setActivityLevel] = useState<string>("sedentary");
   const [triggerInput, setTriggerInput] = useState("");
+  const [pendingTriggerDelete, setPendingTriggerDelete] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
+
+  const handleConfirmDeleteTrigger = async () => {
+    if (!pendingTriggerDelete) return;
+    await removeTrigger(pendingTriggerDelete.id);
+    setPendingTriggerDelete(null);
+  };
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const {
@@ -164,22 +174,27 @@ export default function OnboardingPage() {
   const LEAD = "m-0 font-sans text-body text-muted";
 
   return (
-    <div className="screen flex min-h-dvh flex-col gap-7 px-6 pb-8 pt-16">
+    <div className="screen flex min-h-dvh flex-col gap-7 px-6 pb-8">
       {/* Progress header */}
       <div className="flex flex-col gap-3.5">
-        <div className="flex items-center justify-between">
-          <BackButton
-            label={step === 0 ? "Volver" : "Atrás"}
-            onClick={handleBack}
-          />
-          <p
-            className="m-0 font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            Paso {step + 1} de {TOTAL_STEPS}
-          </p>
-        </div>
+        <StickyBar
+          className="mx-0"
+          left={
+            <BackButton
+              label={step === 0 ? "Volver" : "Atrás"}
+              onClick={handleBack}
+            />
+          }
+          right={
+            <p
+              className="m-0 font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              Paso {step + 1} de {TOTAL_STEPS}
+            </p>
+          }
+        />
         <div
           role="progressbar"
           aria-valuenow={Math.round(progress)}
@@ -382,6 +397,7 @@ export default function OnboardingPage() {
               onClick={() => void handleAddTriggerInput()}
               disabled={!triggerInput.trim() || isAdding}
               fullWidth={false}
+              icon={<Plus size={18} strokeWidth={1.8} aria-hidden="true" />}
             >
               Agregar
             </Button>
@@ -400,7 +416,12 @@ export default function OnboardingPage() {
                   {t.ingredientName}
                   <button
                     type="button"
-                    onClick={() => void removeTrigger(t.id)}
+                    onClick={() =>
+                      setPendingTriggerDelete({
+                        id: t.id,
+                        name: t.ingredientName,
+                      })
+                    }
                     aria-label={`Eliminar ${t.ingredientName}`}
                     className="grid h-[26px] w-[26px] place-items-center rounded-full bg-white text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
@@ -423,7 +444,6 @@ export default function OnboardingPage() {
         disabled={!canProceed() || submitting}
         aria-busy={submitting}
         icon={<ArrowRight size={18} strokeWidth={1.8} aria-hidden="true" />}
-        iconPosition="end"
         aria-label={
           step === TOTAL_STEPS - 1
             ? "Empezar a usar OKroot"
@@ -436,6 +456,17 @@ export default function OnboardingPage() {
             ? "Empezar a usar OKroot"
             : "Continuar"}
       </Button>
+
+      <ConfirmSheet
+        open={pendingTriggerDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingTriggerDelete(null);
+        }}
+        title="¿Eliminar ingrediente?"
+        description={`Se eliminará "${pendingTriggerDelete?.name ?? ""}" de tu lista. Esta acción no se puede revertir.`}
+        destructive
+        onConfirm={handleConfirmDeleteTrigger}
+      />
     </div>
   );
 }
