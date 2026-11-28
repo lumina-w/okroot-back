@@ -63,8 +63,38 @@ describe("ScanDetailPage", () => {
       expect(screen.getByText("Galletas de arroz")).toBeInTheDocument(),
     );
     expect(screen.getByText("Marca X")).toBeInTheDocument();
-    expect(screen.getByText("celiac")).toBeInTheDocument();
+    expect(screen.getByText("Celiaquía")).toBeInTheDocument();
     expect(screen.getByText("Seguro")).toBeInTheDocument();
+    expect(
+      screen.getByText("Vista previa de etiqueta (mockup)"),
+    ).toBeInTheDocument();
+  });
+
+  it("renders the real scan photo when thumbnail_url is present", async () => {
+    server.use(
+      http.get(`${API_BASE_URL}/scanner/history/:id/`, () =>
+        HttpResponse.json({
+          data: {
+            id: 8,
+            product_name: "Yogur natural",
+            verdict: "ok",
+            risk_level: "safe",
+            triggered_conditions: [],
+            thumbnail_url: "https://res.cloudinary.com/demo/image/upload/scan.jpg",
+          },
+        }),
+      ),
+    );
+
+    renderAt("/scanner/history/8");
+
+    const img = await screen.findByRole("img", {
+      name: "Foto de Yogur natural",
+    });
+    expect(img).toHaveAttribute(
+      "src",
+      "https://res.cloudinary.com/demo/image/upload/scan.jpg",
+    );
   });
 
   it("shows an error state when the scan can't be loaded", async () => {

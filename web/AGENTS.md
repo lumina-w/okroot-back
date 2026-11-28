@@ -41,7 +41,7 @@ src/
 │   ├── components/ ErrorBoundary, ProtectedRoute, AppHeader, SyncStatusBadge,
 │   │               ProBanner, UpgradePrompt
 │   ├── layout/     MainLayout, PhoneFrame, NavigationProgress, RouteTransition
-│   ├── ui/         design-system primitives (Button, Card, Pill, …) + index barrel
+│   ├── ui/         design-system primitives organized by atomic design (atoms/, molecules/, organisms/) + index barrel
 │   ├── hooks/      usePageTitle, useLogoutCleanup, useScanQuota, useRecentScans,
 │   │               useShoppingList, useAddMeal, useStaggerReveal
 │   ├── lib/        cn, constants (MEAL_TYPE_LABEL, mealSlotFromType), dateUtils,

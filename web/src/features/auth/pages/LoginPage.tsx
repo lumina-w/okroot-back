@@ -3,13 +3,14 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { LogIn, UserPlus } from "lucide-react";
 import { Alert, BrandMark, Button, Input, PasswordInput } from "@/shared/ui";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { isApiError } from "@/shared/api";
-import { isNativeApp } from "@/shared/lib/platform";
 import { GoogleSignInButton } from "@/features/auth/components/GoogleSignInButton";
 import { AppleSignInButton } from "@/features/auth/components/AppleSignInButton";
+import { LegalLinks } from "@/shared/components/LegalLinks";
 import type { AppleCredential } from "@/features/auth/lib/nativeSocialLogin";
 import {
   formatDeletionDate,
@@ -103,7 +104,7 @@ export default function LoginPage() {
 
       <div className="flex flex-col gap-3">
         <h1 className="m-0 font-display text-title-auth font-extrabold text-ink">
-          Bienvenida de vuelta.
+          Bienvenid@ de vuelta.
         </h1>
         <p className="m-0 font-sans text-body-lg text-muted">
           Entra y sigue comiendo sin adivinar.
@@ -153,6 +154,7 @@ export default function LoginPage() {
             size="lg"
             disabled={isPending}
             aria-busy={isPending}
+            icon={<LogIn size={18} strokeWidth={1.8} aria-hidden="true" />}
           >
             {isPending ? "Ingresando…" : "Ingresar"}
           </Button>
@@ -162,6 +164,7 @@ export default function LoginPage() {
             size="lg"
             type="button"
             onClick={() => navigate("/register")}
+            icon={<UserPlus size={18} strokeWidth={1.8} aria-hidden="true" />}
           >
             Crear cuenta gratis
           </Button>
@@ -186,11 +189,12 @@ export default function LoginPage() {
       </form>
 
       <div className="flex-1" aria-hidden="true" />
-      <p className="m-0 text-center font-sans text-label text-faint">
-        {isNativeApp()
-          ? "Funciona offline · Gratis en early access"
-          : "Sin App Store · Funciona offline · Gratis en early access"}
-      </p>
+      <div className="flex flex-col items-center gap-2">
+        <p className="m-0 text-center font-sans text-label text-faint">
+          Escáner con IA · Funciona offline · Hecho para tus condiciones
+        </p>
+        <LegalLinks />
+      </div>
     </div>
   );
 }

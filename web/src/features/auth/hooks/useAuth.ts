@@ -24,7 +24,7 @@ import type {
   User,
 } from "@/features/auth/types/auth";
 
-const ME_QUERY_KEY = ["auth", "me"] as const;
+export const ME_QUERY_KEY = ["auth", "me"] as const;
 
 export interface UseAuthResult {
   isLogged: boolean;

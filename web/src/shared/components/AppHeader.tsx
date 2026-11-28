@@ -16,7 +16,7 @@ export function AppHeader() {
 
   return (
     <header
-      className="flex items-center justify-between px-5 pt-[54px]"
+      className="sticky top-3 z-20 mx-3 mt-3 flex items-center justify-between rounded-select border border-line bg-violet-soft/90 px-4 py-2.5 shadow-nav backdrop-blur-[12px]"
       aria-label="Barra superior"
     >
       <BrandMark size={22} />
@@ -25,9 +25,17 @@ export function AppHeader() {
         onClick={() => navigate("/profile")}
         aria-label={`Abrir perfil de ${user?.name ?? "usuario"}`}
         title={user?.name ?? "Perfil"}
-        className="w-11 h-11 rounded-full grid place-items-center bg-white border border-line text-accent font-display font-bold text-[15px] transition-colors duration-150 hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="w-11 h-11 overflow-hidden rounded-full grid place-items-center bg-white border border-line text-accent font-display font-bold text-[15px] transition-colors duration-150 hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        {initials}
+        {user?.avatarUrl ? (
+          <img
+            src={user.avatarUrl}
+            alt={user.name || "Foto de perfil"}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          initials
+        )}
       </button>
     </header>
   );

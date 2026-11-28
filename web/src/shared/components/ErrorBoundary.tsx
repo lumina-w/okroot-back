@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { RotateCcw } from "lucide-react";
 
 import { Alert, Button } from "@/shared/ui";
 
@@ -38,7 +39,11 @@ export class ErrorBoundary extends Component<Props, State> {
           <Alert variant="destructive">
             Algo salió mal. Por favor, recarga la página.
           </Alert>
-          <Button onClick={this.handleReload} className="w-full">
+          <Button
+            onClick={this.handleReload}
+            className="w-full"
+            icon={<RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />}
+          >
             Recargar
           </Button>
         </div>

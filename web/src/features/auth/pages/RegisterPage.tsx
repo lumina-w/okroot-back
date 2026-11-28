@@ -1,15 +1,16 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 
-import { Alert, BackButton, Button, Input, PasswordInput } from "@/shared/ui";
+import { Alert, BackButton, Button, Input, PasswordInput, StickyBar } from "@/shared/ui";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { isApiError } from "@/shared/api";
 import { GoogleSignInButton } from "@/features/auth/components/GoogleSignInButton";
 import { AppleSignInButton } from "@/features/auth/components/AppleSignInButton";
+import { LegalLinks } from "@/shared/components/LegalLinks";
 import type { AppleCredential } from "@/features/auth/lib/nativeSocialLogin";
 
 const schema = z
@@ -102,8 +103,8 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="screen flex min-h-dvh flex-col gap-6 px-6 pb-8 pt-[60px]">
-      <BackButton className="self-start" />
+    <div className="screen flex min-h-dvh flex-col gap-6 px-6 pb-8">
+      <StickyBar className="mx-0" left={<BackButton />} />
 
       <div className="flex flex-col gap-2.5">
         <h1 className="m-0 font-display text-title-auth font-extrabold text-ink">
@@ -160,7 +161,6 @@ export default function RegisterPage() {
           disabled={isPending}
           aria-busy={isPending}
           icon={<ArrowRight size={18} strokeWidth={1.8} />}
-          iconPosition="end"
         >
           {isPending ? "Creando cuenta…" : "Crear cuenta y continuar"}
         </Button>
@@ -184,23 +184,12 @@ export default function RegisterPage() {
       </form>
 
       <div className="flex-1" aria-hidden="true" />
-      <p className="m-0 text-center font-sans text-label text-muted">
-        Al crear tu cuenta aceptas los{" "}
-        <Link
-          to="/terms"
-          className="rounded font-semibold text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          términos
-        </Link>{" "}
-        y la{" "}
-        <Link
-          to="/privacy"
-          className="rounded font-semibold text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          política de privacidad
-        </Link>
-        .
-      </p>
+      <div className="flex flex-col items-center gap-2">
+        <p className="m-0 text-center font-sans text-label text-muted">
+          Al crear tu cuenta aceptas nuestros documentos legales:
+        </p>
+        <LegalLinks />
+      </div>
     </div>
   );
 }

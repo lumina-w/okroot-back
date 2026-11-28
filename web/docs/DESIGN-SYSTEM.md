@@ -246,14 +246,14 @@ Banner `ink` con punto `caution-bar` y el texto "Sin conexión. Todo se guarda a
 ### MealAccordion (`shared/ui/MealAccordion.tsx`)
 Card de radio 24. La cabecera lleva emoji, nombre (Bricolage 18/700), `kcal/meta` y un chevron que rota 200ms. Cada ítem muestra un punto de estado, nombre, línea de macros (`P 8 g · C 41 g`) y papelera (44). Termina con "Agregar alimento" (soft).
 
-### Sheet (`shared/ui/Sheet.tsx`)
-Fondo `cream`, radio superior 28, handle de 40×5, overlay `rgba(20,20,20,.35)`. Padding 12/20/34 y gap 16 entre bloques. El título es Bricolage 24/800 y el botón de cerrar un círculo de 40.
+### Sheet (`shared/ui/Sheet.tsx`) y DatePickerModal (`shared/ui/organisms/DatePickerModal.tsx`)
+Fondo `cream`, radio superior 16 (`rounded-t-input`), handle de 40×5, overlay `rgba(20,20,20,.35)`. Padding 12/20/34 y gap 16 entre bloques. El título es Bricolage 24/800 y el botón de cerrar un cuadrado redondeado de 40 (`rounded-input`). `DatePickerModal` construye sobre `Sheet` el selector reusable de fechas (con trigger estilo `Input` + icono de calendario en tile `violet-soft`, navegación de mes/año, grilla de calendario con día activo en `primary` y acciones "Hoy" / "Limpiar" / "Aplicar fecha") y reemplaza los `<input type="date">` nativos en Perfil y Diario.
 
 ### Modal (`shared/components/UpgradePrompt.tsx`)
 Card flotante blanca, radio 28, a 16px de los lados y sobre la nav. Contiene icon tile, título, texto, CTA primary y "Ahora no" como texto. En la app nativa solo informa: texto "Tu cupo se renueva el próximo mes." y un único CTA primary "Entendido".
 
 ### Botones de inicio de sesión social (`auth/components/GoogleSignInButton.tsx`, `AppleSignInButton.tsx`)
-Píldoras de ancho completo, padding 14/24, texto 14/600. **Google:** en la web es el botón oficial de Google; en la app nativa (y sin configurar) es una píldora blanca con borde `line`, logo "G" de 18 y "Continuar con Google". **Apple:** solo en la app iOS, encima del de Google; píldora negra `#000` con texto blanco, logo de Apple de 16×18 y "Continuar con Apple" (estilo negro de las Human Interface Guidelines de Apple).
+Botones de ancho completo con el mismo diseño base que `Button size="lg"` (`h-14`, `rounded-input`, `text-body-lg font-semibold`). **Google:** renderiza `Button variant="secondary" size="lg"` con el logo "G" de 18 y "Continuar con Google" tanto en web (con el iframe oficial de Google Identity Services superpuesto de forma transparente para conservar el flujo de credencial ID token) como en la app nativa. **Apple:** solo en la app iOS, encima del de Google; botón negro `#000` con texto blanco, logo de Apple de 16×18 y "Continuar con Apple" (estilo negro de las Human Interface Guidelines de Apple).
 
 ### Toast (`shared/ui/Toast.tsx`)
 Píldora `ink`, texto 14/500, centrada sobre la nav. Dura 2,2 s. Un solo estilo (la prop `variant` se conserva por compatibilidad).
@@ -314,11 +314,11 @@ Fuera del alcance del rediseño: `/terms` y `/privacy`. Solo heredan tokens y ti
 
 1. Bloque `@theme` de `src/styles/globals.css` reemplazado por los tokens de `docs/design-system/theme.css` (con alias legados, ver §3). Estado: **hecho**.
 2. Fuentes autoalojadas (Bricolage `400..800`, Jakarta `400..800`). Estado: **hecho**.
-3. Find & replace de tokens: `--color-violet` → `--color-primary`, `--color-deep` → `--color-ink`/`--color-accent`, `--color-lavender` → `--color-violet-soft`, `border-hairline` → `border` 1px `--color-line`. Estado: **pantallas migradas**; quedan usos en `Terms`/`Privacy` y componentes menores.
+3. Find & replace de tokens: `--color-violet` → `--color-primary`, `--color-deep` → `--color-ink`/`--color-accent`, `--color-lavender` → `--color-violet-soft`, `border-hairline` → `border` 1px `--color-line`. Estado: **hecho**.
 4. `Header.tsx` oscuro eliminado a favor del top bar + `Header` de contenido. Estado: **hecho**.
-5. Copy de `vos` a `tú` y `Root` → `OKroot`. Estado: **hecho en las pantallas migradas**. Revisar `usePageTitle`, `index.html` y `Terms`/`Privacy`.
+5. Copy de `vos` a `tú` y `Root` → `OKroot`. Estado: **hecho en las pantallas migradas**. Revisar `Terms`/`Privacy`.
 6. Marcar `.claude/skills/root-design/` como obsoleto. Estado: **hecho**.
-7. Quitar los alias legados de `globals.css` cuando ningún archivo los use.
+7. Quitar los alias legados de `globals.css`. Estado: **hecho**.
 
 ---
 
@@ -333,6 +333,7 @@ Fuera del alcance del rediseño: `/terms` y `/privacy`. Solo heredan tokens y ti
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 2.0 | 2026-11-27 | Reorganización de `src/shared/ui/` en `atoms/`, `molecules/` y `organisms/` (manteniendo el barrel `index.ts`), organismo `BarChart` compartido para `WeeklyChart` y `GlycemicWidget`, unificación de estilos de veredicto en `shared/lib/verdictTheme.ts`, migración de `UpgradePrompt` sobre `Sheet` y eliminación de alias/tokens legados de Root v1.0 |
 | 2.0 | 2026-11-17 | Pantalla "Crea tu contraseña." (layout de login: BrandMark, título auth, dos `PasswordInput`, CTA lg con flecha, "Cerrar sesión" ghost). Perfil: botón `danger-outline` "Eliminar cuenta" bajo "Cerrar sesión", que abre un `Sheet` con lo que se borra, los 30 días de gracia, la renovación de Pro, contraseña y CTA `danger-outline`. Login: `Alert` info con la fecha de eliminación |
 | 2.0 | 2026-11-17 | App nativa (Capacitor): botón "Continuar con Apple" en iOS, botón propio de Google en la app, sin tab Pro, sin ProBanner, modal de límite sin CTA de compra y footer de login sin "Sin App Store" |
 | 2.0 | 2026-09-30 | Bottom nav siempre visible con sesión iniciada (también en detalles, Términos, Privacidad y 404), salvo Perfil y auth/onboarding. Se mueve de `MainLayout` a `PhoneFrame` (#60) |

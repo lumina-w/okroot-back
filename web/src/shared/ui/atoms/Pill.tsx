@@ -14,13 +14,13 @@ export type PillVariant =
 const VARIANT_CLASSES: Record<PillVariant, string> = {
   condition: "bg-violet-soft text-accent",
   warning: "bg-cream-warm text-faint",
-  ok: "bg-ok-bg text-ok-text",
+  ok: "bg-ok-bg text-ok",
   caution: "bg-caution-bg text-caution",
-  no: "bg-no-bg text-no-text",
+  no: "bg-no-bg text-no",
   onDeep: "bg-violet-20 text-violet-on",
   eyebrow: "bg-white text-violet-deep border border-line",
   filter: "bg-white text-ink border border-line",
-  filterActive: "bg-ink text-white border border-ink",
+  filterActive: "bg-primary text-white border border-primary",
 };
 
 interface PillProps {
@@ -39,7 +39,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full whitespace-nowrap",
+        "inline-flex items-center gap-1 rounded-input whitespace-nowrap",
         "font-sans font-semibold text-[12px] leading-none",
         "px-3 py-1.5",
         VARIANT_CLASSES[variant],

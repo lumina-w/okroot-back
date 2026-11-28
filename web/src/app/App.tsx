@@ -1,7 +1,8 @@
 import { Suspense, useEffect } from "react";
 import { Navigate, useRoutes, type RouteObject } from "react-router-dom";
 
-import { Spinner } from "@/shared/ui";
+import { BrandLoader } from "@/shared/ui";
+import { GlobalLoader } from "@/shared/layout/GlobalLoader";
 import { PhoneFrame } from "@/shared/layout/PhoneFrame";
 import { syncService } from "@/shared/sync/syncService";
 import { useSyncReconciliation } from "@/shared/sync/useSyncReconciliation";
@@ -16,18 +17,6 @@ import { insightsRoutes } from "@/features/insights/routes";
 import { paymentsRoutes } from "@/features/payments/routes";
 import { marketRoutes } from "@/features/market/routes";
 import { sharedRoutes } from "@/shared/routes";
-
-function FullPageSpinner() {
-  return (
-    <div
-      className="min-h-dvh bg-cream flex items-center justify-center"
-      aria-label="Cargando…"
-      role="status"
-    >
-      <Spinner size={40} />
-    </div>
-  );
-}
 
 /**
  * Every screen lives inside the 448px device frame (PhoneFrame layout route).
@@ -72,5 +61,10 @@ export default function App() {
 
   const element = useRoutes(routes);
 
-  return <Suspense fallback={<FullPageSpinner />}>{element}</Suspense>;
+  return (
+    <>
+      <GlobalLoader />
+      <Suspense fallback={<BrandLoader />}>{element}</Suspense>
+    </>
+  );
 }

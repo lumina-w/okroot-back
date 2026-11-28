@@ -17,7 +17,7 @@ const CONDITIONS: {
 }[] = [
   { key: "celiac", label: "Celiaquía", match: /celi|gluten/i },
   { key: "diabetes", label: "Diabetes", match: /diab|az[uú]car|sugar|gluc/i },
-  { key: "lactose", label: "Lactosa", match: /lact/i },
+  { key: "lactose", label: "Intolerancia a la lactosa", match: /lact/i },
 ];
 
 type RowState = "ok" | "caution" | "no";
@@ -35,21 +35,46 @@ export const ROW_MARK: Record<
   no: { mark: "✕", bg: "var(--color-no-bg)", fg: "var(--color-no)" },
 };
 
-function rowDetail(
+function fallbackRowDetail(
   triggered: boolean,
   state: RowState,
   riskLevel: ScanRiskLevel,
 ): string {
-  if (!triggered) return "Sin problemas detectados";
+  if (!triggered) return "Apto para esta condición";
   if (state === "no" || riskLevel === "contains")
-    return "Contiene ingredientes que no te convienen";
-  return "Posibles trazas o riesgo";
+    return "Afectada por los ingredientes detectados";
+  if (riskLevel === "needs_complement")
+    return "Requiere complemento nutricional";
+  return "Posibles trazas en la elaboración";
 }
 
+/**
+ * Builds the per-condition rows displayed in the scan result and detail screens.
+ * Prefers `result.conditionEvaluations` emitted directly by Claude (`EVALUACION_CONDICIONES`),
+ * falling back to `triggeredConditions` only for legacy scans.
+ */
 export function buildConditionRows(
   result: ScanResultDomain,
   active: ActiveConditions,
 ) {
+  const claudeEvals = result.conditionEvaluations ?? [];
+
+  if (claudeEvals.length > 0) {
+    return claudeEvals.map((ev) => {
+      const matched = CONDITIONS.find((c) => c.match.test(ev.condition));
+      const state: RowState =
+        ev.state === "ok" || ev.state === "caution" || ev.state === "no"
+          ? ev.state
+          : "caution";
+      return {
+        key: matched?.key ?? ev.condition,
+        label: matched?.label ?? ev.condition,
+        state,
+        detail: ev.detail,
+      };
+    });
+  }
+
   const rows = CONDITIONS.filter((c) => active[c.key]).map((c) => {
     const triggered = result.triggeredConditions.some((t) => c.match.test(t));
     const state: RowState = !triggered
@@ -61,18 +86,19 @@ export function buildConditionRows(
       key: c.key,
       label: c.label,
       state,
-      detail: rowDetail(triggered, state, result.riskLevel),
+      detail: fallbackRowDetail(triggered, state, result.riskLevel),
     };
   });
   if (rows.length > 0) return rows;
-  // No active conditions known: still surface what the scan flagged.
+
   return result.triggeredConditions.map((t) => {
+    const matched = CONDITIONS.find((c) => c.match.test(t));
     const state: RowState = result.verdict === "no" ? "no" : "caution";
     return {
       key: t,
-      label: t,
+      label: matched?.label ?? t,
       state,
-      detail: rowDetail(true, state, result.riskLevel),
+      detail: fallbackRowDetail(true, state, result.riskLevel),
     };
   });
 }

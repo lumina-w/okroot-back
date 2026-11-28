@@ -22,7 +22,7 @@ export function SubscriptionBadge({ className }: SubscriptionBadgeProps) {
       }
       className={className}
     >
-      {isPro ? "Pro" : "Free"}
+      {isPro ? "Pro" : "Gratis"}
     </Pill>
   );
 }

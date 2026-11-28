@@ -1,18 +1,19 @@
 /**
- * Screens that never show the bottom nav: the profile screen and the
- * auth / onboarding flow (the user is signed out or mid-setup there).
+ * Level-1 primary destinations that show the bottom navigation bar.
+ * Level-2 subviews (profile, history, detail screens, shopping list,
+ * payment callbacks) and auth/onboarding screens hide the bottom nav
+ * and rely on their top `StickyBar` back navigation instead.
  */
-const NAV_HIDDEN_PATHS = new Set([
-  "/",
-  "/login",
-  "/register",
-  "/reset-password",
-  "/confirm-email",
-  "/onboarding",
-  "/profile",
+const NAV_VISIBLE_PATHS = new Set([
+  "/scanner",
+  "/diary",
+  "/recipes",
+  "/insights",
+  "/market",
+  "/upgrade",
 ]);
 
-/** The bottom nav shows on every signed-in screen except the hidden ones. */
+/** The bottom nav shows only on Level-1 signed-in tabs. */
 export function shouldShowBottomNav(
   pathname: string,
   isAuthenticated: boolean,
@@ -20,5 +21,5 @@ export function shouldShowBottomNav(
   if (!isAuthenticated) return false;
   const normalized =
     pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  return !NAV_HIDDEN_PATHS.has(normalized);
+  return NAV_VISIBLE_PATHS.has(normalized);
 }

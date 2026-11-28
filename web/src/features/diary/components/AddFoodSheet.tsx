@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus } from "lucide-react";
+import { Plus, ScanLine } from "lucide-react";
 
 import { Sheet, Button, Input, Segmented, Alert } from "@/shared/ui";
 import { useRecentScans } from "@/shared/hooks/useRecentScans";
@@ -224,6 +224,7 @@ export function AddFoodSheet({
             type="submit"
             disabled={isAddingMeal}
             aria-busy={isAddingMeal}
+            icon={<Plus size={18} strokeWidth={1.8} aria-hidden="true" />}
           >
             {isAddingMeal ? "Guardando…" : `Agregar a ${mealLabel}`}
           </Button>
@@ -232,6 +233,7 @@ export function AddFoodSheet({
 
       <Button
         variant="secondary"
+        icon={<ScanLine size={18} strokeWidth={1.8} aria-hidden="true" />}
         onClick={() => {
           onOpenChange(false);
           navigate("/scanner");
