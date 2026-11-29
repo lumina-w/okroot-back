@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, RotateCcw } from "lucide-react";
 
 import { MainLayout } from "@/shared/layout/MainLayout";
-import { Header, Spinner, Alert } from "@/shared/ui";
+import { Header, Spinner, Alert, Button, ConfirmSheet } from "@/shared/ui";
+import { formatApiError } from "@/shared/api";
 import { useMarket } from "@/features/market/hooks/useMarket";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { MarketItemCard } from "@/features/market/components/MarketItemCard";
@@ -29,20 +30,49 @@ export default function MercadoPage() {
     addItem,
     toggleBought,
     deleteItem,
+    refetch,
   } = useMarket();
   const [regenerating, setRegenerating] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    setActionError(null);
+    try {
+      await deleteItem(pendingDelete.id);
+      setPendingDelete(null);
+    } catch (err) {
+      setActionError(formatApiError(err, "No se pudo eliminar el producto."));
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleRegenerate = async () => {
     setRegenerating(true);
+    setActionError(null);
     try {
       await regenerate();
+    } catch (err) {
+      setActionError(formatApiError(err, "No se pudo regenerar el mercado."));
     } finally {
       setRegenerating(false);
     }
   };
 
   const handleAdd = async (name: string) => {
-    await addItem({ name });
+    setActionError(null);
+    try {
+      await addItem({ name });
+    } catch (err) {
+      setActionError(formatApiError(err, "No se pudo agregar el producto."));
+    }
   };
 
   if (isLoading) {
@@ -72,8 +102,17 @@ export default function MercadoPage() {
           eyebrowTone="primary"
           title="Mercado"
         />
-        <div className="px-5 pt-4">
-          <Alert variant="destructive">No se pudo cargar el mercado.</Alert>
+        <div className="flex flex-col gap-3 px-5 pt-4">
+          <Alert variant="destructive">
+            {formatApiError(error, "No se pudo cargar el mercado.")}
+          </Alert>
+          <Button
+            variant="secondary"
+            onClick={refetch}
+            icon={<RotateCcw size={16} strokeWidth={1.8} aria-hidden="true" />}
+          >
+            Reintentar
+          </Button>
         </div>
       </MainLayout>
     );
@@ -85,6 +124,16 @@ export default function MercadoPage() {
 
   return (
     <MainLayout>
+      {actionError && (
+        <Alert
+          variant="destructive"
+          placement="floating"
+          autoHideMs={4000}
+          onDismiss={() => setActionError(null)}
+        >
+          {actionError}
+        </Alert>
+      )}
       <Header eyebrow="Tu semana · Pro" eyebrowTone="primary" title="Mercado" />
 
       <div className="flex flex-col gap-4 px-5 pb-6 pt-4">
@@ -131,7 +180,7 @@ export default function MercadoPage() {
                     key={item.id}
                     item={item}
                     onToggleBought={toggleBought}
-                    onDelete={deleteItem}
+                    onDelete={(id) => setPendingDelete({ id, name: item.name })}
                   />
                 ))}
               </div>
@@ -141,6 +190,19 @@ export default function MercadoPage() {
 
         <AddMarketItemForm onAdd={handleAdd} />
       </div>
+
+      <ConfirmSheet
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title="¿Eliminar del mercado?"
+        description={`Se eliminará "${pendingDelete?.name ?? ""}" de tu lista del mercado. Esta acción no se puede revertir.`}
+        confirmLabel={deleting ? "Eliminando…" : "Eliminar"}
+        destructive
+        isPending={deleting}
+        onConfirm={handleConfirmDelete}
+      />
     </MainLayout>
   );
 }

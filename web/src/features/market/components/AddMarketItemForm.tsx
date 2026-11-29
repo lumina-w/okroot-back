@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Plus } from "lucide-react";
 
 import { Button, Input } from "@/shared/ui";
 
@@ -39,9 +40,10 @@ export function AddMarketItemForm({ onAdd }: AddMarketItemFormProps) {
       />
       <Button
         type="submit"
-        variant="soft"
+        variant="secondary"
         disabled={!name.trim() || loading}
         aria-busy={loading}
+        icon={<Plus size={18} strokeWidth={1.8} aria-hidden="true" />}
       >
         Agregar al mercado
       </Button>

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Download, Plus } from "lucide-react";
 
-import { Spinner, Button, Checkbox, BackButton, Alert } from "@/shared/ui";
+import { Spinner, Button, Checkbox, BackButton, Alert, StickyBar } from "@/shared/ui";
 import { AddItemForm } from "@/features/shopping/components/AddItemForm";
 import { useShoppingList } from "@/shared/hooks/useShoppingList";
 import { isApiError } from "@/shared/api";
@@ -75,8 +75,8 @@ export default function ShoppingListPage() {
 
   return (
     <div className="screen min-h-dvh pb-[120px]">
-      <div className="flex flex-col gap-[18px] px-5 pt-14">
-        <BackButton to="/recipes" label="Recetas" className="self-start" />
+      <StickyBar left={<BackButton to="/recipes" label="Recetas" />} />
+      <div className="flex flex-col gap-[18px] px-5 pt-3">
 
         <div className="flex flex-col gap-2">
           <h1 className="m-0 font-display text-title-detail font-extrabold text-ink">
@@ -164,13 +164,14 @@ export default function ShoppingListPage() {
             <Button
               onClick={handleDownload}
               aria-label="Descargar lista en CSV"
+              icon={<Download size={18} strokeWidth={1.8} aria-hidden="true" />}
             >
               {downloaded ? "Descargada ✓" : "Descargar lista"}
             </Button>
 
             <div className="flex flex-col gap-2">
               <Button
-                variant="soft"
+                variant="secondary"
                 onClick={() => setAddOpen((o) => !o)}
                 aria-expanded={addOpen}
                 icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}

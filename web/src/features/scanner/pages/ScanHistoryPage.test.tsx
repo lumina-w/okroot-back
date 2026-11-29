@@ -117,4 +117,38 @@ describe("ScanHistoryPage", () => {
     );
     expect(screen.queryByText("Cargar más")).not.toBeInTheDocument();
   });
+
+  it("asks for confirmation before deleting a scan and warns that it cannot be undone", async () => {
+    let deleteCalled = false;
+    server.use(
+      http.delete(`${API_BASE_URL}/scanner/history/:id/`, () => {
+        deleteCalled = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderPage();
+
+    const deleteBtn = await screen.findByRole("button", {
+      name: "Eliminar escaneo de Galletas de arroz",
+    });
+    fireEvent.click(deleteBtn);
+
+    expect(await screen.findByText("¿Eliminar escaneo?")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Esta acción no se puede revertir/i),
+    ).toBeInTheDocument();
+    expect(deleteCalled).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() =>
+      expect(screen.queryByText("¿Eliminar escaneo?")).not.toBeInTheDocument(),
+    );
+    expect(deleteCalled).toBe(false);
+
+    fireEvent.click(deleteBtn);
+    fireEvent.click(await screen.findByRole("button", { name: "Eliminar" }));
+
+    await waitFor(() => expect(deleteCalled).toBe(true));
+  });
 });

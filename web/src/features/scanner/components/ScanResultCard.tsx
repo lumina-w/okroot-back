@@ -1,14 +1,20 @@
-import { Button } from "@/shared/ui";
+import { RotateCcw } from "lucide-react";
+import { Alert, Button, Card, Pill } from "@/shared/ui";
+import { getVerdictTheme } from "@/shared/lib/verdictTheme";
+import { ComplementRecommendationList } from "@/features/scanner/components/ComplementRecommendationList";
+import { IngredientExplanationList } from "@/features/scanner/components/IngredientExplanationList";
 import { MacrosGrid } from "@/features/scanner/components/MacrosGrid";
+import { VerdictBadge } from "@/features/scanner/components/VerdictBadge";
 import {
   buildConditionRows,
   ROW_MARK,
   type ActiveConditions,
 } from "@/features/scanner/lib/conditionRows";
-import type {
-  ScanResultDomain,
-  ScanVerdict,
-} from "@/features/scanner/types/scanner";
+import {
+  formatScanRiskSummary,
+  resolveIngredientDetails,
+} from "@/features/scanner/lib/ingredientExplanations";
+import type { ScanResultDomain } from "@/features/scanner/types/scanner";
 
 /**
  * Shown when the verdict is `unknown` but the backend didn't return a concrete
@@ -16,46 +22,6 @@ import type {
  */
 const UNKNOWN_FALLBACK =
   "No pudimos leer la etiqueta con claridad. Suele pasar por foto borrosa, poca luz, reflejos sobre el envase o texto cortado. Vuelve a intentar enfocando la lista de ingredientes con buena iluminación.";
-
-interface VerdictStyle {
-  bg: string;
-  fg: string;
-  eyebrow: string;
-  big: string;
-}
-
-const VERDICT_STYLE: Record<ScanVerdict, VerdictStyle> = {
-  ok: {
-    bg: "var(--color-ok-bg)",
-    fg: "var(--color-ok)",
-    eyebrow: "Seguro para ti",
-    big: "Sí",
-  },
-  caution: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-    eyebrow: "Con cuidado",
-    big: "Ojo",
-  },
-  no: {
-    bg: "var(--color-no-bg)",
-    fg: "var(--color-no)",
-    eyebrow: "No apto para ti",
-    big: "No",
-  },
-  needs_complement: {
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
-    eyebrow: "Con cuidado",
-    big: "Ojo",
-  },
-  unknown: {
-    bg: "var(--color-cream-deep)",
-    fg: "var(--color-muted)",
-    eyebrow: "Sin información",
-    big: "?",
-  },
-};
 
 interface ScanResultCardProps {
   result: ScanResultDomain;
@@ -69,32 +35,28 @@ export function ScanResultCard({
   onRescan,
   conditions = {},
 }: ScanResultCardProps) {
-  const cfg = VERDICT_STYLE[result.verdict] ?? VERDICT_STYLE.unknown;
+  const cfg = getVerdictTheme(result.verdict);
   const rows = buildConditionRows(result, conditions);
   const summary =
     result.analysisText?.trim() ||
     (result.verdict === "unknown" ? UNKNOWN_FALLBACK : "");
-  const chips = result.hiddenIngredients ?? [];
+  const ingredientExplanations = resolveIngredientDetails(result);
 
   return (
-    <article
-      className="animate-verdict-in overflow-hidden rounded-hero border border-line bg-white shadow-feature"
+    <Card
+      as="article"
+      padding="p-0"
+      className="animate-verdict-in overflow-hidden rounded-hero shadow-feature"
       aria-label={`Resultado del análisis: ${result.productName ?? "producto"}`}
     >
+      {/* Header uses brand surface (violet-soft) while keeping semantic green/amber/red only on VerdictBadge & big verdict */}
       <div
-        className="flex items-end justify-between gap-3 px-[22px] pb-5 pt-[22px]"
-        style={{ background: cfg.bg }}
+        className="flex items-start justify-between gap-3 border-b border-line bg-gradient-to-br from-violet-soft via-white to-violet-mist/50 px-[22px] pb-5 pt-[22px]"
         role="status"
         aria-live="assertive"
       >
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span
-            className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em]"
-            style={{ color: cfg.fg }}
-          >
-            {cfg.eyebrow}
-          </span>
-          <h2 className="m-0 font-display text-[26px] font-extrabold leading-[1.05] tracking-[-0.035em] text-ink">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <h2 className="m-0 font-display text-[26px] font-extrabold leading-[1.08] tracking-[-0.035em] text-ink">
             {result.productName ?? "Producto sin nombre"}
           </h2>
           {result.brand && (
@@ -102,15 +64,21 @@ export function ScanResultCard({
               {result.brand}
             </p>
           )}
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <VerdictBadge verdict={result.verdict} />
+            <Pill variant="eyebrow" className="whitespace-normal leading-snug">
+              {formatScanRiskSummary(result)}
+            </Pill>
+          </div>
           {summary && (
-            <p className="m-0 whitespace-pre-line font-sans text-body-sm text-ink-2">
+            <p className="m-0 pt-1 whitespace-pre-line font-sans text-body-sm text-ink-2">
               {summary}
             </p>
           )}
         </div>
         <span
           aria-hidden="true"
-          className="font-display text-verdict font-extrabold"
+          className="shrink-0 font-display text-verdict font-extrabold"
           style={{ color: cfg.fg }}
         >
           {cfg.big}
@@ -149,52 +117,42 @@ export function ScanResultCard({
 
       <div className="flex flex-col gap-4 px-[22px] pb-[22px] pt-3.5">
         {result.crossContaminationWarning && (
-          <p className="m-0 rounded-input bg-caution-bg px-4 py-3 font-sans text-label font-medium text-caution">
+          <Alert variant="info">
             Posible contaminación cruzada en la elaboración.
-          </p>
+          </Alert>
         )}
 
-        {chips.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted">
-              Lo que encontró la IA
-            </span>
-            <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-              {chips.map((h) => (
-                <li
-                  key={h}
-                  className="rounded-full px-3 py-[7px] font-sans text-label font-semibold"
-                  style={{ background: cfg.bg, color: cfg.fg }}
-                >
-                  {h}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <IngredientExplanationList items={ingredientExplanations} />
 
-        {result.suggestedComplements &&
-          result.suggestedComplements.length > 0 && (
+        {result.hiddenIngredients &&
+          result.hiddenIngredients.length > 0 &&
+          ingredientExplanations.length === 0 && (
             <div className="flex flex-col gap-2">
               <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted">
-                Complementos sugeridos
+                Ingredientes detectados
               </span>
               <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                {result.suggestedComplements.map((s) => (
-                  <li
-                    key={s}
-                    className="rounded-full bg-ok-bg px-3 py-[7px] font-sans text-label font-semibold text-ok"
-                  >
-                    {s}
+                {result.hiddenIngredients.map((h) => (
+                  <li key={h}>
+                    <Pill variant="condition">{h}</Pill>
                   </li>
                 ))}
               </ul>
             </div>
           )}
 
+        <ComplementRecommendationList
+          details={result.complementDetails}
+          fallbackNames={result.suggestedComplements}
+        />
+
         <MacrosGrid macros={result.macros} />
 
-        <Button variant="primary" onClick={onRescan}>
+        <Button
+          variant="primary"
+          onClick={onRescan}
+          icon={<RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />}
+        >
           Nuevo escaneo
         </Button>
 
@@ -202,6 +160,6 @@ export function ScanResultCard({
           Es una ayuda para decidir, no reemplaza el criterio de tu médico.
         </p>
       </div>
-    </article>
+    </Card>
   );
 }

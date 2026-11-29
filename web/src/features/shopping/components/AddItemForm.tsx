@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Plus } from "lucide-react";
 
 import { Button, Input } from "@/shared/ui";
 import { useShoppingItems } from "@/features/shopping/hooks/useShoppingItems";
@@ -117,10 +118,11 @@ export function AddItemForm({ onAdded }: { onAdded?: () => void }) {
         </select>
       </label>
       <Button
-        variant="soft"
+        variant="secondary"
         onClick={submit}
         disabled={busy || !name.trim()}
         aria-busy={busy}
+        icon={<Plus size={18} strokeWidth={1.8} aria-hidden="true" />}
       >
         {busy ? "Agregando…" : "Agregar a mi lista"}
       </Button>

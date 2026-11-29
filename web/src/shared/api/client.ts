@@ -1,6 +1,7 @@
 import { normalizeError } from "@/shared/api/errorNormalizer";
 import type { ApiError, ApiErrorCode } from "@/shared/types/http";
 import { apiRoutes } from "@/shared/api/routes";
+import { useGlobalLoaderStore } from "@/shared/stores/globalLoader";
 
 export { apiRoutes };
 export {
@@ -133,6 +134,8 @@ interface RequestOptions extends Omit<RequestInit, "body" | "headers"> {
   skipAuth?: boolean;
   /** Skip 401 → refresh retry (used for refresh endpoint itself). */
   skipRefresh?: boolean;
+  /** Skip the global OKroot loader overlay for background requests. */
+  skipGlobalLoader?: boolean;
 }
 
 async function parseBody(res: Response): Promise<unknown> {
@@ -212,27 +215,37 @@ async function rawRequest<T>(
   return (await parseBody(res)) as T;
 }
 
+const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
 export async function request<T>(
   path: string,
   opts: RequestOptions = {},
 ): Promise<T> {
-  const token = opts.skipAuth ? null : getAccessToken();
+  const { skipGlobalLoader, ...fetchOpts } = opts;
+  const method = (fetchOpts.method ?? "GET").toUpperCase();
+  const shouldTrackLoader = !skipGlobalLoader && MUTATION_METHODS.has(method);
+  const stopLoader = shouldTrackLoader
+    ? useGlobalLoaderStore.getState().startLoading()
+    : null;
+  const token = fetchOpts.skipAuth ? null : getAccessToken();
 
   try {
-    return await rawRequest<T>(path, opts, token);
+    return await rawRequest<T>(path, fetchOpts, token);
   } catch (err) {
     if (
       isApiError(err) &&
       err.status === 401 &&
-      !opts.skipAuth &&
-      !opts.skipRefresh
+      !fetchOpts.skipAuth &&
+      !fetchOpts.skipRefresh
     ) {
       const newAccess = await refreshOnce();
       if (newAccess) {
-        return rawRequest<T>(path, opts, newAccess);
+        return rawRequest<T>(path, fetchOpts, newAccess);
       }
       onUnauthorized();
     }
     throw err;
+  } finally {
+    stopLoader?.();
   }
 }

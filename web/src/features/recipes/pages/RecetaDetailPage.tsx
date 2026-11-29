@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Heart, ChevronLeft, Check } from "lucide-react";
+import { Heart, ChevronLeft, Check, Plus } from "lucide-react";
 
-import { Button, Sheet, Spinner, Alert } from "@/shared/ui";
+import { Button, Sheet, Spinner, Alert, StickyBar } from "@/shared/ui";
 import { MEAL_TYPE_LABEL } from "@/shared/lib/constants";
 import { useRecipeDetail } from "@/features/recipes/hooks/useRecipeDetail";
 import { useAddMeal } from "@/shared/hooks/useAddMeal";
@@ -58,7 +58,11 @@ export default function RecetaDetailPage() {
         <p className="m-0 font-display text-section font-extrabold text-ink">
           {msg}
         </p>
-        <Button onClick={() => navigate("/recipes")} fullWidth={false}>
+        <Button
+          onClick={() => navigate("/recipes")}
+          fullWidth={false}
+          icon={<ChevronLeft size={18} strokeWidth={1.8} aria-hidden="true" />}
+        >
           Ver todas las recetas
         </Button>
       </div>
@@ -93,7 +97,7 @@ export default function RecetaDetailPage() {
   };
 
   const CIRCLE =
-    "absolute top-14 grid h-11 w-11 place-items-center rounded-full bg-white shadow-[0_2px_12px_rgb(59_15_94_/_0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    "grid h-11 w-11 place-items-center rounded-full bg-white shadow-[0_2px_12px_rgb(59_15_94_/_0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
   const macroTiles = [
     { v: String(recipe.calories), l: "Kcal" },
     { v: String(Math.round(parseFloat(recipe.proteinG))), l: "Prot" },
@@ -105,6 +109,50 @@ export default function RecetaDetailPage() {
   return (
     <>
       <div className="screen min-h-dvh pb-[120px]">
+        <StickyBar
+          className="-mb-[64px] border-transparent bg-transparent shadow-none backdrop-blur-none"
+          left={
+            <button
+              type="button"
+              onClick={() => navigate("/recipes")}
+              aria-label="Volver a recetas"
+              className={CIRCLE}
+            >
+              <ChevronLeft
+                size={20}
+                strokeWidth={1.8}
+                color="var(--color-ink)"
+                aria-hidden="true"
+              />
+            </button>
+          }
+          right={
+            <button
+              type="button"
+              onClick={() => void toggleFavorite()}
+              disabled={isTogglingFavorite}
+              aria-label={
+                recipe.isFavorited
+                  ? "Quitar de favoritos"
+                  : "Guardar en favoritos"
+              }
+              aria-pressed={recipe.isFavorited}
+              className={cn(
+                CIRCLE,
+                "disabled:opacity-50",
+                recipe.isFavorited ? "text-primary" : "text-muted",
+              )}
+            >
+              <Heart
+                size={20}
+                strokeWidth={1.8}
+                aria-hidden="true"
+                fill={recipe.isFavorited ? "currentColor" : "none"}
+              />
+            </button>
+          }
+        />
+
         {/* Hero */}
         <div
           className="relative h-[300px] overflow-hidden"
@@ -123,42 +171,6 @@ export default function RecetaDetailPage() {
               }}
             />
           )}
-          <button
-            type="button"
-            onClick={() => navigate("/recipes")}
-            aria-label="Volver a recetas"
-            className={cn(CIRCLE, "left-5")}
-          >
-            <ChevronLeft
-              size={20}
-              strokeWidth={1.8}
-              color="var(--color-ink)"
-              aria-hidden="true"
-            />
-          </button>
-          <button
-            type="button"
-            onClick={() => void toggleFavorite()}
-            disabled={isTogglingFavorite}
-            aria-label={
-              recipe.isFavorited
-                ? "Quitar de favoritos"
-                : "Guardar en favoritos"
-            }
-            aria-pressed={recipe.isFavorited}
-            className={cn(
-              CIRCLE,
-              "right-5 disabled:opacity-50",
-              recipe.isFavorited ? "text-primary" : "text-muted",
-            )}
-          >
-            <Heart
-              size={20}
-              strokeWidth={1.8}
-              aria-hidden="true"
-              fill={recipe.isFavorited ? "currentColor" : "none"}
-            />
-          </button>
         </div>
 
         <article
@@ -313,6 +325,7 @@ export default function RecetaDetailPage() {
           ) : (
             <Button
               size="lg"
+              icon={<Plus size={18} strokeWidth={1.8} aria-hidden="true" />}
               onClick={() => {
                 setAddedSlot(null);
                 setAddError(null);

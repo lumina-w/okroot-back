@@ -13,7 +13,7 @@ import { useInsights } from "@/features/insights/hooks/useInsights";
 import { useFavoritesShoppingList } from "@/features/insights/hooks/useFavoritesShoppingList";
 import { useStaggerReveal } from "@/shared/hooks/useStaggerReveal";
 import { useAuthStore } from "@/features/auth/stores/auth";
-import { isApiError } from "@/shared/api";
+import { formatApiError } from "@/shared/api";
 import { addDaysIso, isCurrentWeek, mondayOfIso } from "@/shared/lib/dateUtils";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 
@@ -47,7 +47,7 @@ function relativeWeekLabel(anchor: string): string {
 }
 
 export default function InsightsPage() {
-  usePageTitle("Insights");
+  usePageTitle("Tu semana");
   const user = useAuthStore((s) => s.user);
 
   const [weekAnchor, setWeekAnchor] = useState<string>(() => mondayOfIso());
@@ -86,7 +86,9 @@ export default function InsightsPage() {
   const isDiabetica = Boolean(user?.isDiabetica);
   const calorieTarget = user?.dailyCalorieTarget ?? 2000;
 
-  const errMsg = error && isApiError(error) ? error.message : null;
+  const errMsg = error
+    ? formatApiError(error, "No se pudieron cargar tus estadísticas.")
+    : null;
 
   // Subtle staggered entrance for the metric cards; re-runs per week change.
   const metricsRef = useStaggerReveal<HTMLDivElement>([

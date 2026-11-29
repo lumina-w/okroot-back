@@ -104,6 +104,7 @@ export function UploadForm({ onSubmit, submitting = false }: UploadFormProps) {
         onClick={() => result && void onSubmit(result.rows)}
         disabled={!canSubmit}
         aria-busy={submitting}
+        icon={<Upload size={18} strokeWidth={1.8} aria-hidden="true" />}
       >
         {submitting ? "Agregando…" : "Agregar a la lista"}
       </Button>

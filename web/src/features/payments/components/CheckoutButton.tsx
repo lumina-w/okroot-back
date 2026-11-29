@@ -1,3 +1,4 @@
+import { CreditCard } from "lucide-react";
 import { Button } from "@/shared/ui";
 import type { CheckoutProvider } from "@/features/payments/types/payments";
 
@@ -30,6 +31,7 @@ export function CheckoutButton({
       onClick={() => onCheckout(provider)}
       disabled={disabled || loading}
       aria-label={label}
+      icon={<CreditCard size={18} strokeWidth={1.8} aria-hidden="true" />}
     >
       {loading ? "Redirigiendo…" : label}
     </Button>

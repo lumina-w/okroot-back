@@ -38,9 +38,7 @@ function wrapper() {
 }
 
 function mockList(items: unknown[]) {
-  server.use(
-    http.get(ITEMS_URL, () => HttpResponse.json({ data: { items } })),
-  );
+  server.use(http.get(ITEMS_URL, () => HttpResponse.json({ data: { items } })));
 }
 
 describe("useShoppingItems", () => {
@@ -58,7 +56,14 @@ describe("useShoppingItems", () => {
 
   it("loads items annotated with rotation metadata", async () => {
     mockList([
-      { id: 1, name: "Arroz", quantity: 1, unit: "kg", category: "granos", checked: false },
+      {
+        id: 1,
+        name: "Arroz",
+        quantity: 1,
+        unit: "kg",
+        category: "granos",
+        bought: false,
+      },
     ]);
 
     const { result } = renderHook(() => useShoppingItems(), {
@@ -88,7 +93,7 @@ describe("useShoppingItems", () => {
               quantity: 12,
               unit: "unidad",
               category: "proteinas",
-              checked: false,
+              bought: false,
             },
           },
           { status: 201 },
@@ -110,7 +115,10 @@ describe("useShoppingItems", () => {
       });
     });
 
-    expect(posted).toMatchObject({ name: "Huevo" });
+    expect(posted).toMatchObject({
+      name: "Huevo",
+      idempotency_key: "key-1",
+    });
     expect(savePendingOp).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(result.current.items.some((i) => i.name === "Huevo")).toBe(true),
@@ -119,14 +127,28 @@ describe("useShoppingItems", () => {
 
   it("toggleChecked calls shoppingListApi PATCH and flips the cached item", async () => {
     mockList([
-      { id: 3, name: "Leche", quantity: 1, unit: "l", category: "lacteos", checked: false },
+      {
+        id: 3,
+        name: "Leche",
+        quantity: 1,
+        unit: "l",
+        category: "lacteos",
+        bought: false,
+      },
     ]);
     let patched: unknown = null;
     server.use(
       http.patch(`${ITEMS_URL}3/`, async ({ request }) => {
         patched = await request.json();
         return HttpResponse.json({
-          data: { id: 3, name: "Leche", quantity: 1, unit: "l", category: "lacteos", checked: true },
+          data: {
+            id: 3,
+            name: "Leche",
+            quantity: 1,
+            unit: "l",
+            category: "lacteos",
+            bought: true,
+          },
         });
       }),
     );
@@ -140,13 +162,21 @@ describe("useShoppingItems", () => {
       await result.current.toggleChecked(3);
     });
 
-    expect(patched).toMatchObject({ checked: true });
+    expect(patched).toMatchObject({ bought: true });
+    expect(patched).not.toHaveProperty("checked");
     await waitFor(() => expect(result.current.items[0].checked).toBe(true));
   });
 
   it("removeItem calls shoppingListApi DELETE and drops the cached item", async () => {
     mockList([
-      { id: 4, name: "Pan", quantity: 1, unit: "u", category: "granos", checked: false },
+      {
+        id: 4,
+        name: "Pan",
+        quantity: 1,
+        unit: "u",
+        category: "granos",
+        bought: false,
+      },
     ]);
     let deleteCalls = 0;
     server.use(
@@ -190,18 +220,27 @@ describe("useShoppingItems", () => {
     expect(savePendingOp).toHaveBeenCalledTimes(1);
     expect(savePendingOp.mock.calls[0][0]).toMatchObject({
       type: "shopping",
-      payload: { op: "create", name: "Manzana" },
+      payload: {
+        op: "create",
+        name: "Manzana",
+        idempotency_key: "key-1",
+      },
     });
     await waitFor(() =>
-      expect(result.current.items.some((i) => i.name === "Manzana")).toBe(
-        true,
-      ),
+      expect(result.current.items.some((i) => i.name === "Manzana")).toBe(true),
     );
   });
 
   it("removeItem queues a pending op while offline instead of calling DELETE", async () => {
     mockList([
-      { id: 5, name: "Café", quantity: 1, unit: "kg", category: "bebidas", checked: false },
+      {
+        id: 5,
+        name: "Café",
+        quantity: 1,
+        unit: "kg",
+        category: "bebidas",
+        bought: false,
+      },
     ]);
     let deleteCalls = 0;
     server.use(
@@ -225,9 +264,40 @@ describe("useShoppingItems", () => {
     expect(savePendingOp).toHaveBeenCalledTimes(1);
     expect(savePendingOp.mock.calls[0][0]).toMatchObject({
       type: "shopping",
-      payload: { op: "delete", id: 5 },
+      payload: { op: "delete", backend_id: 5 },
     });
     await waitFor(() => expect(result.current.items).toHaveLength(0));
+  });
+
+  it("queues backend_id and bought when toggled offline", async () => {
+    mockList([
+      {
+        id: 6,
+        name: "Tea",
+        quantity: 1,
+        unit: "box",
+        category: "bebidas",
+        bought: false,
+      },
+    ]);
+    const { result } = renderHook(() => useShoppingItems(), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+
+    connectivity.online = false;
+    await act(async () => {
+      await result.current.toggleChecked(6);
+    });
+
+    expect(savePendingOp.mock.calls[0][0]).toMatchObject({
+      type: "shopping",
+      payload: { op: "update", backend_id: 6, bought: true },
+    });
+    expect(savePendingOp.mock.calls[0][0].payload).not.toHaveProperty(
+      "checked",
+    );
+    await waitFor(() => expect(result.current.items[0].checked).toBe(true));
   });
 
   it("surfaces a list load failure via isError/error", async () => {

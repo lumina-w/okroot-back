@@ -29,7 +29,8 @@ export function Sheet({
         <Dialog.Content
           className={cn(
             "fixed bottom-0 inset-x-0 z-50 mx-auto w-full max-w-md",
-            "bg-cream rounded-t-hero outline-none",
+            "max-h-[90dvh] overflow-y-auto overscroll-contain",
+            "bg-cream rounded-t-input outline-none",
             "flex flex-col gap-4 px-5 pt-3 pb-[34px]",
             "animate-sheet-in",
             "data-[state=closed]:animate-sheet-out",
@@ -48,7 +49,7 @@ export function Sheet({
               {title}
             </Dialog.Title>
             <Dialog.Close
-              className="w-10 h-10 rounded-full bg-white border border-line grid place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="w-10 h-10 rounded-input bg-white border border-line grid place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               aria-label="Cerrar"
             >
               <X

@@ -35,18 +35,46 @@ export interface ScanMacros {
   fiber_g?: number | null;
 }
 
+export interface ScanConditionEvaluation {
+  condition: "celiac" | "lactose" | "diabetes" | string;
+  state: "ok" | "caution" | "no";
+  detail: string;
+}
+
+export interface ScanIngredientDetail {
+  ingredient: string;
+  condition?: string;
+  why: string;
+  detected_as: string;
+}
+
+export interface ScanIngredientDetailDomain {
+  ingredient: string;
+  condition?: string;
+  why: string;
+  detectedAs: string;
+}
+
+export interface ScanComplementDetail {
+  complement: string;
+  why: string;
+}
+
 export interface ScanEntry {
   id: number | string;
   verdict: ScanVerdict;
   risk_level: ScanRiskLevel;
   analysis_text: string;
   triggered_conditions: string[];
+  condition_evaluations?: ScanConditionEvaluation[];
   product_name?: string | null;
   brand?: string | null;
   unreadable_reason?: UnreadableReason | null;
   cross_contamination_warning?: boolean;
   hidden_ingredients?: string[];
+  ingredient_details?: ScanIngredientDetail[];
   suggested_complements?: string[];
+  complement_details?: ScanComplementDetail[];
   macros?: ScanMacros | null;
   tokens_used?: number;
   scanned_at?: string;
@@ -67,12 +95,15 @@ export interface ScanResultDomain {
   riskLevel: ScanRiskLevel;
   analysisText: string;
   triggeredConditions: string[];
+  conditionEvaluations?: ScanConditionEvaluation[];
   productName?: string | null;
   brand?: string | null;
   unreadableReason?: UnreadableReason | null;
   crossContaminationWarning?: boolean;
   hiddenIngredients?: string[];
+  ingredientDetails?: ScanIngredientDetailDomain[];
   suggestedComplements?: string[];
+  complementDetails?: ScanComplementDetail[];
   /** Resolved from ScanMacros; only set when calories/protein/carbs/fat are all present. */
   macros?: Macros;
   tokensUsed?: number;

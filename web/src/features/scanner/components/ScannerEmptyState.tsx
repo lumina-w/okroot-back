@@ -1,4 +1,4 @@
-import { Camera, ImagePlus } from "lucide-react";
+import { Camera, Crown, ImagePlus } from "lucide-react";
 
 import { Button, Progress } from "@/shared/ui";
 import { purchasesEnabled } from "@/shared/lib/platform";
@@ -68,14 +68,6 @@ export function ScannerEmptyState({
 
       <div className="flex gap-2.5">
         <Button
-          variant="primary"
-          onClick={onOpenCamera}
-          disabled={atFreeLimit}
-          className="flex-1 whitespace-nowrap px-3"
-        >
-          Tomar foto
-        </Button>
-        <Button
           variant="secondary"
           onClick={onOpenUpload}
           disabled={atFreeLimit}
@@ -84,6 +76,15 @@ export function ScannerEmptyState({
         >
           Subir imagen
         </Button>
+        <Button
+          variant="primary"
+          onClick={onOpenCamera}
+          disabled={atFreeLimit}
+          className="flex-1 whitespace-nowrap px-3"
+          icon={<Camera size={18} strokeWidth={1.8} aria-hidden="true" />}
+        >
+          Tomar foto
+        </Button>
       </div>
 
       <p className="m-0 text-center font-sans text-micro font-normal normal-case tracking-normal text-faint">
@@ -91,7 +92,11 @@ export function ScannerEmptyState({
       </p>
 
       {atFreeLimit && purchasesEnabled() && (
-        <Button variant="dark" onClick={onUpgrade}>
+        <Button
+          variant="secondary"
+          onClick={onUpgrade}
+          icon={<Crown size={18} strokeWidth={1.8} aria-hidden="true" />}
+        >
           Mejorar a Pro para escaneos ilimitados
         </Button>
       )}

@@ -13,6 +13,7 @@ import { ScannerLoadingState } from "@/features/scanner/components/ScannerLoadin
 import { ScannerErrorAlert } from "@/features/scanner/components/ScannerErrorAlert";
 import { ScanResultCard } from "@/features/scanner/components/ScanResultCard";
 import { RecentScans } from "@/features/scanner/components/RecentScans";
+import { AvoidFoodsBanner } from "@/features/scanner/components/AvoidFoodsBanner";
 import { useScanHistory } from "@/features/scanner/hooks/useScanHistory";
 
 function errorMessage(err: unknown): string {
@@ -59,9 +60,16 @@ export default function ScannerPage() {
   const conditionNames = [
     user?.isCeliaca && "Celiaquía",
     user?.isDiabetica && "Diabetes",
-    user?.isLactosa && "Lactosa",
+    user?.isLactosa && "Intolerancia a la lactosa",
   ].filter(Boolean);
   const greeting = `Hola, ${user?.name ?? "Ana"}`;
+  const todayFormatted = new Intl.DateTimeFormat("es-CO", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date());
+  const todayLabel =
+    todayFormatted.charAt(0).toUpperCase() + todayFormatted.slice(1);
 
   const openCamera = () => {
     setClientError(null);
@@ -101,10 +109,16 @@ export default function ScannerPage() {
   return (
     <MainLayout>
       <Header
-        eyebrow={
-          conditionNames.length > 0
-            ? `${greeting} · ${conditionNames.join(" + ")}`
-            : greeting
+        greeting={greeting}
+        eyebrow={todayLabel}
+        secondaryEyebrow={
+          conditionNames.length > 0 ? conditionNames.join(" + ") : undefined
+        }
+        subtitle={
+          <p className="m-0 font-sans text-body-sm text-muted">
+            Escanea etiquetas y registra tus comidas hoy para comer sin
+            adivinar.
+          </p>
         }
         title="¿Puedo comer esto?"
       />
@@ -138,6 +152,10 @@ export default function ScannerPage() {
             onUpgrade={() => setShowUpgrade(true)}
             quota={{ isPro, used: scansUsed, limit: scanLimit }}
           />
+        )}
+
+        {!result && !isPending && (
+          <AvoidFoodsBanner isPro={isPro} scans={recentScans} />
         )}
 
         {!result && !isPending && <RecentScans scans={recentScans} />}
