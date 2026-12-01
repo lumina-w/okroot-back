@@ -284,7 +284,8 @@ class ProfileUpdateViewTest(APITestCase):
         # Reject SVG / script / fake image headers
         for bad_uri in (
             "data:image/svg+xml;base64,PHN2Zz48c2NyaXB0Pjwvc2NyaXB0Pjwvc3ZnPg==",
-            "data:image/png;base64," + base64.b64encode(b"#!/bin/bash\nrm -rf /").decode(),
+            "data:image/png;base64,"
+            + base64.b64encode(b"#!/bin/bash\nrm -rf /").decode(),
             "javascript:alert(1)",
         ):
             bad_res = self.client.patch(
@@ -309,17 +310,11 @@ class ProfileUpdateViewTest(APITestCase):
     def test_profile_update_birth_date_calculates_age(self):
         from datetime import date, timedelta
 
-        response = self.client.patch(
-            "/api/auth/profile/", {"birth_date": "1996-05-15"}
-        )
+        response = self.client.patch("/api/auth/profile/", {"birth_date": "1996-05-15"})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.user.refresh_from_db()
         today = date.today()
-        expected_age = (
-            today.year
-            - 1996
-            - ((today.month, today.day) < (5, 15))
-        )
+        expected_age = today.year - 1996 - ((today.month, today.day) < (5, 15))
         self.assertEqual(self.user.birth_date, date(1996, 5, 15))
         self.assertEqual(self.user.age, expected_age)
 
