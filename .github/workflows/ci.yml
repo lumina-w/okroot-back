@@ -96,3 +96,13 @@ jobs:
       runner-label: '["self-hosted", "build", "lumina-w"]'
     secrets:
       GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  ci:
+    needs: [lint, migrations, test, docker-build]
+    if: always()
+    uses: ./.github/workflows/product-ci.yml
+    with:
+      lint-result: ${{ needs.lint.result }}
+      migrations-result: ${{ needs.migrations.result }}
+      test-result: ${{ needs.test.result }}
+      docker-build-result: ${{ needs.docker-build.result }}
