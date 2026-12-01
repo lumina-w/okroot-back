@@ -79,3 +79,11 @@ jobs:
       runner-label: ubuntu-latest
     secrets:
       GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  ci:
+    needs: [verify, docker-build]
+    if: always()
+    uses: ./.github/workflows/product-ci.yml
+    with:
+      verify-result: ${{ needs.verify.result }}
+      docker-build-result: ${{ needs.docker-build.result }}

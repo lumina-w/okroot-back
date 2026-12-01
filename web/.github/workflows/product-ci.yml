@@ -1,0 +1,27 @@
+name: Product quality gate
+
+on:
+  workflow_call:
+    inputs:
+      verify-result:
+        type: string
+        required: true
+      docker-build-result:
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all quality checks
+        env:
+          VERIFY_RESULT: ${{ inputs.verify-result }}
+          DOCKER_BUILD_RESULT: ${{ inputs.docker-build-result }}
+        run: |
+          test "$VERIFY_RESULT" = success &&
+          test "$DOCKER_BUILD_RESULT" = success
