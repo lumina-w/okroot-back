@@ -329,7 +329,11 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "La fecha de nacimiento no puede ser futura."
             )
-        age = today.year - value.year - ((today.month, today.day) < (value.month, value.day))
+        age = (
+            today.year
+            - value.year
+            - ((today.month, today.day) < (value.month, value.day))
+        )
         if age < 13 or age > 120:
             raise serializers.ValidationError(
                 "Debes tener al menos 13 años para usar OKroot."
@@ -349,7 +353,9 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             bday = validated_data["birth_date"]
             today = date.today()
             validated_data["age"] = (
-                today.year - bday.year - ((today.month, today.day) < (bday.month, bday.day))
+                today.year
+                - bday.year
+                - ((today.month, today.day) < (bday.month, bday.day))
             )
 
         tdee_fields = {
