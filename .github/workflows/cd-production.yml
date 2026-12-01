@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     name: Lint, migrations and tests
-    runs-on: [self-hosted, build, lumina-w]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
 
     env:
