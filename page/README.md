@@ -104,3 +104,7 @@ antes del deploy. No las definas en Preview: stg no tiene base de datos.
     file is byte-identical in terracore-page, okroot-page and luminaw-page, so
     update the three copies in the same task. No change to the form or API
     code.
+
+### Pendiente: catálogo central de producto
+
+- Consumir en ejecución precios, planes, límites y funcionalidades públicas de OKroot desde la API central para reflejar cambios sin redesplegar. Definir caché, vencimiento, recuperación ante caídas y comprobación de que la oferta coincide con el checkout; no publicar funciones aún no disponibles.

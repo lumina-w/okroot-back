@@ -2,6 +2,8 @@ name: CI
 
 # Thin caller for gitleaks. Logic in lumina-w/agents (shared-gitleaks.yml).
 on:
+  push:
+    branches: ['**']
   pull_request:
     types: [opened, synchronize, reopened]
 
@@ -15,7 +17,7 @@ concurrency:
 jobs:
   build:
     name: Typecheck & build
-    runs-on: [self-hosted, build, lumina-w]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +44,7 @@ jobs:
   audit:
     uses: lumina-w/agents/.github/workflows/shared-security-audit-node.yml@v4
     with:
-      runner-label: '["self-hosted", "build", "lumina-w"]'
+      runner-label: ubuntu-latest
       package-manager: npm
       node-version: "22"
       timeout-minutes: 10
@@ -56,6 +58,13 @@ jobs:
       contents: read
       pull-requests: read
     with:
-      runner-label: '["self-hosted", "build", "lumina-w"]'
+      runner-label: ubuntu-latest
     secrets:
       GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  ci:
+    needs: [build]
+    if: always()
+    uses: ./.github/workflows/product-ci.yml
+    with:
+      build-result: ${{ needs.build.result }}
