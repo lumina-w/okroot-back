@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     name: Lint, migrations and tests
-    runs-on: [self-hosted, build, lumina-w]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
 
     env:
@@ -38,10 +38,9 @@ jobs:
   docker-publish:
     name: Build, scan and push backend image
     needs: [verify]
-    # OKroot's persistent runner on the shared VPS (okroot-vps, Docker
-    # available): GitHub-hosted runners no longer start for this org.
-    # Push-only workflow (stg/main), never pull_request.
-    runs-on: [self-hosted, okroot-vps]
+    # Built on a GitHub-hosted runner, never on the VPS: the VPS only pulls
+    # images by digest (it builds nothing and holds no write credential).
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
@@ -101,12 +100,16 @@ jobs:
   deploy:
     name: Deploy to Hostinger
     needs: [docker-publish]
-    # Same okroot-vps runner: Hostinger drops inbound SSH from cloud IP ranges,
-    # so the deploy runs in place on the VPS with no SSH hop. The runner user is
-    # in the docker group (root-equivalent): never use this label on a job that
+    # OKroot's deploy-only runner on the VPS (label okroot-vps, registered with
+    # --no-default-labels, so no "self-hosted"). It only pulls images and
+    # recreates containers: read-only token, no build, no push. Its user is in
+    # the docker group (root-equivalent): never use this label on a job that
     # runs for pull_request.
-    runs-on: [self-hosted, okroot-vps]
+    runs-on: [okroot-vps]
     timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
     # Repository variables with a _PROD / _STG suffix instead of GitHub
     # environments: environments and organization secrets do not reach private
     # repositories on the Free plan. The suffix is a literal, so a missing
@@ -124,6 +127,28 @@ jobs:
       - name: Report disabled VPS deployment
         if: env.DEPLOY_ENABLED != 'true'
         run: echo "Image published; VPS deployment is disabled for this environment."
+
+      # Read-only GHCR login with this job's GITHUB_TOKEN, in a per-job Docker
+      # config: no registry credential persists on the VPS after the job.
+      # The credential is written into config.json instead of using
+      # `docker login`: with an empty config, docker falls back to the host's
+      # docker-credential-pass helper, which is installed on the VPS but has
+      # no initialized store, and the login fails. A config that already
+      # holds "auths" skips that fallback.
+      - name: Log in to GHCR (read-only, job-scoped)
+        if: env.DEPLOY_ENABLED == 'true'
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker-config"
+          install -d -m 700 "$DOCKER_CONFIG"
+          auth="$(printf '%s:%s' "$GHCR_USER" "$GHCR_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          printf '{"auths":{"ghcr.io":{"auth":"%s"}}}\n' "$auth" > "$DOCKER_CONFIG/config.json"
+          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
 
       - name: Validate deployment configuration
         if: env.DEPLOY_ENABLED == 'true'
@@ -148,3 +173,9 @@ jobs:
           git reset --hard "$DEPLOY_SHA"
           OKROOT_ENV_FILE="$OKROOT_ENV_FILE" bash ops/set-image-digest.sh back "$BACK_IMAGE_DIGEST"
           OKROOT_ENV_FILE="$OKROOT_ENV_FILE" COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" bash deploy.sh
+
+      - name: Log out of GHCR
+        if: always() && env.DEPLOY_ENABLED == 'true'
+        run: |
+          docker logout ghcr.io || true
+          rm -rf "${DOCKER_CONFIG:?}"

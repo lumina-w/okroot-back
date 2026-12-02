@@ -26,6 +26,7 @@ class UserManager(BaseUserManager):
 class User(AbstractBaseUser, PermissionsMixin):
     email = models.EmailField(unique=True)
     name = models.CharField(max_length=150)
+    avatar_url = models.TextField(blank=True, default="")
 
     # Dietary conditions
     is_celiaca = models.BooleanField(default=False)
@@ -43,6 +44,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     # TDEE inputs
     weight_kg = models.FloatField(null=True, blank=True)
     height_cm = models.FloatField(null=True, blank=True)
+    birth_date = models.DateField(null=True, blank=True)
     age = models.IntegerField(null=True, blank=True)
     ACTIVITY_CHOICES = [
         ("sedentary", "Sedentary"),

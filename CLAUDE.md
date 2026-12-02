@@ -239,28 +239,24 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
 - `python manage.py expire_subscriptions` (VPS cron) downgrades expired Pro
   plans back to free.
 
-## CI runner: ephemeral `[self-hosted, build, lumina-w]`
+## CI runner: GitHub-hosted `ubuntu-latest`
 
-CI and automation jobs run on ephemeral JIT runners of the `lumina-w` org on the build VPS
-(VPS A). One listener (`gha-listener-lumina-w.service`, system user `gha-runner`, rootless
-Docker) registers a single-use runner per job inside a `--rm` container with no volumes, no
-host Docker socket, `cap-drop ALL` and `no-new-privileges`. One job at a time: jobs from every
-repo in the org share one queue. The shared workflows in `lumina-w/agents` get the runner
-through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
+CI and automation jobs of the app repos (`*-back`, `*-front`) run on GitHub-hosted
+`ubuntu-latest` runners. The shared workflows in `lumina-w/agents` get it through
+`runner-label: ubuntu-latest`. Only the `*-docs` and `*-page` repos stay on the org's
+ephemeral `[self-hosted, build, lumina-w]` runner, which runs one job at a time for every
+repo in the org: an app job there would queue behind them (and deadlock when a job waits
+for checks that need the same runner).
+## Deploy runner: persistent `[okroot-vps]`, deploy only
 
-| Moved to `[self-hosted, build, lumina-w]` | Still on `ubuntu-latest` | Why |
-|---|---|---|
-| `ci.yml` → `lint`, `migrations`, `test`, `gitleaks`; `cd-production.yml` → `verify`; `deploy-on-dispatch.yml` → `validate`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | `ci.yml` → `docker-build` | Image build on pull requests: needs a Docker daemon and must never reach `okroot-vps` |
-
-A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
-`container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
-## Deploy runner: persistent `[self-hosted, okroot-vps]`
-
-`cd-production.yml` → `docker-publish` and `deploy`, and `deploy-on-dispatch.yml` → `deploy`, run on
-OKroot's own persistent runner on the shared VPS (`okroot-vps`, registered at the org level, separate
-from TerraCore's `terracore-vps`). Hostinger drops inbound SSH from cloud IP ranges, so a hosted runner
-never reaches the VPS; this runner only dials out to github.com and deploys in place (`deploy.sh`,
-`ops/deploy-front.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
+The VPS only runs staging and production: it pulls images by digest and never builds or pushes
+anything. `cd-production.yml` → `docker-publish` builds, scans and pushes on `ubuntu-latest`.
+Only `cd-production.yml` → `deploy` and `deploy-on-dispatch.yml` → `deploy` run on OKroot's own
+persistent runner on the shared VPS (`okroot-vps`, org level, `--no-default-labels`, separate from
+TerraCore's `terracore-vps`). These jobs have `contents: read` and `packages: read` only, log in to
+GHCR with the job's `GITHUB_TOKEN` in a per-job `DOCKER_CONFIG` and log out at the end, so no registry
+credential persists on the VPS. The runner only dials out to github.com and deploys in place
+(`deploy.sh`, `ops/deploy-front.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
 is root-equivalent on the VPS: keep that label on those push/dispatch jobs only, never on `ci.yml` or
 any job that runs for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy runner.
 

@@ -1,5 +1,6 @@
 import base64
 import logging
+import os
 import re
 
 import anthropic
@@ -20,6 +21,8 @@ _IMAGE_SIGNATURES = {
     "image/jpeg": b"\xff\xd8\xff",
     "image/png": b"\x89PNG\r\n\x1a\n",
 }
+
+SCAN_MODEL = "claude-sonnet-5-5"
 
 _FALLBACK_ANALYSIS_TEXT = "Servicio de análisis no disponible. Intentá de nuevo."
 
@@ -141,6 +144,108 @@ def _validate_image(image_base64: str, media_type: str) -> None:
             raise ValueError("El archivo no es una imagen WebP válida.")
 
 
+def _normalize_condition_key(raw: str) -> str:
+    lower = (raw or "").strip().lower()
+    if "celi" in lower or "gluten" in lower:
+        return "celiac"
+    if "lact" in lower:
+        return "lactose"
+    if "diab" in lower or "gluc" in lower:
+        return "diabetes"
+    return lower
+
+
+def _parse_condition_evaluations(raw: str) -> list[dict]:
+    """Parse EVALUACION_CONDICIONES emitted by Claude.
+
+    Expected line format:
+    ``condición (celiac/lactose/diabetes) | estado (ok/caution/no) | hallazgo específico de la etiqueta ;; ...``
+    """
+    if not raw or raw.strip().lower() in _MACROS_ABSENT:
+        return []
+    evaluations = []
+    valid_states = {"ok", "caution", "no"}
+    for item in raw.split(";;"):
+        parts = [p.strip() for p in item.split("|")]
+        if len(parts) < 3 or not parts[0]:
+            continue
+        cond = _normalize_condition_key(parts[0])
+        if cond not in _VALID_CONDITIONS:
+            continue
+        state = parts[1].lower()
+        if state not in valid_states:
+            state = "caution"
+        detail = parts[2]
+        if not detail:
+            continue
+        evaluations.append(
+            {
+                "condition": cond,
+                "state": state,
+                "detail": detail,
+            }
+        )
+    return evaluations
+
+
+def _parse_ingredient_details(raw: str) -> list[dict]:
+    """Parse DETALLE_INGREDIENTES into structured explanations.
+
+    Expected line format:
+    ``ingrediente | condición | por qué no conviene | cómo se descubrió en la etiqueta ;; ...``
+    """
+    if not raw or raw.strip().lower() in _MACROS_ABSENT:
+        return []
+    details = []
+    for item in raw.split(";;"):
+        parts = [p.strip() for p in item.split("|")]
+        if len(parts) < 2 or not parts[0]:
+            continue
+        ingredient = parts[0]
+        if ingredient.lower() in _MACROS_ABSENT:
+            continue
+        if len(parts) >= 4:
+            condition, why, detected_as = parts[1], parts[2], parts[3]
+        elif len(parts) == 3:
+            condition, why, detected_as = "", parts[1], parts[2]
+        else:
+            condition, why, detected_as = "", parts[1], ""
+        details.append(
+            {
+                "ingredient": ingredient,
+                "condition": condition,
+                "why": why,
+                "detected_as": detected_as,
+            }
+        )
+    return details
+
+
+def _parse_complement_details(raw: str) -> list[dict]:
+    """Parse DETALLE_COMPLEMENTOS emitted by Claude.
+
+    Expected line format:
+    ``alimento y porción sugerida | por qué equilibra el desbalance de este producto ;; ...``
+    """
+    if not raw or raw.strip().lower() in _MACROS_ABSENT:
+        return []
+    details = []
+    for item in raw.split(";;"):
+        parts = [p.strip() for p in item.split("|")]
+        if len(parts) < 2 or not parts[0] or not parts[1]:
+            continue
+        comp = parts[0]
+        if comp.lower() in _MACROS_ABSENT:
+            continue
+        details.append(
+            {
+                "complement": comp,
+                "why": parts[1],
+            }
+        )
+    return details
+
+
 def build_system_prompt(user, personal_triggers=None) -> str:
     lines = [
         "Sos OKroot, un asistente de nutrición personalizado.",
@@ -248,15 +353,27 @@ def build_system_prompt(user, personal_triggers=None) -> str:
         "VEREDICTO: [safe / trace_risk / contains / needs_complement / unknown]",
         "RIESGO_TRAZAS: [sí / no]",
         "CONDICIONES_AFECTADAS: [celiac, lactose, diabetes — separados por coma, o 'ninguna']",
+        "EVALUACION_CONDICIONES: [por CADA condición activa del usuario, usá el formato "
+        "'condición (celiac / lactose / diabetes) | estado (ok / caution / no) | hallazgo específico verificado en la etiqueta para esa condición (ej: Libre de TACC y sin derivados de trigo; o Declara suero de leche en polvo como 3.er ingrediente; o Solo 1 g de azúcar y 4 g de fibra por porción)' "
+        "separando cada condición con ' ;; ' — o 'ninguno' si la imagen es ilegible]",
         "INGREDIENTES_PROBLEMA: [nombres exactos de ingredientes problemáticos, separados por coma — o 'ninguno']",
+        "DETALLE_INGREDIENTES: [por cada ingrediente en INGREDIENTES_PROBLEMA, usá el formato "
+        "'ingrediente exacto | condición exacta que afecta (Celiaquía, Intolerancia a la lactosa o Diabetes — NUNCA asignes lácteos a Celiaquía ni trigo/gluten a Intolerancia a la lactosa) | explicación fisiológica/nutricional de por qué afecta a esa condición | cómo y dónde se descubrió exactamente en la etiqueta (ej: declarado como N.º ingrediente, oculto bajo nombre técnico, en advertencia de alérgenos/trazas o por tabla nutricional)' "
+        "separando varios ingredientes con ' ;; ' — o 'ninguno' si no hay ingredientes problemáticos]",
         "COMPLEMENTOS_SUGERIDOS: [1 a 3 alimentos para acompañar, separados por coma — o 'ninguno']",
+        "DETALLE_COMPLEMENTOS: [si VEREDICTO es needs_complement, por cada complemento sugerido usá el formato "
+        "'alimento y porción práctica (ej: Aguacate · 1/4 unidad, o Almendras naturales · 10-12 unidades) | explicación fisiológica y nutricional de por qué este complemento equilibra específicamente el desbalance leído en la tabla/ingredientes de este producto' "
+        "separando cada complemento con ' ;; ' — en cualquier otro veredicto respondé 'ninguno']",
         "MACROS: [datos nutricionales POR PORCIÓN, formato 'porcion=<texto>; kcal=<n>; "
         "proteina=<n>; carbos=<n>; grasa=<n>; fibra=<n>; azucares=<n>' con los números "
         "en gramos sin unidad — o 'no_detectado' si la etiqueta no muestra tabla nutricional]",
         "MOTIVO_ILEGIBLE: [si VEREDICTO es unknown porque no pudiste leer la etiqueta, "
         "elegí UNA causa: blurry / low_resolution / poor_lighting / glare / cropped_text / "
         "no_ingredients_list — en cualquier otro caso 'ninguno']",
-        "RAZON: [2 a 4 oraciones en español explicando el veredicto, como una amiga que sabe de nutrición, sin alarmismo médico]",
+        "RAZON: [explicación detallada en español según el escenario: "
+        "(1) Si VEREDICTO es 'safe' (Apto): escribí de 3 a 5 oraciones completas explicando qué ingredientes base saludables leíste en la etiqueta, cómo verificaste que es seguro para cada condición activa del usuario, qué destaca de su tabla nutricional y una sugerencia práctica de porción o consumo. "
+        "(2) Si VEREDICTO es 'needs_complement' o 'trace_risk' (Con cuidado): explicá con precisión cuál es el desbalance nutricional leído en la tabla (ej. gramos de carbohidratos rápidos vs poca fibra/proteína o exceso de grasa saturada) o qué advertencia de trazas/planta encontraste y qué precaución tomar. "
+        "(3) Si VEREDICTO es 'contains' (No apto): resumí de forma directa y clara en 1 a 2 oraciones la conclusión general sin repetir textualmente las fichas de DETALLE_INGREDIENTES]",
         "",
         "Reglas estrictas:",
         "- safe = apto sin restricciones relevantes para las condiciones del usuario.",
@@ -264,13 +381,14 @@ def build_system_prompt(user, personal_triggers=None) -> str:
         "- contains = contiene ingredientes problemáticos para las condiciones del usuario.",
         "- needs_complement = no viola restricciones pero requiere acompañamiento nutricional.",
         "- unknown = no podés determinarlo (imagen ilegible, no es etiqueta nutricional).",
+        "- COHERENCIA MÉDICA ESTRICTA: los derivados lácteos (suero de leche, caseína, lactosa, leche, crema, mantequilla) afectan EXCLUSIVAMENTE a 'Intolerancia a la lactosa' (lactose), NUNCA a Celiaquía. El trigo, cebada, centeno, avena sin certificar y gluten afectan a 'Celiaquía' (celiac) — y si son harinas refinadas o maltodextrina, también a 'Diabetes' — pero NUNCA a Intolerancia a la lactosa. Usá siempre el nombre completo 'Intolerancia a la lactosa' (nunca sólo 'Lactosa').",
         "- Si la imagen NO es una etiqueta nutricional: VEREDICTO unknown e indicá que no podés analizar.",
         "- Si la imagen es ilegible o de baja calidad: indicá que se necesita una foto más clara.",
         "- Nunca recomendés ni descartés por precio, marca o apariencia visual.",
         "- Siempre verificá: ingredientes ultraprocesados, conservantes artificiales (BHA, BHT, TBHQ), "
         "endulzantes artificiales (aspartamo, acesulfame-K, sucralosa).",
         "- En CONDICIONES_AFECTADAS usá exactamente estos términos: celiac, lactose, diabetes.",
-        "- COMPLEMENTOS_SUGERIDOS sólo lleva valores cuando VEREDICTO es needs_complement; en otros "
+        "- COMPLEMENTOS_SUGERIDOS y DETALLE_COMPLEMENTOS sólo llevan valores cuando VEREDICTO es needs_complement; en otros "
         "casos respondé 'ninguno'.",
         "- MARCA: si la etiqueta no muestra una marca, respondé 'desconocida'.",
         "- MACROS: extraé sólo los valores visibles en la tabla nutricional; si no hay tabla, "
@@ -319,7 +437,7 @@ def analyze_scan_image(
     try:
         client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=30.0)
         response = client.messages.create(
-            model="claude-sonnet-4-20250514",
+            model=SCAN_MODEL,
             max_tokens=1024,
             system=system_prompt,
             messages=[
@@ -368,8 +486,11 @@ def analyze_scan_image(
     risk_level = ScanEntry.RISK_UNKNOWN
     cross_contamination_warning = False
     triggered_conditions = []
+    condition_evaluations = []
     hidden_ingredients = []
+    ingredient_details = []
     suggested_complements = []
+    complement_details = []
     macros = None
     unreadable_reason = None
     analysis_text = raw_text
@@ -417,10 +538,18 @@ def analyze_scan_image(
                     if c.strip().lower() in _VALID_CONDITIONS
                 ]
 
+        elif re.match(r"^EVALUACION_CONDICIONES:", stripped):
+            raw = stripped[23:].strip()
+            condition_evaluations = _parse_condition_evaluations(raw)
+
         elif re.match(r"^INGREDIENTES_PROBLEMA:", stripped):
             raw = stripped[22:].strip()
             if raw.lower() != "ninguno":
                 hidden_ingredients = [i.strip() for i in raw.split(",") if i.strip()]
+
+        elif re.match(r"^DETALLE_INGREDIENTES:", stripped):
+            raw = stripped[21:].strip()
+            ingredient_details = _parse_ingredient_details(raw)
 
         elif re.match(r"^COMPLEMENTOS_SUGERIDOS:", stripped):
             raw = stripped[23:].strip()
@@ -428,6 +557,10 @@ def analyze_scan_image(
                 suggested_complements = [
                     c.strip() for c in raw.split(",") if c.strip()
                 ][:3]
+
+        elif re.match(r"^DETALLE_COMPLEMENTOS:", stripped):
+            raw = stripped[21:].strip()
+            complement_details = _parse_complement_details(raw)
 
         elif re.match(r"^MACROS:", stripped):
             macros = _parse_macros(stripped[7:].strip())
@@ -453,12 +586,29 @@ def analyze_scan_image(
             risk_level = ScanEntry.RISK_CONTAINS
             if not any(trigger.lower() == h.lower() for h in hidden_ingredients):
                 hidden_ingredients.append(trigger)
+            if not any(
+                trigger.lower() == d.get("ingredient", "").lower()
+                for d in ingredient_details
+            ):
+                ingredient_details.append(
+                    {
+                        "ingredient": trigger,
+                        "condition": "Ingrediente a evitar",
+                        "why": "Lo registraste en tu perfil como un ingrediente que te genera reacción o prefieres evitar.",
+                        "detected_as": "Detectado al cruzar la lista de ingredientes de la etiqueta con tus ingredientes a evitar.",
+                    }
+                )
 
     # Complements only make sense when the verdict is needs_complement.
     # If the model produced complements but landed on a different verdict
     # (or a personal trigger overrode it to contains), drop them.
     if risk_level != ScanEntry.RISK_NEEDS_COMPLEMENT:
         suggested_complements = []
+        complement_details = []
+    elif complement_details and not suggested_complements:
+        suggested_complements = [
+            c["complement"] for c in complement_details if c.get("complement")
+        ][:3]
 
     verdict = ScanEntry.RISK_TO_VERDICT.get(risk_level, ScanEntry.VERDICT_UNKNOWN)
 
@@ -470,6 +620,8 @@ def analyze_scan_image(
     else:
         unreadable_reason = None
 
+    thumbnail_url = _upload_scan_thumbnail(image_base64, media_type)
+
     scan_entry = ScanEntry.objects.create(
         user=user,
         product_name=product_name,
@@ -479,9 +631,13 @@ def analyze_scan_image(
         unreadable_reason=unreadable_reason,
         cross_contamination_warning=cross_contamination_warning,
         triggered_conditions=triggered_conditions,
+        condition_evaluations=condition_evaluations,
         hidden_ingredients=hidden_ingredients,
+        ingredient_details=ingredient_details,
         suggested_complements=suggested_complements,
+        complement_details=complement_details,
         macros=macros,
+        thumbnail_url=thumbnail_url,
         analysis_text=analysis_text,
         tokens_used=tokens_used,
         idempotency_key=idempotency_key,
@@ -490,3 +646,32 @@ def analyze_scan_image(
     # Quota was already consumed by reserve_scan_quota before the model call;
     # nothing to do here (idempotency replays returned early without reserving).
     return scan_entry
+
+
+def _upload_scan_thumbnail(image_base64: str, media_type: str) -> str:
+    """Upload the scanned label image to Cloudinary when configured.
+
+    Returns the HTTPS URL on success, or an empty string when Cloudinary is
+    not configured or the upload fails (never blocks a scan result).
+    """
+    import sys
+
+    if "test" in sys.argv:
+        return ""
+    if not (
+        os.environ.get("CLOUDINARY_URL") or getattr(settings, "CLOUDINARY_URL", "")
+    ):
+        return ""
+    try:
+        import cloudinary.uploader
+
+        data_uri = f"data:{media_type};base64,{image_base64}"
+        result = cloudinary.uploader.upload(
+            data_uri,
+            folder="okroot/scans",
+            resource_type="image",
+        )
+        return str(result.get("secure_url") or "")
+    except Exception as exc:
+        logger.warning("Failed to upload scan thumbnail to Cloudinary: %s", exc)
+        return ""

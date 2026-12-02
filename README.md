@@ -33,7 +33,7 @@
 | **Framework** | Django 5.1 + Django REST Framework 3.15 |
 | **Database** | PostgreSQL (production), SQLite fallback for local dev |
 | **Authentication** | JWT via `djangorestframework-simplejwt` 5.3 + Google ID-token verification via `google-auth` 2 |
-| **AI** | Claude (`claude-sonnet-4`) via the official Anthropic Python SDK (`anthropic` 0.30) for food-label analysis |
+| **AI** | Claude (`claude-sonnet-5-5`) via the official Anthropic Python SDK (`anthropic` 0.30) for food-label analysis |
 | **Image storage** | Cloudinary (`django-cloudinary-storage`) for recipe and avatar images |
 | **Payments** | Stripe (hosted checkout + signed webhooks) |
 | **API docs** | OpenAPI 3 schema + Swagger UI + ReDoc via `drf-spectacular` 0.29 |
@@ -423,6 +423,15 @@ DJANGO_SETTINGS_MODULE=config.settings.production \
   CORS_ALLOWED_ORIGINS=http://localhost:5173 \
   python manage.py check --deploy
 ```
+
+## Roadmap / Pendientes
+
+- **Fuente única de verdad para recetas (`okroot-back` + `okroot-page`):**
+  - Unificar el catálogo curado de recetas en `okroot-back` (`apps/recipes`, gestionado desde Django Admin / `seed_data.py`) como única fuente de verdad, exponiendo un endpoint público de solo lectura (ej. `GET /api/recipes/public/`) que `okroot-page` consumirá en **build-time** (`astro build`).
+  - Todas las recetas deben mantenerse libres de gluten, lactosa y azúcar añadida.
+  - **App (`okroot-front`):** filtra las recetas según las condiciones del usuario (`is_celiaca`, `is_diabetica`, `is_lactosa`).
+  - **Landing (`okroot-page`):** muestra las recetas organizadas por tipo (`Desayuno`, `Almuerzo`, `Cena`, `Snack`, `Postre`, `Bebida`), sin filtrar por condición.
+  - **Admin (`RecipeAdmin`):** mejorar la carga/edición en `/admin/recipes/recipe/` con editor línea por línea para `ingredients` y `steps` (en lugar de JSON crudo) e importador de recetas desde JSON/Markdown.
 
 ## License
 

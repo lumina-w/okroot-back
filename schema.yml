@@ -3532,7 +3532,7 @@ components:
           format: date-time
           readOnly: true
         free_monthly_scan_limit:
-          type: string
+          type: integer
           readOnly: true
         has_password:
           type: boolean
