@@ -298,3 +298,7 @@ OKroot is **not** open source. It is proprietary software owned by Lúmina W S.A
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-wavival-407bff?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/wavival)
 [![Instagram](https://img.shields.io/badge/Instagram-@wavival-407bff?style=for-the-badge&logo=instagram&logoColor=white)](https://www.instagram.com/wavival)
 [![Email](https://img.shields.io/badge/Email-wavival.dev@luminaw.co-407bff?style=for-the-badge&logo=gmail&logoColor=white)](mailto:wavival.dev@luminaw.co)
+
+### Planned: live product catalog
+
+- Consume published OKroot plans, prices, limits and features from the shared product API at runtime, without a redeploy. Handle unavailable and stale data, keep display aligned with server-enforced quotas and Stripe checkout, and preserve the native app restriction on purchases. The contract and publishing workflow remain to be defined.
