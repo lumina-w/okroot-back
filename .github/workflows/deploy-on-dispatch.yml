@@ -23,7 +23,7 @@ permissions:
 jobs:
   validate:
     name: Validate image digest
-    runs-on: [self-hosted, build, lumina-w]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       digest: ${{ steps.validate.outputs.digest }}
