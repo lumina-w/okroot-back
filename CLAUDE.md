@@ -247,13 +247,16 @@ CI and automation jobs of the app repos (`*-back`, `*-front`) run on GitHub-host
 ephemeral `[self-hosted, build, lumina-w]` runner, which runs one job at a time for every
 repo in the org: an app job there would queue behind them (and deadlock when a job waits
 for checks that need the same runner).
-## Deploy runner: persistent `[self-hosted, okroot-vps]`
+## Deploy runner: persistent `[okroot-vps]`, deploy only
 
-`cd-production.yml` → `docker-publish` and `deploy`, and `deploy-on-dispatch.yml` → `deploy`, run on
-OKroot's own persistent runner on the shared VPS (`okroot-vps`, registered at the org level, separate
-from TerraCore's `terracore-vps`). Hostinger drops inbound SSH from cloud IP ranges, so a hosted runner
-never reaches the VPS; this runner only dials out to github.com and deploys in place (`deploy.sh`,
-`ops/deploy-front.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
+The VPS only runs staging and production: it pulls images by digest and never builds or pushes
+anything. `cd-production.yml` → `docker-publish` builds, scans and pushes on `ubuntu-latest`.
+Only `cd-production.yml` → `deploy` and `deploy-on-dispatch.yml` → `deploy` run on OKroot's own
+persistent runner on the shared VPS (`okroot-vps`, org level, `--no-default-labels`, separate from
+TerraCore's `terracore-vps`). These jobs have `contents: read` and `packages: read` only, log in to
+GHCR with the job's `GITHUB_TOKEN` in a per-job `DOCKER_CONFIG` and log out at the end, so no registry
+credential persists on the VPS. The runner only dials out to github.com and deploys in place
+(`deploy.sh`, `ops/deploy-front.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
 is root-equivalent on the VPS: keep that label on those push/dispatch jobs only, never on `ci.yml` or
 any job that runs for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy runner.
 

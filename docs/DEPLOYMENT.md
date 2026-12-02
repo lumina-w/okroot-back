@@ -13,11 +13,12 @@ workflows build, scan and push the backend and frontend images to GHCR and
 record immutable `sha256:` digests; the deploy scripts only pull images, run
 database operations and recreate containers.
 
-Since GitHub-hosted runners stopped starting for this organization, the
-`docker-publish` job of both `cd-production.yml` workflows, the backend
-`deploy` job and `deploy-on-dispatch.yml` → `deploy` run on OKroot's own
-persistent runner on the shared VPS, `okroot-vps` (push to `stg`/`main` or a
-dispatch only, never `pull_request`). `ci.yml` → `docker-build` stays on
+The `docker-publish` job of both `cd-production.yml` workflows runs on
+`ubuntu-latest`: the VPS never builds or pushes images and holds no write
+credential. Only the backend `deploy` job and `deploy-on-dispatch.yml` →
+`deploy` run on OKroot's own persistent runner on the shared VPS,
+`okroot-vps` (push to `stg`/`main` or a dispatch only, never
+`pull_request`). `ci.yml` → `docker-build` stays on
 `ubuntu-latest`: it runs for pull requests and must never reach that runner.
 
 ## Architecture
@@ -282,9 +283,13 @@ github.com and runs everything in place.
 
 Jobs on it:
 
-- `okroot-back` `cd-production.yml` → `docker-publish` and `deploy`.
+- `okroot-back` `cd-production.yml` → `deploy`.
 - `okroot-back` `deploy-on-dispatch.yml` → `deploy`.
-- `okroot-front` `cd-production.yml` → `docker-publish`.
+
+Image builds (`docker-publish` in both repos) never run here: they run on
+`ubuntu-latest`. The runner is registered with `--no-default-labels`, so its
+jobs use `runs-on: [okroot-vps]`, and it belongs to an `okroot` runner group
+that only admits `okroot-back` and `okroot-front`.
 
 The runner user is in the `docker` group, which is root-equivalent on the VPS.
 Use the `okroot-vps` label only on those push or dispatch jobs, never on
@@ -319,15 +324,14 @@ What the runner user needs:
 3. **Write access to the backup directory.** `deploy.sh` backs up PostgreSQL
    before migrating (`ops/backup-pg.sh`, under `/opt/backups/okroot/`).
 
-4. **Pull the OKroot images.** If the GHCR packages are private, the runner
-   user's GHCR login must be able to read both packages:
-
-   ```bash
-   sudo -u okroot-runner -H docker manifest inspect \
-     ghcr.io/lumina-w/okroot-front@sha256:<a digest that exists>   # JSON, not "unauthorized"
-   ```
-
-   The image push itself uses the job's `GITHUB_TOKEN` (`packages: write`).
+4. **Pull the OKroot images, read-only and per job.** The deploy jobs log in
+   to GHCR with their own `GITHUB_TOKEN` (`packages: read`) in a per-job
+   `DOCKER_CONFIG` and log out at the end: no registry credential stays in
+   the runner user's home. Each package (`okroot-back`, `okroot-front`) must
+   grant read access to the `okroot-back` repository's Actions
+   (Package settings → Manage Actions access). The image push uses the
+   `docker-publish` job's `GITHUB_TOKEN` (`packages: write`) on
+   `ubuntu-latest`, never on the VPS.
 
 ## Deployment flow
 
