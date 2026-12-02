@@ -27,21 +27,14 @@ No database in this frontend. The app is a PWA calling the Django API at
 Offline data lives client-side in a single Dexie (IndexedDB) instance under
 `@/shared/db` — there is no server-side migration story for it.
 
-## CI runner: ephemeral `[self-hosted, build, lumina-w]`
+## CI runner: GitHub-hosted `ubuntu-latest`
 
-CI and automation jobs run on ephemeral JIT runners of the `lumina-w` org on the build VPS
-(VPS A). One listener (`gha-listener-lumina-w.service`, system user `gha-runner`, rootless
-Docker) registers a single-use runner per job inside a `--rm` container with no volumes, no
-host Docker socket, `cap-drop ALL` and `no-new-privileges`. One job at a time: jobs from every
-repo in the org share one queue. The shared workflows in `lumina-w/agents` get the runner
-through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
-
-| Moved to `[self-hosted, build, lumina-w]` | Still on `ubuntu-latest` | Why |
-| --- | --- | --- |
-| `ci.yml` → `verify`, `gitleaks`; `cd-production.yml` → `verify`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `promote-dev-to-stg.yml`, `claude.yml`, `claude-code-review.yml` | `ci.yml` → `docker-build` | Image build on pull requests: needs a Docker daemon and must never reach `okroot-vps`. `cd-production.yml` → `docker-publish` runs on OKroot's own persistent VPS runner `[self-hosted, okroot-vps]` (push only; setup in `okroot-back/docs/DEPLOYMENT.md` → Deploy runner) |
-
-A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
-`container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
+CI and automation jobs of the app repos (`*-back`, `*-front`) run on GitHub-hosted
+`ubuntu-latest` runners. The shared workflows in `lumina-w/agents` get it through
+`runner-label: ubuntu-latest`. Only the `*-docs` and `*-page` repos stay on the org's
+ephemeral `[self-hosted, build, lumina-w]` runner, which runs one job at a time for every
+repo in the org: an app job there would queue behind them (and deadlock when a job waits
+for checks that need the same runner).
 
 ## Git
 

@@ -15,7 +15,7 @@ concurrency:
 jobs:
   verify:
     name: Lint · typecheck · test · build
-    runs-on: [self-hosted, build, lumina-w]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -76,6 +76,14 @@ jobs:
       contents: read
       pull-requests: read
     with:
-      runner-label: '["self-hosted", "build", "lumina-w"]'
+      runner-label: ubuntu-latest
     secrets:
       GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  ci:
+    needs: [verify, docker-build]
+    if: always()
+    uses: ./.github/workflows/product-ci.yml
+    with:
+      verify-result: ${{ needs.verify.result }}
+      docker-build-result: ${{ needs.docker-build.result }}
