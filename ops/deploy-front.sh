@@ -22,11 +22,13 @@ if [[ ! "$NEW_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
   exit 1
 fi
 
-OKROOT_ENV_FILE="$ENV_FILE" COMPOSE_PROJECT_NAME="$PROJECT_NAME" \
-  bash "$REPO_DIR/ops/validate-production.sh"
-
 OLD_DIGEST="$(sed -n 's/^FRONT_IMAGE_DIGEST=//p' "$ENV_FILE" | tail -n 1)"
 OKROOT_ENV_FILE="$ENV_FILE" bash "$REPO_DIR/ops/set-image-digest.sh" front "$NEW_DIGEST"
+
+# Initialize or replace the digest before validating the full production
+# configuration. A first deploy may start with an unset or placeholder value.
+OKROOT_ENV_FILE="$ENV_FILE" COMPOSE_PROJECT_NAME="$PROJECT_NAME" \
+  bash "$REPO_DIR/ops/validate-production.sh"
 
 rollback() {
   if [[ "$OLD_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
