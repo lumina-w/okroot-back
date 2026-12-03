@@ -31,6 +31,7 @@ services:
           "wget",
           "-q",
           "--header=X-Forwarded-Proto: https",
+          "--header=Host:${OKROOT_DOMAIN:?OKROOT_DOMAIN is required}",
           "-O-",
           "http://127.0.0.1:8000/api/schema/",
         ]

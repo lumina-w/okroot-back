@@ -658,7 +658,9 @@ def _upload_scan_thumbnail(image_base64: str, media_type: str) -> str:
 
     if "test" in sys.argv:
         return ""
-    if not (os.environ.get("CLOUDINARY_URL") or getattr(settings, "CLOUDINARY_URL", "")):
+    if not (
+        os.environ.get("CLOUDINARY_URL") or getattr(settings, "CLOUDINARY_URL", "")
+    ):
         return ""
     try:
         import cloudinary.uploader
