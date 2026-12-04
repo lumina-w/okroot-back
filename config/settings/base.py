@@ -129,6 +129,18 @@ SPECTACULAR_SETTINGS = {
         "disease, diabetes, and/or lactose intolerance."
     ),
     "VERSION": "0.1.0",
+    # The reference is for Lumina W developers only: staff accounts, either
+    # with a JWT or with a Django admin session (so it opens in a browser).
+    # JWT goes first so an anonymous request gets 401 instead of 403.
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAdminUser"],
+    "SERVE_AUTHENTICATION": [
+        "apps.users.authentication.ActiveAccountJWTAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+    "SERVE_INCLUDE_SCHEMA": False,
+    "PREPROCESSING_HOOKS": ["config.api_docs.exclude_internal_endpoints"],
+    # validatorUrl null keeps Swagger UI from calling validator.swagger.io.
+    "SWAGGER_UI_SETTINGS": {"deepLinking": True, "validatorUrl": None},
     "SWAGGER_UI_DIST": "SIDECAR",
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
     "REDOC_DIST": "SIDECAR",
@@ -253,4 +265,19 @@ CONTENT_SECURITY_POLICY = env(
         "img-src 'self' data: blob: "
         "https://res.cloudinary.com https://*.cloudinary.com"
     ),
+)
+
+# Policy for the Swagger UI and ReDoc pages only (config.api_docs). Their
+# self-hosted bundles need inline styles and ReDoc a blob: worker; nothing is
+# loaded from a third-party origin.
+API_DOCS_CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "font-src 'self' data:; "
+    "worker-src 'self' blob:; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'"
 )

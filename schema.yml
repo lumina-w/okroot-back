@@ -50,6 +50,43 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/auth/change-password/:
+    post:
+      operationId: auth_change_password_create
+      summary: Change the authenticated user's password
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePassword'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePassword'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePassword'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/auth/confirm-email/:
     post:
       operationId: auth_confirm_email_create
@@ -1468,150 +1505,6 @@ paths:
           description: No response body
         '404':
           description: No response body
-  /api/schema/:
-    get:
-      operationId: schema_retrieve
-      description: |-
-        OpenApi3 schema for this API. Format can be selected via content negotiation.
-
-        - YAML: application/vnd.oai.openapi
-        - JSON: application/vnd.oai.openapi+json
-      parameters:
-      - in: query
-        name: format
-        schema:
-          type: string
-          enum:
-          - json
-          - yaml
-      - in: query
-        name: lang
-        schema:
-          type: string
-          enum:
-          - af
-          - ar
-          - ar-dz
-          - ast
-          - az
-          - be
-          - bg
-          - bn
-          - br
-          - bs
-          - ca
-          - ckb
-          - cs
-          - cy
-          - da
-          - de
-          - dsb
-          - el
-          - en
-          - en-au
-          - en-gb
-          - eo
-          - es
-          - es-ar
-          - es-co
-          - es-mx
-          - es-ni
-          - es-ve
-          - et
-          - eu
-          - fa
-          - fi
-          - fr
-          - fy
-          - ga
-          - gd
-          - gl
-          - he
-          - hi
-          - hr
-          - hsb
-          - hu
-          - hy
-          - ia
-          - id
-          - ig
-          - io
-          - is
-          - it
-          - ja
-          - ka
-          - kab
-          - kk
-          - km
-          - kn
-          - ko
-          - ky
-          - lb
-          - lt
-          - lv
-          - mk
-          - ml
-          - mn
-          - mr
-          - ms
-          - my
-          - nb
-          - ne
-          - nl
-          - nn
-          - os
-          - pa
-          - pl
-          - pt
-          - pt-br
-          - ro
-          - ru
-          - sk
-          - sl
-          - sq
-          - sr
-          - sr-latn
-          - sv
-          - sw
-          - ta
-          - te
-          - tg
-          - th
-          - tk
-          - tr
-          - tt
-          - udm
-          - ug
-          - uk
-          - ur
-          - uz
-          - vi
-          - zh-hans
-          - zh-hant
-      tags:
-      - schema
-      security:
-      - {}
-      responses:
-        '200':
-          content:
-            application/vnd.oai.openapi:
-              schema:
-                type: object
-                additionalProperties: {}
-            application/yaml:
-              schema:
-                type: object
-                additionalProperties: {}
-            application/vnd.oai.openapi+json:
-              schema:
-                type: object
-                additionalProperties: {}
-            application/json:
-              schema:
-                type: object
-                additionalProperties: {}
-          description: ''
   /api/sync/batch/:
     post:
       operationId: sync_batch_create
@@ -1808,6 +1701,20 @@ components:
     BlankEnum:
       enum:
       - ''
+    ChangePassword:
+      type: object
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+          maxLength: 128
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - current_password
+      - new_password
     CheckoutData:
       type: object
       properties:
@@ -2564,17 +2471,30 @@ components:
         name:
           type: string
           maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        avatar_url:
+          type: string
         weight_kg:
           type: number
           format: double
           minimum: 1
+          nullable: true
         height_cm:
           type: number
           format: double
           minimum: 1
+          nullable: true
+        birth_date:
+          type: string
+          format: date
+          nullable: true
         age:
           type: integer
           minimum: 1
+          nullable: true
         activity_level:
           $ref: '#/components/schemas/ActivityLevelEnum'
         fit_goal:
@@ -3002,9 +2922,15 @@ components:
           readOnly: true
         triggered_conditions:
           readOnly: true
+        condition_evaluations:
+          readOnly: true
         hidden_ingredients:
           readOnly: true
+        ingredient_details:
+          readOnly: true
         suggested_complements:
+          readOnly: true
+        complement_details:
           readOnly: true
         macros:
           readOnly: true
@@ -3037,11 +2963,14 @@ components:
       required:
       - analysis_text
       - brand
+      - complement_details
+      - condition_evaluations
       - created_at
       - cross_contamination_warning
       - hidden_ingredients
       - id
       - idempotency_key
+      - ingredient_details
       - macros
       - product_name
       - risk_level
@@ -3485,6 +3414,8 @@ components:
         name:
           type: string
           maxLength: 150
+        avatar_url:
+          type: string
         is_celiaca:
           type: boolean
         is_diabetica:
@@ -3500,6 +3431,10 @@ components:
         height_cm:
           type: number
           format: double
+          nullable: true
+        birth_date:
+          type: string
+          format: date
           nullable: true
         age:
           type: integer

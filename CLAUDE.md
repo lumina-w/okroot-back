@@ -94,6 +94,17 @@ the Stripe webhook (`POST /api/payments/webhook/stripe/`,
 which authenticates by signature instead of JWT), and the two native app-link
 files (`GET /.well-known/apple-app-site-association`, `GET /.well-known/assetlinks.json`),
 which return the raw JSON Apple and Google expect instead of the envelope.
+`GET /api/health/` is also public (liveness probe).
+
+### API reference (OpenAPI)
+
+`/api/schema/` (YAML), `/api/docs/` (Swagger UI) and `/api/redoc/` (ReDoc) are
+for Lumina W developers only: `IsAdminUser` via `SPECTACULAR_SETTINGS`
+`SERVE_PERMISSIONS`, with JWT or a Django admin session (anonymous 401,
+non-staff 403). No `/v1/` prefix because the API itself is unversioned.
+Swagger/ReDoc assets come from `drf-spectacular-sidecar` (no CDN) and the two
+UI pages send `API_DOCS_CONTENT_SECURITY_POLICY` (`config/api_docs.py`).
+`/internal/` routes are dropped from the schema by a preprocessing hook.
 
 ### Migrations
 
@@ -108,7 +119,7 @@ which return the raw JSON Apple and Google expect instead of the envelope.
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `python manage.py test apps/` before any important commit (553 tests today)
+- Run `python manage.py test apps/` before any important commit (581 tests today)
 
 ### Linting and formatting
 
@@ -289,7 +300,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Task done criteria
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
-- `make test` (`python manage.py test apps/`, 553 tests as of this writing) passing
+- `make test` (`python manage.py test apps/`, 581 tests as of this writing) passing
 - If models changed: a generated, descriptively-named migration committed alongside,
   and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,
@@ -331,7 +342,8 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 - Environment variables live in the untracked VPS `.env` file, never in code.
 - Deploy: pull both application images, back up PostgreSQL, run `migrate
   --noinput` and `createcachetable`, then recreate the Compose services.
-- Health check: `/api/schema/`.
+- Health check: `GET /api/health/` (plain Django view, no DB, no DRF auth or
+  throttling). Used by `deploy.sh`, both Compose files and `railway.json`.
 - Production trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`) behind
   Nginx, and uses `DatabaseCache` (the `django_cache` table) so DRF
   throttle counters are shared across Gunicorn workers.
