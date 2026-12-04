@@ -8,7 +8,7 @@
 > OKroot is the backend for a nutrition PWA built for people living with celiac disease, diabetes, and/or lactose intolerance. Authenticated users scan food labels for an AI risk verdict tailored to their conditions, log meals and health signals, discover safe recipes, and track weekly progress. It deploys to a Hostinger VPS with Docker Compose and Nginx.
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-app.okroot.co-407bff?style=for-the-badge&logo=docker&logoColor=white)](https://app.okroot.co/)
-[![API Docs](https://img.shields.io/badge/API_Docs-app.okroot.co-407bff?style=for-the-badge&logo=swagger&logoColor=white)](https://app.okroot.co/api/schema/swagger/)
+[![API Docs](https://img.shields.io/badge/API_Docs-app.okroot.co-407bff?style=for-the-badge&logo=swagger&logoColor=white)](https://app.okroot.co/api/docs/)
 [![Frontend Repo](https://img.shields.io/badge/Frontend_Repo-okroot--front-407bff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/lumina-w/okroot-front)
 
 ## Table of contents
@@ -59,9 +59,9 @@
 - **Weekly market**, Generated weekly shopping market from a base-food catalog, with editable per-user items.
 - **Payments & subscriptions**, Pro plan purchasable via Stripe (USD). Hosted checkout, signature-verified webhooks (idempotent by external id), monthly Stripe renewals through `invoice.paid`, and auto-downgrade of expired subscriptions.
 - **Offline-first sync**, The PWA buffers create operations (scans, meals, favorites, shopping ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
-- **Auto-generated API docs**, Swagger UI at `/api/schema/swagger/`, ReDoc at `/api/schema/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers.
+- **Auto-generated API docs**, Swagger UI at `/api/docs/`, ReDoc at `/api/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers. Staff accounts only (JWT or Django admin session); assets are self-hosted via `drf-spectacular-sidecar`.
 - **Production hardening**, Trusts `X-Forwarded-Proto` behind Nginx, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
-- **553 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
+- **581 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
 
 ## Quick start
 
@@ -104,28 +104,28 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-The API is available at **http://localhost:8000/api/**
+The API is available at **http://okroot-back-api-docs.localhost:8008/api/**
 
-Interactive Swagger UI: **http://localhost:8000/api/schema/swagger/**
+Interactive Swagger UI (staff only, log in at `/admin/` first): **http://okroot-back-api-docs.localhost:8008/api/docs/**
 
-Django admin: **http://localhost:8000/admin/**
+Django admin: **http://okroot-back-api-docs.localhost:8008/admin/**
 
 ### Try it with curl
 
 ```bash
 # Register
-curl -X POST http://localhost:8000/api/auth/register/ \
+curl -X POST http://okroot-back-api-docs.localhost:8008/api/auth/register/ \
   -H "Content-Type: application/json" \
   -d '{"email":"you@example.com","password":"StrongPass123!","name":"You"}'
 
 # Login (save the access token from the response)
-ACCESS=$(curl -s -X POST http://localhost:8000/api/auth/login/ \
+ACCESS=$(curl -s -X POST http://okroot-back-api-docs.localhost:8008/api/auth/login/ \
   -H "Content-Type: application/json" \
   -d '{"email":"you@example.com","password":"StrongPass123!"}' \
   | python -c "import sys,json; print(json.load(sys.stdin)['data']['access'])")
 
 # Read your profile
-curl http://localhost:8000/api/auth/me/ -H "Authorization: Bearer $ACCESS"
+curl http://okroot-back-api-docs.localhost:8008/api/auth/me/ -H "Authorization: Bearer $ACCESS"
 ```
 
 ## Environment variables
@@ -164,7 +164,7 @@ All endpoints are prefixed with `/api/`. Authenticated endpoints require:
 Authorization: Bearer <access_token>
 ```
 
-Successful responses use the envelope `{"data": ..., "message": "..."}`; errors use `{"error": "...", "detail": "..."}` with an appropriate status. Interactive docs are auto-generated (Swagger UI at `/api/schema/swagger/`, ReDoc at `/api/schema/redoc/`, raw schema at `/api/schema/`). The full request/response contract lives in [docs/API.md](docs/API.md).
+Successful responses use the envelope `{"data": ..., "message": "..."}`; errors use `{"error": "...", "detail": "..."}` with an appropriate status. Interactive docs are auto-generated and staff only (Swagger UI at `/api/docs/`, ReDoc at `/api/redoc/`, raw schema at `/api/schema/`). The full request/response contract lives in [docs/API.md](docs/API.md).
 
 ### Auth, `/api/auth/`
 
@@ -265,9 +265,10 @@ Each operation carries an `idempotency_key`; the service returns the existing ro
 
 | Method | Path | Auth | Description |
 |--------|------|:----:|-------------|
-| `GET` | `/api/schema/` | No | OpenAPI 3 schema (YAML) |
-| `GET` | `/api/schema/swagger/` | No | Swagger UI |
-| `GET` | `/api/schema/redoc/` | No | ReDoc |
+| `GET` | `/api/health/` | No | Liveness probe for deploys and container healthchecks (no DB, not throttled) |
+| `GET` | `/api/schema/` | Staff | OpenAPI 3 schema (YAML) |
+| `GET` | `/api/docs/` | Staff | Swagger UI |
+| `GET` | `/api/redoc/` | Staff | ReDoc |
 | `*` | `/admin/` | Staff | Django admin |
 
 ## Database
@@ -297,7 +298,7 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 python manage.py test apps/
 ```
 
-Expected: **553 tests passing**.
+Expected: **581 tests passing**.
 
 ### Run one app or layer
 
@@ -310,7 +311,7 @@ python manage.py test apps.payments.tests.test_services
 
 | App | Tests | Focus |
 |---|---|---|
-| `users` | 140 | Register/login/Google/Apple/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, set password, account deletion + purge, app-link files, security headers, axes lockout |
+| `users` | 162 | Register/login/Google/Apple/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, set password, account deletion + purge, app-link files, security headers, axes lockout, API docs access + health endpoint |
 | `recipes` | 114 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
 | `diary` | 79 | Day log upsert, meal entries + macros, daily health log, week summary |
 | `scanner` | 77 | Layered verdicts, brand/macros parsing, unreadable reasons, monthly quota (reserve/refund/idempotency), complements |
@@ -401,7 +402,7 @@ Staging and production run as isolated Compose projects on the same Hostinger
 VPS. Host Nginx terminates TLS for `stg.okroot.co` and `app.okroot.co`, then
 proxies to loopback ports 8081 and 8080. Both application images are built,
 scanned, and published by GitHub Actions. `deploy.sh` only pulls immutable GHCR
-digests, backs up PostgreSQL, applies migrations, and checks `/api/schema/`.
+digests, backs up PostgreSQL, applies migrations, and checks `/api/health/`.
 
 ### Steps
 
