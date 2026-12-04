@@ -13,7 +13,7 @@ env_value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
 PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$(env_value COMPOSE_PROJECT_NAME)}"
 HEALTH_HOST="$(env_value OKROOT_DOMAIN)"
 HTTP_PORT="$(env_value OKROOT_HTTP_PORT)"
-HEALTH_PATH="/api/schema/"
+HEALTH_PATH="/api/health/"
 HEALTH_RETRIES=30
 HEALTH_INTERVAL=5
 
