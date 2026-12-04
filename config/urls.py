@@ -2,16 +2,14 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from django.views.decorators.http import require_GET
-from drf_spectacular.views import (
-    SpectacularAPIView,
-    SpectacularRedocView,
-    SpectacularSwaggerView,
-)
+from drf_spectacular.views import SpectacularAPIView
 
 from apps.users.views import (
     android_asset_links_view,
     apple_app_site_association_view,
 )
+from config.api_docs import APIDocsRedocView, APIDocsSwaggerView
+from config.views import health_view
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -25,15 +23,17 @@ urlpatterns = [
         require_GET(android_asset_links_view),
         name="android-asset-links",
     ),
+    path("api/health/", health_view, name="health"),
+    # OpenAPI reference: staff only (see SPECTACULAR_SETTINGS).
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
-        "api/schema/swagger/",
-        SpectacularSwaggerView.as_view(url_name="schema"),
+        "api/docs/",
+        APIDocsSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
     path(
-        "api/schema/redoc/",
-        SpectacularRedocView.as_view(url_name="schema"),
+        "api/redoc/",
+        APIDocsRedocView.as_view(url_name="schema"),
         name="redoc",
     ),
     path("api/auth/", include("apps.users.urls")),

@@ -260,10 +260,31 @@ docker compose --project-name okroot-production \
   -f /opt/okroot/production/app/docker-compose.prod.yml ps
 
 curl -fsS https://stg.okroot.co/
-curl -fsS https://stg.okroot.co/api/schema/
+curl -fsS https://stg.okroot.co/api/health/
 curl -fsS https://app.okroot.co/
-curl -fsS https://app.okroot.co/api/schema/
+curl -fsS https://app.okroot.co/api/health/
 ```
+
+### API reference (staff only)
+
+The OpenAPI reference is served by the backend on the app domain in every
+environment: `/api/schema/`, `/api/docs/` (Swagger UI) and `/api/redoc/`
+(ReDoc). It requires an `is_staff` account; anyone else gets 401 or 403.
+`/admin/` is restricted to private networks by Nginx, so on staging and
+production fetch the schema with a staff JWT:
+
+```bash
+# Prompt for the password instead of putting it on the command line.
+read -rs OKROOT_STAFF_PASSWORD
+ACCESS=$(curl -fsS https://stg.okroot.co/api/auth/login/ \
+  -H 'Content-Type: application/json' \
+  -d "{\"email\": \"dev@example.com\", \"password\": \"$OKROOT_STAFF_PASSWORD\"}" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["access"])')
+curl -fsS -H "Authorization: Bearer $ACCESS" https://stg.okroot.co/api/schema/ > schema.yml
+```
+
+The browser UIs (`/api/docs/`, `/api/redoc/`) accept a Django admin session,
+so they open directly wherever `/admin/` is reachable (local development).
 
 Before opening production access, verify login, refresh, password email,
 Google login if enabled, one image upload, one scan with quota accounting, and

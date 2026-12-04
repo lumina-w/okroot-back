@@ -52,13 +52,13 @@ services:
       # Overrides that make config.settings.production usable behind
       # nginx.local.conf's plain-HTTP proxy — see file header.
       SECURE_SSL_REDIRECT: "False"
-      ALLOWED_HOSTS: "localhost,127.0.0.1,web"
+      ALLOWED_HOSTS: "localhost,127.0.0.1,web,okroot-back-api-docs.localhost"
       DATABASE_URL: "postgres://okroot:okroot@db:5432/okroot_local"
     depends_on:
       db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8000/api/schema/"]
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8000/api/health/"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -73,7 +73,7 @@ services:
     container_name: okroot-nginx-local
     restart: unless-stopped
     ports:
-      - "80:80"
+      - "127.0.0.1:8008:80"
     volumes:
       - ./nginx/nginx.local.conf:/etc/nginx/nginx.conf:ro
     depends_on:
