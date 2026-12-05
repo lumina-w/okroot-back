@@ -33,12 +33,24 @@ const {
 // `site` in astro.config.mjs — never hardcode the homepage on inner pages.
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImageUrl = new URL(ogImage, Astro.site).href;
+let leadApiOrigin = "";
+let challengeOrigin = "";
+try {
+  const url = new URL(import.meta.env.PUBLIC_LEAD_API_URL || "");
+  if (process.env.VERCEL_ENV === "production" && url.protocol === "https:") leadApiOrigin = url.origin;
+} catch { /* Lead intake stays disabled. */ }
+try {
+  const url = new URL(import.meta.env.PUBLIC_TURNSTILE_SCRIPT_URL || "");
+  if (process.env.VERCEL_ENV === "production" && url.protocol === "https:") challengeOrigin = url.origin;
+} catch { /* Lead intake stays disabled. */ }
+const csp = `default-src 'self'; script-src 'self' https://www.googletagmanager.com ${challengeOrigin}; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com ${challengeOrigin} ${leadApiOrigin}; frame-src ${challengeOrigin || "'none'"}; base-uri 'self'; form-action 'self'`;
 ---
 
 <!doctype html>
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content={csp} />
     <link rel="icon" href="/favicon.ico?v=okroot" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=okroot" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
