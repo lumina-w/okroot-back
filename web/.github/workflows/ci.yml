@@ -64,8 +64,8 @@ jobs:
           build-args: |
             VITE_API_BASE_URL=https://app.okroot.co/api
             VITE_APP_ENV=production
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=ci-image
+          cache-to: type=gha,scope=ci-image,mode=max
 
   # gitleaks-action lists the PR's commits to scan only the diff, which needs
   # pull-requests: read. GITLEAKS_LICENSE has to exist in both the Actions
