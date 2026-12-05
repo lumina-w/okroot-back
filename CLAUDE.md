@@ -310,7 +310,11 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 
 - Do NOT use `django-rest-auth` or `dj-rest-auth`
 - Do NOT put frontend code, HTML, or templates anywhere
-- Do NOT use `pipenv` or `poetry` — use pip + the `requirements/` folder
+- Do NOT use `pipenv` or `poetry`. Use pip and the `requirements/` folder: declare a
+  dependency in `base.in` (runtime) or `dev.in` (tooling), then recompile the hashed
+  lockfiles from `requirements/` with Python 3.12:
+  `pip-compile --allow-unsafe --generate-hashes --strip-extras --output-file=base.txt base.in`
+  (same for `dev.in` → `dev.txt`)
 - Do NOT create migrations manually — always use `makemigrations`
 - Do NOT modify `AUTH_USER_MODEL` after the initial migration
 - Do NOT add fields to the User model without checking this file first
@@ -343,7 +347,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 - Deploy: pull both application images, back up PostgreSQL, run `migrate
   --noinput` and `createcachetable`, then recreate the Compose services.
 - Health check: `GET /api/health/` (plain Django view, no DB, no DRF auth or
-  throttling). Used by `deploy.sh`, both Compose files and `railway.json`.
+  throttling). Used by `deploy.sh`, and both Compose files.
 - Production trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`) behind
   Nginx, and uses `DatabaseCache` (the `django_cache` table) so DRF
   throttle counters are shared across Gunicorn workers.

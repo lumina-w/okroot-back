@@ -47,7 +47,7 @@ is not implemented; its placeholder tests were removed.
 
 ```bash
 # Setup
-make install                 # pip install -r requirements/development.txt
+make install                 # pip install --require-hashes -r requirements/dev.txt
 
 # Run / migrate
 make run                     # python manage.py runserver
@@ -116,7 +116,7 @@ migrations — investigate drift.
 - `config/settings/production.py` — production hardening lives here. Do
   not lower SSL/HSTS settings, drop `SECURE_PROXY_SSL_HEADER`, or relax
   CORS without explicit ask.
-- `docker-compose.prod.yml`, `Dockerfile.prod`, and `nginx/nginx.prod.conf`
+- `docker-compose.prod.yml`, `Dockerfile`, and `nginx/nginx.prod.conf`
   are the authoritative staging and production deployment files. Images are
   built in CI; the VPS only pulls immutable GHCR digests. Host Nginx terminates
   TLS and proxies the isolated Compose projects on loopback ports.

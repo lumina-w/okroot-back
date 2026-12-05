@@ -3,7 +3,7 @@
 VENV_BIN := $(if $(wildcard .venv/bin/python),.venv/bin/,)
 
 install:
-	$(VENV_BIN)pip install -r requirements/development.txt
+	$(VENV_BIN)pip install --require-hashes -r requirements/dev.txt
 
 run:
 	$(VENV_BIN)python manage.py runserver
