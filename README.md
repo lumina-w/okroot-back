@@ -80,7 +80,7 @@ cd okroot-back
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 
-pip install -r requirements/development.txt
+pip install --require-hashes -r requirements/dev.txt
 ```
 
 ### 2. Configure environment
@@ -357,18 +357,16 @@ okroot-back/
 │   ├── API.md              # Full public endpoint contract
 │   ├── DEPLOYMENT.md       # VPS setup, operations and rollback runbook
 │   └── AUDIT-2026-05-24.md # Repository state audit
-├── requirements/           # base.txt · development.txt · production.txt
+├── requirements/           # base.in/dev.in, compiled by pip-compile into hashed base.txt/dev.txt
 ├── .env.example
 ├── CLAUDE.md               # Architecture + conventions for AI assistants
 ├── AGENTS.md               # Quick reference for AI agents
-├── Dockerfile.prod         # Backend image built and published by CI
+├── Dockerfile              # Stages deps/dev/build/runtime; CI publishes runtime
 ├── docker-compose.prod.yml # PostgreSQL, API, frontend and reverse proxy
 ├── deploy.sh               # Pull-only VPS deployment entry point
 ├── nginx/                  # TLS reverse proxy configuration
 ├── ops/                    # PostgreSQL backup and restore scripts
 ├── manage.py
-├── Procfile                # Legacy Railway process declaration
-├── railway.json            # Legacy Railway deployment configuration
 ├── pyproject.toml          # Ruff + project config
 └── schema.yml              # Generated OpenAPI 3 schema
 ```
