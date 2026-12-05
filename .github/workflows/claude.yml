@@ -32,8 +32,8 @@ jobs:
       docs_repo: okroot-docs
       toolchain: python
       python_version: "3.12"
-      python_cache_path: requirements/development.txt
-      install_command: pip install -r requirements/development.txt
+      python_cache_path: requirements/dev.txt
+      install_command: pip install -r requirements/dev.txt
       env_vars: |
         DJANGO_SETTINGS_MODULE=config.settings.development
         DATABASE_URL=sqlite:////tmp/okroot-agent.sqlite3

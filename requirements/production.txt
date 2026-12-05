@@ -1,3 +1,0 @@
--r base.txt
-gunicorn==22.*
-whitenoise==6.*

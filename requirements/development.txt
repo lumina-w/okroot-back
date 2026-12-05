@@ -1,5 +1,0 @@
--r base.txt
-django-debug-toolbar==4.4.*
-django-extensions==3.2.*
-ruff>=0.4.0
-ipython

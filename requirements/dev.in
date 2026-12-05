@@ -1,0 +1,7 @@
+# Tooling and tests (direct). Compile to dev.txt: see the header of dev.txt.
+-c base.txt
+-r base.in
+django-debug-toolbar==4.4.6
+django-extensions==3.2.3
+ruff==0.17.6
+ipython==9.19.1
