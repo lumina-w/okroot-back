@@ -35,7 +35,7 @@ version than Astro's bundled one, so its plugin is JSDoc-cast to `any` in
   just initial load. The landing (`src/pages/index.astro`) composes section
   components in
   fixed order (`Hero → PainSection → HowItWorks → Comparison → Features →
-  Founder → Pricing → Waitlist → FaqSection`).
+Founder → Pricing → Waitlist → FaqSection`).
 - **Recipes are a content collection**, not pages. `src/content/recetas/*.md`
   feed a `glob`-loader collection defined in `src/content.config.ts`; its Zod
   schema validates every recipe's frontmatter at build (`astro check` fails on a
@@ -91,6 +91,7 @@ version than Astro's bundled one, so its plugin is JSDoc-cast to `any` in
 
 Hard rules for anything rendered to the user (visible text, button labels, page
 `<title>`s, `aria-label`s):
+
 - **Never hardcode arrow characters** (`→`, `←`, `➔`, …) in buttons or copy. If a
   control needs a directional affordance, use a real icon (an inline SVG / icon
   component), not a glyph in the text.
@@ -109,6 +110,7 @@ Hard rules for anything rendered to the user (visible text, button labels, page
 
 `src/lib/consts.ts` holds the runtime-config constants — edit these, not
 scattered literals:
+
 - `APP_URL` — where the "Entrar a la app" CTA points (`https://app.okroot.co`).
 - `PORTFOLIO_URL` — founder social-proof link (`https://wavival.dev`).
 - `EARLY_ACCESS_SPOTS` — early-access scarcity count on the waitlist. Must be a
@@ -140,8 +142,8 @@ no Supabase key. The function:
 - inserts into `public.leads`, the table shared with the TerraCore and Lúmina W
   landings in the production Supabase project, with the service_role key
   (`SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`, server-only). `UNIQUE
-  (product, email)` makes a repeated email answer `200 { ok: true, duplicate:
-  true }` ("ya estás dentro") without a new row; any other storage error
+(product, email)` makes a repeated email answer `200 { ok: true, duplicate:
+true }` ("ya estás dentro") without a new row; any other storage error
   answers 502 and the form shows its error, never the success panel.
 
 It only stores when `VERCEL_ENV` is `production`: the Preview deployment (stg)
@@ -185,21 +187,14 @@ CLI-managed history to keep in sync. RLS is on with no policy and no grants to
 write, and nobody can read it through the public API. There is no staging
 database.
 
-## CI runner: ephemeral `[self-hosted, build, lumina-w]`
+## CI runner: GitHub-hosted `ubuntu-latest`
 
-CI and automation jobs run on ephemeral JIT runners of the `lumina-w` org on the build VPS
-(VPS A). One listener (`gha-listener-lumina-w.service`, system user `gha-runner`, rootless
-Docker) registers a single-use runner per job inside a `--rm` container with no volumes, no
-host Docker socket, `cap-drop ALL` and `no-new-privileges`. One job at a time: jobs from every
-repo in the org share one queue. The shared workflows in `lumina-w/agents` get the runner
-through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
-
-| Moved to `[self-hosted, build, lumina-w]` | Still on `ubuntu-latest` | Why |
-|---|---|---|
-| `ci.yml` → `build`, `audit`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | |  |
-
-A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
-`container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
+Every job runs on `ubuntu-latest`, passed to the shared workflows of `lumina-w/agents` as
+`runner-label: ubuntu-latest`. While this repo is public it must not use a self-hosted
+runner: the organization's build runners do not accept public repositories, so such a job
+queues forever, and a fork pull request could run code on the VPS. When the repo becomes
+private its CI moves to the product's build runner. Rules: `docs/runner-standard.md` in
+`lumina-w/engineering-standards`.
 
 ## Git
 
@@ -248,6 +243,6 @@ go through a PR.
 - CI's `Typecheck & build` job (`.github/workflows/ci.yml`) runs `npm ci`,
   `npm run lint` (`astro check`) and `npm run build`, so both commands above
   block merge. The separate `audit / npm-audit` job (`npm audit
-  --audit-level=high`) is `continue-on-error`: it reports but never blocks,
+--audit-level=high`) is `continue-on-error`: it reports but never blocks,
   because the repo has unresolved advisories. CI runs on pull requests only,
   not on push.
