@@ -1,12 +1,12 @@
 # docker-compose.local.yml — Root API stack, run locally against the same
-# images used in prod/stg (Dockerfile.prod + Dockerfile.nginx + nginx).
+# images used in prod/stg (runtime stage of Dockerfile + Dockerfile.nginx + nginx).
 #
 # This is for validating the production Docker image and the nginx layer
 # on a dev machine — not the day-to-day `python manage.py runserver` +
 # SQLite workflow, which needs none of this.
 #
 # The web service still runs config.settings.production (baked into
-# Dockerfile.prod), so SECURE_SSL_REDIRECT must be forced to False here:
+# the runtime stage of Dockerfile), so SECURE_SSL_REDIRECT must be forced to False here:
 # nginx.local.conf serves plain HTTP with no TLS, and production.py
 # defaults SECURE_SSL_REDIRECT to True, which redirects every request to
 # https and loops forever behind a proxy that never sends "https" (see
@@ -43,7 +43,7 @@ services:
   web:
     build:
       context: .
-      dockerfile: Dockerfile.prod
+      target: runtime
     container_name: okroot-web-local
     restart: unless-stopped
     env_file:

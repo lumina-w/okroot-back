@@ -1,0 +1,22 @@
+# Runtime dependencies (direct). Compile to base.txt: see the header of base.txt.
+Django==5.1.15
+djangorestframework==3.15.2
+djangorestframework-simplejwt==5.3.1
+google-auth==2.63.3
+PyJWT[crypto]==2.15.1
+drf-spectacular==0.29.0
+drf-spectacular-sidecar==2026.4.14
+django-cors-headers==4.4.0
+django-environ==0.11.2
+psycopg2-binary==2.9.13
+Pillow==13.0.0
+cloudinary==1.40.0
+django-cloudinary-storage==0.3.0
+anthropic==0.30.1
+# anthropic 0.30 passes `proxies` to httpx, which httpx 0.28 removed.
+httpx==0.27.2
+django-axes==7.1.0
+stripe==15.6.2
+requests==2.34.2
+gunicorn==22.0.0
+whitenoise==6.12.0
