@@ -1,17 +1,32 @@
-__pycache__
-*.pyc
-*.pyo
+# Never sent to the build context (container dependencies standard): env
+# files and credentials, VCS data, local environments, build output, caches
+# and coverage reports.
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*credentials*.json
+*service-account*.json
 .git
 .gitignore
-*.sqlite3
 .venv
 venv
+node_modules
+staticfiles
+*.sqlite3
 logs
+__pycache__
+*.pyc
+*.pyo
 .pytest_cache
 .ruff_cache
-staticfiles
-node_modules
+.mypy_cache
+.coverage
+.coverage.*
+coverage.xml
+htmlcov
 .claude
+.idea
+.vscode
+.devcontainer
