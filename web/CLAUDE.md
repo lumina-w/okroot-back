@@ -38,7 +38,7 @@ Offline data lives client-side in a single Dexie (IndexedDB) instance under
 ## CI runner: GitHub-hosted `ubuntu-latest`
 
 CI and automation jobs of the app repos (`*-back`, `*-front`) run on GitHub-hosted
-`ubuntu-latest` runners. The shared workflows in `lumina-w/agents` get it through
+`ubuntu-latest` runners. The shared workflows in `lumina-w/engineering-standards` get it through
 `runner-label: ubuntu-latest`. Only the `*-docs` and `*-page` repos stay on the org's
 ephemeral `[self-hosted, build, lumina-w]` runner, which runs one job at a time for every
 repo in the org: an app job there would queue behind them (and deadlock when a job waits
