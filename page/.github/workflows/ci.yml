@@ -1,6 +1,6 @@
 name: CI
 
-# Thin caller for gitleaks. Logic in lumina-w/agents (shared-gitleaks.yml).
+# Thin caller for gitleaks. Logic in lumina-w/engineering-standards (shared-gitleaks.yml).
 on:
   push:
     branches: ['**']
@@ -39,10 +39,10 @@ jobs:
   # npm audit (high + critical), informative, not blocking: the repo currently
   # has unresolved high/critical advisories. Flip to a hard gate
   # (blocking: true) once those are triaged, or branch protection will require
-  # a check that is permanently red. Logic in lumina-w/agents
+  # a check that is permanently red. Logic in lumina-w/engineering-standards
   # (shared-security-audit-node.yml).
   audit:
-    uses: lumina-w/agents/.github/workflows/shared-security-audit-node.yml@v4
+    uses: lumina-w/engineering-standards/.github/workflows/shared-security-audit-node.yml@v0.14.0
     with:
       runner-label: ubuntu-latest
       package-manager: npm
@@ -53,7 +53,7 @@ jobs:
   # pull-requests: read. GITLEAKS_LICENSE has to exist in both the Actions
   # and the Dependabot secret stores (see shared-gitleaks.yml).
   gitleaks:
-    uses: lumina-w/agents/.github/workflows/shared-gitleaks.yml@v4
+    uses: lumina-w/engineering-standards/.github/workflows/shared-gitleaks.yml@v0.14.0
     permissions:
       contents: read
       pull-requests: read
