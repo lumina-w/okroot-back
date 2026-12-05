@@ -1,5 +1,13 @@
 # CLAUDE.md — Root Backend
 
+## Lúmina W agent standard
+
+@.agents/agent-standard.md
+
+Byte-for-byte copy of `docs/agent-standard.md` in
+`lumina-w/engineering-standards` (`v0.16.1`). Not edited here. The rest of
+this file is specific to this repo and wins where they overlap.
+
 ## What this project is
 
 Root is a nutrition PWA backend built with Django + DRF + PostgreSQL.
