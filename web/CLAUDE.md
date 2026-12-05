@@ -6,6 +6,14 @@ The full working guide — architecture, commands, conventions, and hard rules �
 lives in [AGENTS.md](./AGENTS.md). Read it first; it is the single source of truth
 and applies in full here.
 
+## Lúmina W agent standard
+
+@.agents/agent-standard.md
+
+Byte-for-byte copy of `docs/agent-standard.md` in
+`lumina-w/engineering-standards` (`v0.16.1`). Not edited here. The rest of
+this file is specific to this repo and wins where they overlap.
+
 ## Quick reminders for Claude
 
 - Run the four gates before claiming done: `pnpm typecheck`, `pnpm lint`,
