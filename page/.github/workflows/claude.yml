@@ -23,11 +23,12 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+      packages: read
       id-token: write
       actions: read
     secrets: inherit
     with:
-      runner-label: '["self-hosted", "build", "lumina-w"]'
+      runner-label: ubuntu-latest
       docs_repo: okroot-docs
       toolchain: npm
       node_version: "22"
