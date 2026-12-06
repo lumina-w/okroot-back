@@ -1,31 +1,45 @@
 # syntax=docker/dockerfile:1
 # okroot-back image.
 # Stages (container dependencies standard, engineering-standards):
-#   deps     production dependencies from the hashed lockfile, nothing else
-#   dev      deps plus tooling (dev.txt); CI lint, migration check and tests
+#   deps     production dependencies from uv.lock, nothing else
+#   dev      deps plus the dev dependency group and uv; local, CI lint, tests
 #   build    deps plus the source and collected static files
 #   runtime  what staging and production run; the default target
 # Dependencies install only here, when the image is built. A source change
-# reuses the dependency layers; only a lockfile change reinstalls them.
+# reuses the dependency layers; only a pyproject.toml or uv.lock change
+# reinstalls them.
+#
+# PYTHON_VERSION comes from .python-version (Compose and CI pass it). Base
+# images are pinned by digest; the deps stage fails when the pinned Python
+# image does not match PYTHON_VERSION, so a version bump also needs a new
+# digest.
+ARG PYTHON_VERSION
 
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS deps
-ENV PIP_DISABLE_PIP_VERSION_CHECK=1
+FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
+
+FROM python:${PYTHON_VERSION}-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS deps
+ARG PYTHON_VERSION
+RUN python -c 'import platform, sys; v, want = platform.python_version(), sys.argv[1]; sys.exit(0 if v == want or v.startswith(want + ".") else f"python image is {v}, .python-version is {want}")' "${PYTHON_VERSION:?PYTHON_VERSION build argument is required}"
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
 WORKDIR /build
-COPY requirements/base.txt requirements/base.txt
-RUN --mount=type=cache,target=/root/.cache/pip \
-    python -m venv /opt/venv \
-    && /opt/venv/bin/pip install --require-hashes --no-deps -r requirements/base.txt
+COPY pyproject.toml uv.lock .python-version ./
+RUN --mount=from=uv,source=/uv,target=/bin/uv \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
 
 FROM deps AS dev
-COPY requirements/dev.txt requirements/dev.txt
-RUN --mount=type=cache,target=/root/.cache/pip \
-    /opt/venv/bin/pip install --require-hashes --no-deps -r requirements/dev.txt
+COPY --from=uv /uv /usr/local/bin/uv
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-install-project
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH=/opt/venv/bin:$PATH
 WORKDIR /app
-# CI bind-mounts the checkout over /workspace; this copy only makes the
-# image usable on its own.
+# Compose and CI bind-mount the checkout over this copy; it only makes the
+# image usable on its own. The virtualenv stays in /opt/venv, outside the mount.
 COPY . .
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
@@ -37,9 +51,11 @@ RUN SECRET_KEY=collectstatic-build-only \
     DJANGO_SETTINGS_MODULE=config.settings.production \
     /opt/venv/bin/python manage.py collectstatic --noinput
 
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
-# wget backs the compose healthchecks.
+FROM python:${PYTHON_VERSION}-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
+# wget backs the health checks (this image's and the Compose files'). The
+# upgrade applies Debian security fixes published after the pinned base digest.
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends wget \
     && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 app \
@@ -48,8 +64,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH=/opt/venv/bin:$PATH
 WORKDIR /app
+# Owned by root: the app user can read the code and the virtualenv, not
+# change them.
 COPY --from=build /opt/venv /opt/venv
-COPY --from=build --chown=app:app /build /app
+COPY --from=build /build /app
 USER app
 EXPOSE 8000
+# Production settings answer only ALLOWED_HOSTS and redirect plain HTTP, so
+# the probe sends the first allowed host and the proxy's HTTPS header.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD host="${ALLOWED_HOSTS%%,*}"; host="${host# }"; host="${host#.}"; \
+        case "$host" in ""|"*") host=localhost ;; esac; \
+        wget -q -O /dev/null --header="X-Forwarded-Proto: https" --header="Host: $host" \
+            http://127.0.0.1:8000/api/health/ || exit 1
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120", "--log-level", "info", "--access-logfile", "-"]

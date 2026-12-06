@@ -1,0 +1,7 @@
+# Dev container entry point: the repository's compose.yml, with
+# PYTHON_VERSION from .python-version (initializeCommand writes .env here).
+name: okroot-api
+
+include:
+  - path: ../compose.yml
+    env_file: .env
