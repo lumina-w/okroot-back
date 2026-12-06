@@ -1,5 +1,13 @@
 # CLAUDE.md — Root Backend
 
+## Lúmina W agent standard
+
+@.agents/agent-standard.md
+
+Byte-for-byte copy of `docs/agent-standard.md` in
+`lumina-w/engineering-standards` (`v0.16.1`). Not edited here. The rest of
+this file is specific to this repo and wins where they overlap.
+
 ## What this project is
 
 Root is a nutrition PWA backend built with Django + DRF + PostgreSQL.
@@ -119,7 +127,7 @@ UI pages send `API_DOCS_CONTENT_SECURITY_POLICY` (`config/api_docs.py`).
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `python manage.py test apps/` before any important commit (581 tests today)
+- Run `make test` (`python manage.py test apps/` in the `dev` image) before any important commit (581 tests today)
 
 ### Linting and formatting
 
@@ -281,7 +289,7 @@ any job that runs for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy run
 
 <!-- shared-git-flow:end -->
 
-**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. Three jobs: `Lint (ruff)` (`ruff check` + `ruff format --check`), then `Check migrations` (`makemigrations --check --dry-run`) and `Tests` (`manage.py test apps/`), which both wait for lint. All three must be green before merging.
+**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. Every job builds the `dev` stage of `Dockerfile` (with `PYTHON_VERSION` from `.python-version`) and runs inside it; nothing installs on the runner. `Lint (ruff)` (`ruff check` + `ruff format --check`) runs first; `Check migrations` (`makemigrations --check --dry-run`) and `Tests` (`manage.py test apps/` against a PostgreSQL 16 service) wait for it; `Build production image` builds the `runtime` stage after both. The `gate` job requires all four.
 
 ### Issue labels
 
@@ -310,11 +318,9 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 
 - Do NOT use `django-rest-auth` or `dj-rest-auth`
 - Do NOT put frontend code, HTML, or templates anywhere
-- Do NOT use `pipenv` or `poetry`. Use pip and the `requirements/` folder: declare a
-  dependency in `base.in` (runtime) or `dev.in` (tooling), then recompile the hashed
-  lockfiles from `requirements/` with Python 3.12:
-  `pip-compile --allow-unsafe --generate-hashes --strip-extras --output-file=base.txt base.in`
-  (same for `dev.in` → `dev.txt`)
+- Do NOT use `pip`, `pipenv` or `poetry`, and do not install anything on the host. Declare a
+  dependency in `pyproject.toml` (`[project] dependencies` for runtime, the `dev` dependency
+  group for tooling), run `make lock` to refresh the hashed `uv.lock`, then `make up` to rebuild
 - Do NOT create migrations manually — always use `makemigrations`
 - Do NOT modify `AUTH_USER_MODEL` after the initial migration
 - Do NOT add fields to the User model without checking this file first

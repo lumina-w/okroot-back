@@ -1,0 +1,17 @@
+{
+  "name": "okroot-back",
+  "initializeCommand": "printf 'PYTHON_VERSION=%s\\n' \"$(cat .python-version)\" > .devcontainer/.env",
+  "dockerComposeFile": ["compose.yml"],
+  "service": "api",
+  "runServices": ["api", "db"],
+  "workspaceFolder": "/app",
+  "shutdownAction": "stopCompose",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "/opt/venv/bin/python"
+      },
+      "extensions": ["ms-python.python", "charliermarsh.ruff"]
+    }
+  }
+}

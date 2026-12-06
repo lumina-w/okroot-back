@@ -2,8 +2,8 @@
 # images used in prod/stg (runtime stage of Dockerfile + Dockerfile.nginx + nginx).
 #
 # This is for validating the production Docker image and the nginx layer
-# on a dev machine — not the day-to-day `python manage.py runserver` +
-# SQLite workflow, which needs none of this.
+# on a dev machine, not for day-to-day work: that is `make up` (compose.yml,
+# the dev stage plus PostgreSQL).
 #
 # The web service still runs config.settings.production (baked into
 # the runtime stage of Dockerfile), so SECURE_SSL_REDIRECT must be forced to False here:
@@ -44,6 +44,9 @@ services:
     build:
       context: .
       target: runtime
+      args:
+        # Run with PYTHON_VERSION=$(cat .python-version) exported.
+        PYTHON_VERSION: ${PYTHON_VERSION:?set PYTHON_VERSION from .python-version}
     container_name: okroot-web-local
     restart: unless-stopped
     env_file:

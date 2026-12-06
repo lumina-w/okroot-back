@@ -22,10 +22,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - name: Read the Python version
+        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
       - name: Build the dev image
         uses: docker/build-push-action@v6
         with:
           context: .
+          build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
           target: dev
           load: true
           push: false
@@ -53,10 +56,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - name: Read the Python version
+        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
       - name: Build the dev image
         uses: docker/build-push-action@v6
         with:
           context: .
+          build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
           target: dev
           load: true
           push: false
@@ -76,17 +82,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: lint
+    # Same PostgreSQL major version as production (docker-compose.prod.yml).
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+        env:
+          POSTGRES_DB: okroot
+          POSTGRES_USER: okroot
+          POSTGRES_PASSWORD: okroot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U okroot -d okroot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       DJANGO_SETTINGS_MODULE: config.settings.development
       SECRET_KEY: ci-secret-key-not-for-production
-      DATABASE_URL: sqlite:///db-ci.sqlite3
+      DATABASE_URL: postgres://okroot:okroot@localhost:5432/okroot
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - name: Read the Python version
+        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
       - name: Build the dev image
         uses: docker/build-push-action@v6
         with:
           context: .
+          build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
           target: dev
           load: true
           push: false
@@ -95,10 +119,9 @@ jobs:
           cache-to: type=gha,mode=max,scope=ci-dev
       - name: Run in the dev image
         run: |
-          docker run --rm -e DJANGO_SETTINGS_MODULE -e SECRET_KEY -e DATABASE_URL \
+          docker run --rm --network host -e DJANGO_SETTINGS_MODULE -e SECRET_KEY -e DATABASE_URL \
             -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
             --entrypoint bash "okroot-back-dev:${{ github.sha }}" -euo pipefail -c '
-            python manage.py migrate --run-syncdb
             python manage.py test apps/ --verbosity=2
           '
 
@@ -110,9 +133,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - name: Read the Python version
+        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
       - uses: docker/build-push-action@v6
         with:
           context: .
+          build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
           target: runtime
           push: false
           tags: okroot-back:ci
@@ -123,7 +149,7 @@ jobs:
   # pull-requests: read. GITLEAKS_LICENSE has to exist in both the Actions
   # and the Dependabot secret stores (see shared-gitleaks.yml).
   gitleaks:
-    uses: lumina-w/agents/.github/workflows/shared-gitleaks.yml@v4
+    uses: lumina-w/engineering-standards/.github/workflows/shared-gitleaks.yml@v0.26.0
     permissions:
       contents: read
       pull-requests: read
