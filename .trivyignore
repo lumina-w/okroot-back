@@ -12,3 +12,12 @@ CVE-2026-15307 exp:2026-12-20
 CVE-2026-114136 exp:2026-12-20
 CVE-2026-114137 exp:2026-12-20
 CVE-2026-114138 exp:2026-12-20
+
+# Debian packages of the pinned python:3.12-slim digest, which is the latest
+# published one. Fixed upstream; they clear when Renovate moves the digest
+# (the standard forbids apt-get upgrade in the Dockerfile).
+# openssl, libssl3t64, openssl-provider-legacy 3.5.9 (fixed in 3.5.10)
+CVE-2026-107494 exp:2026-12-20
+CVE-2026-124709 exp:2026-12-20
+# libzstd1 1.5.7+dfsg-1 (fixed in +deb13u1)
+CVE-2026-124851 exp:2026-12-20
