@@ -1,34 +1,55 @@
-.PHONY: install run migrate makemigrations shell superuser test lint format lint-fix
+# Every target runs in Docker (container dependencies standard): nothing is
+# installed on the workstation. The api service is the `dev` stage of
+# Dockerfile; see compose.yml. Copy .env.example to .env.local first.
+.PHONY: up down build lock run migrate makemigrations shell superuser test lint format lint-fix
 
-VENV_BIN := $(if $(wildcard .venv/bin/python),.venv/bin/,)
+export PYTHON_VERSION := $(shell cat .python-version)
+# --project-name wins over COMPOSE_PROJECT_NAME, which .env.example sets for
+# the VPS stacks (okroot-production) and .env.local inherits.
+COMPOSE := docker compose --project-name okroot-api --env-file .env.local
+RUN := $(COMPOSE) run --rm
+# Commands that write files into the bind-mounted source run as the host user.
+AS_ME := --user "$$(id -u):$$(id -g)" -e UV_CACHE_DIR=/tmp/uv-cache
 
-install:
-	$(VENV_BIN)pip install --require-hashes -r requirements/dev.txt
+up:
+	$(COMPOSE) up --build
 
-run:
-	$(VENV_BIN)python manage.py runserver
+down:
+	$(COMPOSE) down
+
+build:
+	$(COMPOSE) build
+
+# After changing dependencies in pyproject.toml: refresh uv.lock, then `make up`.
+lock:
+	$(RUN) $(AS_ME) --no-deps api uv lock
+
+run: up
 
 migrate:
-	$(VENV_BIN)python manage.py migrate
+	$(RUN) api python manage.py migrate
 
 makemigrations:
-	$(VENV_BIN)python manage.py makemigrations
+	$(RUN) $(AS_ME) api python manage.py makemigrations
 
 shell:
-	$(VENV_BIN)python manage.py shell_plus
+	$(RUN) api python manage.py shell_plus
 
 superuser:
-	$(VENV_BIN)python manage.py createsuperuser
+	$(RUN) api python manage.py createsuperuser
 
+# One app or module: make test APPS=apps.scanner
+APPS ?= apps/
 test:
-	$(VENV_BIN)python manage.py test apps/
+	$(RUN) api python manage.py test $(APPS)
 
 lint:
-	$(VENV_BIN)ruff check .
+	$(RUN) --no-deps api ruff check .
+	$(RUN) --no-deps api ruff format . --check
 
 format:
-	$(VENV_BIN)ruff format .
+	$(RUN) $(AS_ME) --no-deps api ruff format .
 
 lint-fix:
-	$(VENV_BIN)ruff check . --fix
-	$(VENV_BIN)ruff format .
+	$(RUN) $(AS_ME) --no-deps api ruff check . --fix
+	$(RUN) $(AS_ME) --no-deps api ruff format .
