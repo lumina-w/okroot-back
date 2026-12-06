@@ -1,4 +1,4 @@
-<!-- Canonical source: lumina-w/engineering-standards docs/claude-git-flow.md (v0.18.1). Do not edit here; edit there and recopy into every consumer repo. -->
+<!-- Canonical source: lumina-w/engineering-standards docs/claude-git-flow.md (v0.19.4). Do not edit here; edit there and recopy into every consumer repo. -->
 
 This section is identical in the sixteen Lúmina W repos: `terracore-back`, `terracore-front`, `terracore-page`, `terracore-docs`, `okroot-back`, `okroot-front`, `okroot-page`, `okroot-docs`, `mikairo-back`, `mikairo-front`, `mikairo-page`, `mikairo-docs`, `luminaw-page`, `luminaw-docs`, `luminaw-os` and `blog-w`. This is the canonical copy; a repo carries it as `.claude/shared-git-flow.md`, imported into `CLAUDE.md` between `<!-- shared-git-flow:start -->` and `<!-- shared-git-flow:end -->` markers with `@.claude/shared-git-flow.md`. Change it here, then recopy it into every consumer repo, in the same task, or not at all. Never edit a repo's own copy directly.
 
@@ -20,7 +20,7 @@ This section is identical in the sixteen Lúmina W repos: `terracore-back`, `ter
 3. This repo's `CLAUDE.md`, which wins over layer 1 where they overlap.
 4. The `claude_args` of `claude.yml` (its `--allowedTools` list, where it has one), the hard ceiling for the autonomous run its label triggers.
 
-Claude never pushes directly to `dev`, `stg` or `main`, never merges a PR into `dev` by hand and never merges into `stg` or `main`.
+Claude never pushes directly to `dev`, `stg` or `main`, never merges a PR into `dev` by hand and never merges into `stg` or `main`, by any path (`gh pr merge`, the REST or GraphQL merge API, auto-merge). Only the owner merges into `stg` (outside the promotion workflow) and `main`, by hand. `validate-pr-base.yml` fails while auto-merge is armed on a PR into `stg` or `main`.
 
 **Merging into `dev` is automatic.** `automerge-dev.yml` arms merge-commit auto-merge (never a squash) on every non-draft PR into `dev` from a branch of this repo, with no label and no human step. Branch protection holds the merge until the required checks are green and the branch is up to date; a red check leaves the PR open. Two kinds of PR are left out on purpose. Fork PRs, so an outside branch cannot merge itself. Dependency bot PRs (author `renovate[bot]`, or `dependabot[bot]` while a repo still has Dependabot): Renovate arms auto-merge itself for patch and minor updates at least 3 days old, so they merge once CI is green, and major updates wait for the user to review and merge them. The job reads the PR author, not `github.actor`, which changes when someone reopens the PR, and it does not exclude every bot, since a PR opened by the `claude.yml` agent can have a bot author. Everything else merges with 0 approvals once CI is green, including a PR nobody read: that is the accepted trade-off.
 
