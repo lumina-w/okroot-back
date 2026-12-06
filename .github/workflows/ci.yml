@@ -42,6 +42,7 @@ jobs:
             --entrypoint bash "okroot-back-dev:${{ github.sha }}" -euo pipefail -c '
             ruff check .
             ruff format . --check
+            bash ops/tests/backup-pg.test.sh
           '
 
   migrations:

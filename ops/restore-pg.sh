@@ -13,6 +13,11 @@ if [[ -z "$BACKUP_FILE" || ! -f "$BACKUP_FILE" ]]; then
   exit 1
 fi
 
+if [[ "$BACKUP_FILE" == *.age ]]; then
+  echo "ERROR: $BACKUP_FILE is encrypted. Decrypt it off the server (age -d -i <private key> -o <file>.sql.gz $BACKUP_FILE), copy the .sql.gz here and pass that." >&2
+  exit 1
+fi
+
 POSTGRES_USER="$("${compose[@]}" exec -T db printenv POSTGRES_USER | tr -d '\r')"
 POSTGRES_DB="$("${compose[@]}" exec -T db printenv POSTGRES_DB | tr -d '\r')"
 
