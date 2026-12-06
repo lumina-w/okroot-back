@@ -6,6 +6,14 @@ The full working guide — architecture, commands, conventions, and hard rules �
 lives in [AGENTS.md](./AGENTS.md). Read it first; it is the single source of truth
 and applies in full here.
 
+## Lúmina W agent standard
+
+@.agents/agent-standard.md
+
+Byte-for-byte copy of `docs/agent-standard.md` in
+`lumina-w/engineering-standards` (`v0.16.1`). Not edited here. The rest of
+this file is specific to this repo and wins where they overlap.
+
 ## Quick reminders for Claude
 
 - Run the four gates before claiming done: `pnpm typecheck`, `pnpm lint`,
@@ -30,7 +38,7 @@ Offline data lives client-side in a single Dexie (IndexedDB) instance under
 ## CI runner: GitHub-hosted `ubuntu-latest`
 
 CI and automation jobs of the app repos (`*-back`, `*-front`) run on GitHub-hosted
-`ubuntu-latest` runners. The shared workflows in `lumina-w/agents` get it through
+`ubuntu-latest` runners. The shared workflows in `lumina-w/engineering-standards` get it through
 `runner-label: ubuntu-latest`. Only the `*-docs` and `*-page` repos stay on the org's
 ephemeral `[self-hosted, build, lumina-w]` runner, which runs one job at a time for every
 repo in the org: an app job there would queue behind them (and deadlock when a job waits

@@ -64,14 +64,14 @@ jobs:
           build-args: |
             VITE_API_BASE_URL=https://app.okroot.co/api
             VITE_APP_ENV=production
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=ci-image
+          cache-to: type=gha,scope=ci-image,mode=max
 
   # gitleaks-action lists the PR's commits to scan only the diff, which needs
   # pull-requests: read. GITLEAKS_LICENSE has to exist in both the Actions
   # and the Dependabot secret stores (see shared-gitleaks.yml).
   gitleaks:
-    uses: lumina-w/agents/.github/workflows/shared-gitleaks.yml@v4
+    uses: lumina-w/engineering-standards/.github/workflows/shared-gitleaks.yml@v0.26.0
     permissions:
       contents: read
       pull-requests: read
