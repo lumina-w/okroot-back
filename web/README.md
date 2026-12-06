@@ -62,7 +62,7 @@ Grotesque (display) and Plus Jakarta Sans (body), self-hosted from
 ```bash
 git clone git@github.com:lumina-w/okroot-front.git
 cd okroot-front
-pnpm install
+pnpm install --frozen-lockfile
 cp .env.example .env.local       # point VITE_API_BASE_URL at your backend
 pnpm dev                         # http://localhost:5173/
 ```
