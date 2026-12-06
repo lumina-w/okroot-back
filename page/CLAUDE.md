@@ -197,7 +197,7 @@ database.
 
 ## CI runner: GitHub-hosted `ubuntu-latest`
 
-Every job runs on `ubuntu-latest`, passed to the shared workflows of `lumina-w/agents` as
+Every job runs on `ubuntu-latest`, passed to the shared workflows of `lumina-w/engineering-standards` as
 `runner-label: ubuntu-latest`. While this repo is public it must not use a self-hosted
 runner: the organization's build runners do not accept public repositories, so such a job
 queues forever, and a fork pull request could run code on the VPS. When the repo becomes
