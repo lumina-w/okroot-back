@@ -2,6 +2,14 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Lúmina W agent standard
+
+@.agents/agent-standard.md
+
+Byte-for-byte copy of `docs/agent-standard.md` in
+`lumina-w/engineering-standards` (`v0.16.1`). Not edited here. The rest of
+this file is specific to this repo and wins where they overlap.
+
 ## What this is
 
 Marketing landing page for **Root** (brand "OKRoot") — a personalized-nutrition
@@ -189,7 +197,7 @@ database.
 
 ## CI runner: GitHub-hosted `ubuntu-latest`
 
-Every job runs on `ubuntu-latest`, passed to the shared workflows of `lumina-w/agents` as
+Every job runs on `ubuntu-latest`, passed to the shared workflows of `lumina-w/engineering-standards` as
 `runner-label: ubuntu-latest`. While this repo is public it must not use a self-hosted
 runner: the organization's build runners do not accept public repositories, so such a job
 queues forever, and a fork pull request could run code on the VPS. When the repo becomes
