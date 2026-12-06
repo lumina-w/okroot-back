@@ -9,7 +9,7 @@ export PYTHON_VERSION := $(shell cat .python-version)
 COMPOSE := docker compose --project-name okroot-api --env-file .env.local
 RUN := $(COMPOSE) run --rm
 # Commands that write files into the bind-mounted source run as the host user.
-AS_ME := --user "$$(id -u):$$(id -g)" -e UV_CACHE_DIR=/tmp/uv-cache
+AS_ME := --user "$$(id -u):$$(id -g)" -e UV_CACHE_DIR=/tmp/uv-cache -e RUFF_CACHE_DIR=/tmp/ruff-cache
 
 up:
 	$(COMPOSE) up --build
@@ -44,8 +44,8 @@ test:
 	$(RUN) api python manage.py test $(APPS)
 
 lint:
-	$(RUN) --no-deps api ruff check .
-	$(RUN) --no-deps api ruff format . --check
+	$(RUN) $(AS_ME) --no-deps api ruff check .
+	$(RUN) $(AS_ME) --no-deps api ruff format . --check
 
 format:
 	$(RUN) $(AS_ME) --no-deps api ruff format .
