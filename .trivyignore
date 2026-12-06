@@ -1,0 +1,14 @@
+# Accepted exceptions to the CD Trivy gate (container dependencies standard).
+# Each entry expires: after the date Trivy reports it again. Remove an entry
+# as soon as the fix lands.
+
+# Django 5.1.15: GeoDjango spatial lookups. django.contrib.gis is not
+# installed. Fixed by moving to Django 5.2 LTS (follow-up dependency PR).
+CVE-2026-15307 exp:2026-12-20
+
+# djangorestframework 3.15.2. 114137 (TokenProxy) does not apply:
+# rest_framework.authtoken is not installed. 114136 and 114138 (JSON charset
+# and Accept header DoS) apply until the follow-up PR moves to 3.18.2.
+CVE-2026-114136 exp:2026-12-20
+CVE-2026-114137 exp:2026-12-20
+CVE-2026-114138 exp:2026-12-20

@@ -38,8 +38,10 @@ shell:
 superuser:
 	$(RUN) api python manage.py createsuperuser
 
+# One app or module: make test APPS=apps.scanner
+APPS ?= apps/
 test:
-	$(RUN) api python manage.py test apps/
+	$(RUN) api python manage.py test $(APPS)
 
 lint:
 	$(RUN) --no-deps api ruff check .

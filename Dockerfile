@@ -52,8 +52,10 @@ RUN SECRET_KEY=collectstatic-build-only \
     /opt/venv/bin/python manage.py collectstatic --noinput
 
 FROM python:${PYTHON_VERSION}-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
-# wget backs the health checks (this image's and the Compose files').
+# wget backs the health checks (this image's and the Compose files'). The
+# upgrade applies Debian security fixes published after the pinned base digest.
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends wget \
     && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 app \
