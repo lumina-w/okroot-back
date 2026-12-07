@@ -2,6 +2,13 @@
 
 Instructions for any AI coding agent working in this repository.
 
+## Contents
+
+<!-- toc -->
+- [Lúmina W agent standard (mandatory)](#lúmina-w-agent-standard-mandatory)
+- [This repository](#this-repository)
+<!-- tocstop -->
+
 ## Lúmina W agent standard (mandatory)
 
 Every agent (Claude Code, Codex, Cursor, Copilot or any other), on anyone's
