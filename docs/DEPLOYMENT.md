@@ -61,9 +61,10 @@ No `HOSTINGER_*` variable or SSH key is needed: every deploy job runs on the
 
 Backend secrets:
 
-- `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`:
-  used by commit lint, PR title, gitleaks and the Claude workflows.
-  `GITLEAKS_LICENSE` also goes in the Dependabot secrets.
+- `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`: used by gitleaks and the
+  Claude workflows. `GITLEAKS_LICENSE` also goes in the Dependabot secrets.
+- `AUTOMERGE_APP_PRIVATE_KEY`: key of the `lumina-w-automerge` GitHub App,
+  used by the auto-merge into `dev` and the `dev -> stg` promotion.
 
 Frontend variables:
 
@@ -77,7 +78,7 @@ Frontend secrets:
 
 - `OKROOT_BACK_DISPATCH_TOKEN`: fine-grained token allowed to send repository
   dispatch events to `lumina-w/okroot-back`.
-- `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`:
+- `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`, `AUTOMERGE_APP_PRIVATE_KEY`:
   same as the backend.
 
 Pushes to `stg` publish staging images. Pushes to `main` publish production
