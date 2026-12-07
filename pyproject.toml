@@ -15,7 +15,7 @@ dependencies = [
     "PyJWT[crypto]==2.15.1",
     "drf-spectacular==0.29.0",
     "drf-spectacular-sidecar==2026.4.14",
-    "django-cors-headers==4.4.0",
+    "django-cors-headers==4.9.0",
     "django-environ==0.11.2",
     "psycopg2-binary==2.9.13",
     "Pillow==13.0.0",
