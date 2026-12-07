@@ -2,19 +2,17 @@
 
 ## Current state
 
-- Static Astro landing for OKRoot on the `dev -> stg -> main` flow; CI calls lumina-w/engineering-standards shared workflows (pinned at v0.36.0 on `dev`).
-- Engineering-standards v1.0.0 adoption (issue #109) is split across two PRs:
-  - #110 (`propagate-release.yml`): bumps workflow refs to v1.0.1 and adapts secrets (`PROMOTE_TOKEN` -> `AUTOMERGE_APP_PRIVATE_KEY` in `promote-dev-to-stg.yml`, `DEV_STANDARDS_DEPLOY_KEY` dropped from `commit-lint.yml` and `pr-title.yml`). Breaking, waits for owner review.
-  - #111 (this change): recopies `.claude/shared-git-flow.md` from v1.0.0.
+- Static Astro landing for OKRoot on the `dev -> stg -> main` flow; CI calls lumina-w/engineering-standards shared workflows, pinned at v1.4.0 on `dev` (PR #118, merged).
+- `.claude/shared-git-flow.md` was recopied from engineering-standards v1.0.0 (#111).
+- `.agents/agent-standard.md` is the byte-for-byte copy of `docs/agent-standard.md` at v1.4.0 (issue #119, this change).
 
 ## What this change did
 
-- `.claude/shared-git-flow.md` now matches `docs/claude-git-flow.md` of engineering-standards v1.0.0 (same at v1.0.1); header version bumped from v0.18.1 to v1.0.0.
+- Recopied `.agents/agent-standard.md` from engineering-standards v1.4.0 (was the v0.16.1 copy). New rules picked up: table of contents, the per-kind file set, Colombia time for times written for people, no parent-relative paths, agents never merge or arm auto-merge, agents tell the person operating them when a PR waits on a person, `docs_toc.py --fix` after heading changes.
+- Bumped the version reference to `v1.4.0` in `AGENTS.md` and `CLAUDE.md`.
 - `npm run lint` and `npm run build` pass.
 
 ## Pending
 
-- Owner reviews and merges #110 so steps 1 and 2 of #109 take effect.
-- `RELEASE_APP_PRIVATE_KEY` does not apply (flow repo, no main-only release workflow).
-- `.agents/agent-standard.md` is still the v0.16.1 copy; not in the scope of #109.
-- Once every caller is on 1.0.0, the owner deletes `PROMOTE_TOKEN`, `BRANCH_PROTECTION_TOKEN` and this repo's `DEV_STANDARDS_DEPLOY_KEY` secret.
+- Earlier adoption steps not in the scope of #119 (v1.2.0: `docs` job with `shared-docs-check.yml` and TOCs via `docs_toc.py --fix`; v1.3.0: documentation file set, `SECURITY.md`, `LICENSE`, slimming `CLAUDE.md` to import `@AGENTS.md`) still need their own task if not tracked elsewhere.
+- Once every caller is on 1.0.0+, the owner deletes `PROMOTE_TOKEN`, `BRANCH_PROTECTION_TOKEN` and this repo's `DEV_STANDARDS_DEPLOY_KEY` secret (carried over from #109).
