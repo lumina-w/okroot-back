@@ -2,18 +2,18 @@
 
 ## Current state
 
-- Branch `chore/adopt-engineering-standards-v1-0-0`, PR into `dev` for issue #148 (adopt engineering-standards v1.0.0).
-- `make lint`, `ruff format . --check`, `makemigrations --check --dry-run` clean; 581 tests passing.
+- Branch `chore/adopt-engineering-standards-v1-6-0`, PR into `dev` for issue #161 (adopt engineering-standards v1.6.0).
+- `ruff check .`, `ruff format . --check`, `makemigrations --check --dry-run` clean; 581 tests passing.
 
 ## What this change did
 
-- Recopied `.claude/shared-git-flow.md` from engineering-standards v1.0.0 (`docs/claude-git-flow.md`, identical in v1.0.1). It now describes the `lumina-w-automerge` App instead of `PROMOTE_TOKEN`.
-- `docs/DEPLOYMENT.md`: dropped `DEV_STANDARDS_DEPLOY_KEY` (unused since 0.27.0, undeclared in 1.0.0) and documented `AUTOMERGE_APP_PRIVATE_KEY`.
+- Recopied `.agents/agent-standard.md` from engineering-standards v1.6.0 (byte-identical to `docs/agent-standard.md`; v1.7.0 does not change it). It adds a table of contents, the "User interface" section (UI only from the product's library), Colombia time for human-facing dates, no parent-relative paths, the "no agent merges or arms auto-merge" rule, the "tell the person when a PR waits on them" rule and the `docs_toc.py --fix` step.
+- `AGENTS.md` and `CLAUDE.md` now name `v1.6.0` as the source version of the copy (they still said `v0.16.1`).
 
 ## Pending
 
-- Adoption steps 1 and 2 (caller secrets) are done in PR #149 (`propagate-release.yml`, refs to v1.0.1), which must merge for the workflows to match the recopied docs. They cannot land apart from the ref bump: v0.36.0 promotion still needs `PROMOTE_TOKEN`.
-- `shared-release-main-only.yml` / `RELEASE_APP_PRIVATE_KEY`: does not apply (flow repo with `dev`).
-- Owner: make sure the `AUTOMERGE_APP_PRIVATE_KEY` secret (and the `AUTOMERGE_APP_CLIENT_ID` variable) reach this repo; then delete `DEV_STANDARDS_DEPLOY_KEY` and `PROMOTE_TOKEN`.
-- Not adopted yet: `update-behind-prs.yml` from v0.36.0 (outside this issue).
+- Workflow refs are upgraded separately in PR #160.
+- "User interface" section: does not apply in practice. This repo is an API only (CLAUDE.md forbids templates and HTML), and OKroot has no UI library yet.
+- v1.7.0 (CONTRIBUTING.md "Branches and commits" section) is not adopted here; it is outside issue #161.
+- Earlier pending items from issue #148 (owner secrets `AUTOMERGE_APP_PRIVATE_KEY` / `AUTOMERGE_APP_CLIENT_ID`, removal of `DEV_STANDARDS_DEPLOY_KEY` and `PROMOTE_TOKEN`, `update-behind-prs.yml`) are not tracked by this change; confirm their status separately.
 - Phase 2 fridge matcher still planned.
