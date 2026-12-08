@@ -1,0 +1,45 @@
+name: QA agent
+
+# Thin caller. The QA agent lives once in lumina-w/agents (qa-agent.yml). It runs when an
+# issue gets the testing-qa-ready label and validates what is already on dev; toolchain
+# and checks are the same as the dev agent caller (claude.yml).
+on:
+  issues:
+    types: [labeled]
+
+jobs:
+  qa:
+    if: github.event.label.name == 'testing-qa-ready'
+    uses: lumina-w/agents/.github/workflows/qa-agent.yml@v5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      packages: read
+      id-token: write
+      actions: read
+    secrets: inherit
+    with:
+      runner-label: ubuntu-latest
+      docs_repo: okroot-docs
+      toolchain: python
+      python_version: "3.12"
+      # uv.lock is the only lockfile (container dependencies standard): export
+      # it with hashes and install that, every group included.
+      python_cache_path: uv.lock
+      install_command: pip install uv==0.13.13 && uv export --frozen --all-groups --no-emit-project --format requirements-txt --output-file "$RUNNER_TEMP/uv-requirements.txt" && pip install --require-hashes --no-deps -r "$RUNNER_TEMP/uv-requirements.txt"
+      env_vars: |
+        DJANGO_SETTINGS_MODULE=config.settings.development
+        DATABASE_URL=sqlite:////tmp/okroot-agent.sqlite3
+      # The Makefile targets run in docker compose with .env.local, which this
+      # runner does not have; these are the commands they wrap.
+      verify_commands: |
+        ruff check .
+        ruff format . --check
+        python manage.py test apps/
+        python manage.py makemigrations --check --dry-run
+      extra_allowed_tools: |
+        Bash(ruff format .)
+        Bash(ruff check . --fix)
+        Bash(python manage.py test:*)
+        Bash(python manage.py makemigrations:*)
