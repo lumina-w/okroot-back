@@ -1,6 +1,6 @@
-# Stable branch (even minor); mainline (odd minor, e.g. 1.31.x) is not used
-# for production images.
-FROM nginx:1.30-alpine
+# Same tag as the nginx service of docker-compose.prod.yml, so CI and local
+# runs test the nginx that ships.
+FROM nginx:1.31-alpine
 
 COPY nginx/nginx.prod.conf /etc/nginx/nginx.conf
 

@@ -167,11 +167,20 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 
 ## Schema
 
-OpenAPI schema available at:
+OpenAPI schema available to staff accounts only (`is_staff`), with a JWT or a
+Django admin session. Anonymous requests get 401 and non-staff users 403:
 
-- `GET /api/schema/` — raw YAML
-- `GET /api/schema/swagger/` — Swagger UI
-- `GET /api/schema/redoc/` — ReDoc
+- `GET /api/schema/`: raw YAML
+- `GET /api/docs/`: Swagger UI
+- `GET /api/redoc/`: ReDoc
+
+Routes under `/internal/` are never included in the schema.
 
 Swagger UI and ReDoc assets are served by the backend itself, so the API reference
 works under the production Content Security Policy without third-party CDN access.
+
+## Health
+
+- `GET /api/health/`: public liveness probe, returns
+  `{"data": {"status": "ok"}, "message": "OK"}`. No database access and no
+  throttling, so deploy scripts and container healthchecks can poll it.

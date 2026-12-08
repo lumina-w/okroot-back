@@ -12,44 +12,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Container dependencies standard: nothing installs on the runner. Every
+  # check runs in the `dev` stage of Dockerfile, built from the shared BuildKit
+  # cache (scope ci-dev), so only a lockfile change reinstalls dependencies.
   lint:
     name: Lint (ruff)
-    runs-on: [self-hosted, build, lumina-w]
-    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Read the Python version
+        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
+      - name: Build the dev image
+        uses: docker/build-push-action@v6
         with:
-          python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: requirements/development.txt
-      - run: pip install -r requirements/development.txt
-      - run: ruff check .
-      - run: ruff format . --check
+          context: .
+          build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
+          target: dev
+          load: true
+          push: false
+          tags: okroot-back-dev:${{ github.sha }}
+          cache-from: type=gha,scope=ci-dev
+          cache-to: type=gha,mode=max,scope=ci-dev
+      - name: Run in the dev image
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            --entrypoint bash "okroot-back-dev:${{ github.sha }}" -euo pipefail -c '
+            ruff check .
+            ruff format . --check
+            bash ops/tests/backup-pg.test.sh
+          '
 
   migrations:
     name: Check migrations
-    runs-on: [self-hosted, build, lumina-w]
-    timeout-minutes: 10
-    needs: lint
-    env:
-      DJANGO_SETTINGS_MODULE: config.settings.development
-      SECRET_KEY: ci-secret-key-not-for-production
-      DATABASE_URL: sqlite:///db-ci.sqlite3
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: requirements/development.txt
-      - run: pip install -r requirements/development.txt
-      - name: Check for missing migrations
-        run: python manage.py makemigrations --check --dry-run
-
-  test:
-    name: Tests
-    runs-on: [self-hosted, build, lumina-w]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: lint
     env:
@@ -58,14 +56,75 @@ jobs:
       DATABASE_URL: sqlite:///db-ci.sqlite3
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Read the Python version
+        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
+      - name: Build the dev image
+        uses: docker/build-push-action@v6
         with:
-          python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: requirements/development.txt
-      - run: pip install -r requirements/development.txt
-      - run: python manage.py migrate --run-syncdb
-      - run: python manage.py test apps/ --verbosity=2
+          context: .
+          build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
+          target: dev
+          load: true
+          push: false
+          tags: okroot-back-dev:${{ github.sha }}
+          cache-from: type=gha,scope=ci-dev
+          cache-to: type=gha,mode=max,scope=ci-dev
+      - name: Run in the dev image
+        run: |
+          docker run --rm -e DJANGO_SETTINGS_MODULE -e SECRET_KEY -e DATABASE_URL \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            --entrypoint bash "okroot-back-dev:${{ github.sha }}" -euo pipefail -c '
+            python manage.py makemigrations --check --dry-run
+          '
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: lint
+    # Same PostgreSQL major version as production (docker-compose.prod.yml).
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+        env:
+          POSTGRES_DB: okroot
+          POSTGRES_USER: okroot
+          POSTGRES_PASSWORD: okroot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U okroot -d okroot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.development
+      SECRET_KEY: ci-secret-key-not-for-production
+      DATABASE_URL: postgres://okroot:okroot@localhost:5432/okroot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Read the Python version
+        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
+      - name: Build the dev image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
+          target: dev
+          load: true
+          push: false
+          tags: okroot-back-dev:${{ github.sha }}
+          cache-from: type=gha,scope=ci-dev
+          cache-to: type=gha,mode=max,scope=ci-dev
+      - name: Run in the dev image
+        run: |
+          docker run --rm --network host -e DJANGO_SETTINGS_MODULE -e SECRET_KEY -e DATABASE_URL \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            --entrypoint bash "okroot-back-dev:${{ github.sha }}" -euo pipefail -c '
+            python manage.py test apps/ --verbosity=2
+          '
 
   docker-build:
     name: Build production image
@@ -75,24 +134,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - name: Read the Python version
+        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
       - uses: docker/build-push-action@v6
         with:
           context: .
-          file: Dockerfile.prod
+          build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
+          target: runtime
           push: false
           tags: okroot-back:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=cd-runtime
+          cache-to: type=gha,mode=max,scope=cd-runtime
 
   # gitleaks-action lists the PR's commits to scan only the diff, which needs
   # pull-requests: read. GITLEAKS_LICENSE has to exist in both the Actions
   # and the Dependabot secret stores (see shared-gitleaks.yml).
   gitleaks:
-    uses: lumina-w/agents/.github/workflows/shared-gitleaks.yml@v4
+    uses: lumina-w/engineering-standards/.github/workflows/shared-gitleaks.yml@v1.13.0
     permissions:
       contents: read
       pull-requests: read
     with:
-      runner-label: '["self-hosted", "build", "lumina-w"]'
+      runner-label: ubuntu-latest
     secrets:
       GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  ci:
+    needs: [lint, migrations, test, docker-build]
+    if: always()
+    uses: ./.github/workflows/product-ci.yml
+    with:
+      lint-result: ${{ needs.lint.result }}
+      migrations-result: ${{ needs.migrations.result }}
+      test-result: ${{ needs.test.result }}
+      docker-build-result: ${{ needs.docker-build.result }}

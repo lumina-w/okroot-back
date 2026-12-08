@@ -1,0 +1,23 @@
+# Accepted exceptions to the CD Trivy gate (container dependencies standard).
+# Each entry expires: after the date Trivy reports it again. Remove an entry
+# as soon as the fix lands.
+
+# Django 5.1.15: GeoDjango spatial lookups. django.contrib.gis is not
+# installed. Fixed by moving to Django 5.2 LTS (follow-up dependency PR).
+CVE-2026-15307 exp:2026-12-20
+
+# djangorestframework 3.15.2. 114137 (TokenProxy) does not apply:
+# rest_framework.authtoken is not installed. 114136 and 114138 (JSON charset
+# and Accept header DoS) apply until the follow-up PR moves to 3.18.2.
+CVE-2026-114136 exp:2026-12-20
+CVE-2026-114137 exp:2026-12-20
+CVE-2026-114138 exp:2026-12-20
+
+# Debian packages of the pinned python:3.12-slim digest, which is the latest
+# published one. Fixed upstream; they clear when Renovate moves the digest
+# (the standard forbids apt-get upgrade in the Dockerfile).
+# openssl, libssl3t64, openssl-provider-legacy 3.5.9 (fixed in 3.5.10)
+CVE-2026-107494 exp:2026-12-20
+CVE-2026-124709 exp:2026-12-20
+# libzstd1 1.5.7+dfsg-1 (fixed in +deb13u1)
+CVE-2026-124851 exp:2026-12-20

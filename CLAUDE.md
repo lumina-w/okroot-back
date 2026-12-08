@@ -1,5 +1,13 @@
 # CLAUDE.md — Root Backend
 
+## Lúmina W agent standard
+
+@.agents/agent-standard.md
+
+Byte-for-byte copy of `docs/agent-standard.md` in
+`lumina-w/engineering-standards` (`v0.16.1`). Not edited here. The rest of
+this file is specific to this repo and wins where they overlap.
+
 ## What this project is
 
 Root is a nutrition PWA backend built with Django + DRF + PostgreSQL.
@@ -94,6 +102,17 @@ the Stripe webhook (`POST /api/payments/webhook/stripe/`,
 which authenticates by signature instead of JWT), and the two native app-link
 files (`GET /.well-known/apple-app-site-association`, `GET /.well-known/assetlinks.json`),
 which return the raw JSON Apple and Google expect instead of the envelope.
+`GET /api/health/` is also public (liveness probe).
+
+### API reference (OpenAPI)
+
+`/api/schema/` (YAML), `/api/docs/` (Swagger UI) and `/api/redoc/` (ReDoc) are
+for Lumina W developers only: `IsAdminUser` via `SPECTACULAR_SETTINGS`
+`SERVE_PERMISSIONS`, with JWT or a Django admin session (anonymous 401,
+non-staff 403). No `/v1/` prefix because the API itself is unversioned.
+Swagger/ReDoc assets come from `drf-spectacular-sidecar` (no CDN) and the two
+UI pages send `API_DOCS_CONTENT_SECURITY_POLICY` (`config/api_docs.py`).
+`/internal/` routes are dropped from the schema by a preprocessing hook.
 
 ### Migrations
 
@@ -108,7 +127,7 @@ which return the raw JSON Apple and Google expect instead of the envelope.
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `python manage.py test apps/` before any important commit (553 tests today)
+- Run `make test` (`python manage.py test apps/` in the `dev` image) before any important commit (581 tests today)
 
 ### Linting and formatting
 
@@ -239,28 +258,24 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
 - `python manage.py expire_subscriptions` (VPS cron) downgrades expired Pro
   plans back to free.
 
-## CI runner: ephemeral `[self-hosted, build, lumina-w]`
+## CI runner: GitHub-hosted `ubuntu-latest`
 
-CI and automation jobs run on ephemeral JIT runners of the `lumina-w` org on the build VPS
-(VPS A). One listener (`gha-listener-lumina-w.service`, system user `gha-runner`, rootless
-Docker) registers a single-use runner per job inside a `--rm` container with no volumes, no
-host Docker socket, `cap-drop ALL` and `no-new-privileges`. One job at a time: jobs from every
-repo in the org share one queue. The shared workflows in `lumina-w/agents` get the runner
-through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
+CI and automation jobs of the app repos (`*-back`, `*-front`) run on GitHub-hosted
+`ubuntu-latest` runners. The shared workflows in `lumina-w/agents` get it through
+`runner-label: ubuntu-latest`. Only the `*-docs` and `*-page` repos stay on the org's
+ephemeral `[self-hosted, build, lumina-w]` runner, which runs one job at a time for every
+repo in the org: an app job there would queue behind them (and deadlock when a job waits
+for checks that need the same runner).
+## Deploy runner: persistent `[okroot-vps]`, deploy only
 
-| Moved to `[self-hosted, build, lumina-w]` | Still on `ubuntu-latest` | Why |
-|---|---|---|
-| `ci.yml` → `lint`, `migrations`, `test`, `gitleaks`; `cd-production.yml` → `verify`; `deploy-on-dispatch.yml` → `validate`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | `ci.yml` → `docker-build` | Image build on pull requests: needs a Docker daemon and must never reach `okroot-vps` |
-
-A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
-`container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
-## Deploy runner: persistent `[self-hosted, okroot-vps]`
-
-`cd-production.yml` → `docker-publish` and `deploy`, and `deploy-on-dispatch.yml` → `deploy`, run on
-OKroot's own persistent runner on the shared VPS (`okroot-vps`, registered at the org level, separate
-from TerraCore's `terracore-vps`). Hostinger drops inbound SSH from cloud IP ranges, so a hosted runner
-never reaches the VPS; this runner only dials out to github.com and deploys in place (`deploy.sh`,
-`ops/deploy-front.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
+The VPS only runs staging and production: it pulls images by digest and never builds or pushes
+anything. `cd-production.yml` → `docker-publish` builds, scans and pushes on `ubuntu-latest`.
+Only `cd-production.yml` → `deploy` and `deploy-on-dispatch.yml` → `deploy` run on OKroot's own
+persistent runner on the shared VPS (`okroot-vps`, org level, `--no-default-labels`, separate from
+TerraCore's `terracore-vps`). These jobs have `contents: read` and `packages: read` only, log in to
+GHCR with the job's `GITHUB_TOKEN` in a per-job `DOCKER_CONFIG` and log out at the end, so no registry
+credential persists on the VPS. The runner only dials out to github.com and deploys in place
+(`deploy.sh`, `ops/deploy-front.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
 is root-equivalent on the VPS: keep that label on those push/dispatch jobs only, never on `ci.yml` or
 any job that runs for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy runner.
 
@@ -274,7 +289,7 @@ any job that runs for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy run
 
 <!-- shared-git-flow:end -->
 
-**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. Three jobs: `Lint (ruff)` (`ruff check` + `ruff format --check`), then `Check migrations` (`makemigrations --check --dry-run`) and `Tests` (`manage.py test apps/`), which both wait for lint. All three must be green before merging.
+**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. Every job builds the `dev` stage of `Dockerfile` (with `PYTHON_VERSION` from `.python-version`) and runs inside it; nothing installs on the runner. `Lint (ruff)` (`ruff check` + `ruff format --check`, plus `ops/tests/backup-pg.test.sh`) runs first; `Check migrations` (`makemigrations --check --dry-run`) and `Tests` (`manage.py test apps/` against a PostgreSQL 16 service) wait for it; `Build production image` builds the `runtime` stage after both. The `gate` job requires all four.
 
 ### Issue labels
 
@@ -293,7 +308,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Task done criteria
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
-- `make test` (`python manage.py test apps/`, 553 tests as of this writing) passing
+- `make test` (`python manage.py test apps/`, 581 tests as of this writing) passing
 - If models changed: a generated, descriptively-named migration committed alongside,
   and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,
@@ -303,7 +318,9 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 
 - Do NOT use `django-rest-auth` or `dj-rest-auth`
 - Do NOT put frontend code, HTML, or templates anywhere
-- Do NOT use `pipenv` or `poetry` — use pip + the `requirements/` folder
+- Do NOT use `pip`, `pipenv` or `poetry`, and do not install anything on the host. Declare a
+  dependency in `pyproject.toml` (`[project] dependencies` for runtime, the `dev` dependency
+  group for tooling), run `make lock` to refresh the hashed `uv.lock`, then `make up` to rebuild
 - Do NOT create migrations manually — always use `makemigrations`
 - Do NOT modify `AUTH_USER_MODEL` after the initial migration
 - Do NOT add fields to the User model without checking this file first
@@ -335,7 +352,8 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 - Environment variables live in the untracked VPS `.env` file, never in code.
 - Deploy: pull both application images, back up PostgreSQL, run `migrate
   --noinput` and `createcachetable`, then recreate the Compose services.
-- Health check: `/api/schema/`.
+- Health check: `GET /api/health/` (plain Django view, no DB, no DRF auth or
+  throttling). Used by `deploy.sh`, and both Compose files.
 - Production trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`) behind
   Nginx, and uses `DatabaseCache` (the `django_cache` table) so DRF
   throttle counters are shared across Gunicorn workers.

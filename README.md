@@ -8,7 +8,7 @@
 > OKroot is the backend for a nutrition PWA built for people living with celiac disease, diabetes, and/or lactose intolerance. Authenticated users scan food labels for an AI risk verdict tailored to their conditions, log meals and health signals, discover safe recipes, and track weekly progress. It deploys to a Hostinger VPS with Docker Compose and Nginx.
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-app.okroot.co-407bff?style=for-the-badge&logo=docker&logoColor=white)](https://app.okroot.co/)
-[![API Docs](https://img.shields.io/badge/API_Docs-app.okroot.co-407bff?style=for-the-badge&logo=swagger&logoColor=white)](https://app.okroot.co/api/schema/swagger/)
+[![API Docs](https://img.shields.io/badge/API_Docs-app.okroot.co-407bff?style=for-the-badge&logo=swagger&logoColor=white)](https://app.okroot.co/api/docs/)
 [![Frontend Repo](https://img.shields.io/badge/Frontend_Repo-okroot--front-407bff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/lumina-w/okroot-front)
 
 ## Table of contents
@@ -59,16 +59,15 @@
 - **Weekly market**, Generated weekly shopping market from a base-food catalog, with editable per-user items.
 - **Payments & subscriptions**, Pro plan purchasable via Stripe (USD). Hosted checkout, signature-verified webhooks (idempotent by external id), monthly Stripe renewals through `invoice.paid`, and auto-downgrade of expired subscriptions.
 - **Offline-first sync**, The PWA buffers create operations (scans, meals, favorites, shopping ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
-- **Auto-generated API docs**, Swagger UI at `/api/schema/swagger/`, ReDoc at `/api/schema/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers.
+- **Auto-generated API docs**, Swagger UI at `/api/docs/`, ReDoc at `/api/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers. Staff accounts only (JWT or Django admin session); assets are self-hosted via `drf-spectacular-sidecar`.
 - **Production hardening**, Trusts `X-Forwarded-Proto` behind Nginx, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
-- **553 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
+- **581 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
 
 ## Quick start
 
 ### Prerequisites
 
-- Python 3.12+
-- PostgreSQL 14+ (optional for local dev, SQLite is used automatically if `DATABASE_URL` is unset)
+- Docker with the Compose plugin and `make`. Python, PostgreSQL and every dependency run in containers; nothing installs on the workstation.
 - An [Anthropic API key](https://console.anthropic.com/) (needed for the scanner to function; the endpoint degrades to a graceful `unknown` verdict without one)
 
 ### 1. Clone and install
@@ -76,56 +75,55 @@
 ```bash
 git clone https://github.com/lumina-w/okroot-back.git
 cd okroot-back
-
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-
-pip install -r requirements/development.txt
 ```
+
+Dependencies are declared in `pyproject.toml` and locked with hashes in `uv.lock`. They install only when the `dev` image of `Dockerfile` builds. After changing a dependency, run `make lock` and then `make up`.
 
 ### 2. Configure environment
 
 ```bash
-cp .env.example .env
+cp .env.example .env.local
 ```
 
-Then edit `.env`. For local dev the defaults boot the app on SQLite with no extra setup; add an `ANTHROPIC_API_KEY` to exercise the scanner. See [Environment variables](#environment-variables) for the full list.
+Then edit `.env.local`. Compose points `DATABASE_URL` at its own PostgreSQL 16 service, so local dev needs no extra setup; add an `ANTHROPIC_API_KEY` to exercise the scanner. See [Environment variables](#environment-variables) for the full list.
 
 ### 3. Migrate and create a superuser
 
 ```bash
-python manage.py migrate
-python manage.py createsuperuser
+make migrate
+make superuser
 ```
 
 ### 4. Run the dev server
 
 ```bash
-python manage.py runserver
+make up
 ```
 
-The API is available at **http://localhost:8000/api/**
+This builds the `dev` image and starts the API (Django `runserver` with the source bind-mounted) and PostgreSQL 16. The API is available at **http://localhost:8002/api/**
 
-Interactive Swagger UI: **http://localhost:8000/api/schema/swagger/**
+Interactive Swagger UI (staff only, log in at `/admin/` first): **http://localhost:8002/api/docs/**
 
-Django admin: **http://localhost:8000/admin/**
+To try the production image behind Nginx instead, use `docker-compose.local.yml` (see its header).
+
+Django admin: **http://okroot-back-api-docs.localhost:8008/admin/**
 
 ### Try it with curl
 
 ```bash
 # Register
-curl -X POST http://localhost:8000/api/auth/register/ \
+curl -X POST http://okroot-back-api-docs.localhost:8008/api/auth/register/ \
   -H "Content-Type: application/json" \
   -d '{"email":"you@example.com","password":"StrongPass123!","name":"You"}'
 
 # Login (save the access token from the response)
-ACCESS=$(curl -s -X POST http://localhost:8000/api/auth/login/ \
+ACCESS=$(curl -s -X POST http://okroot-back-api-docs.localhost:8008/api/auth/login/ \
   -H "Content-Type: application/json" \
   -d '{"email":"you@example.com","password":"StrongPass123!"}' \
   | python -c "import sys,json; print(json.load(sys.stdin)['data']['access'])")
 
 # Read your profile
-curl http://localhost:8000/api/auth/me/ -H "Authorization: Bearer $ACCESS"
+curl http://okroot-back-api-docs.localhost:8008/api/auth/me/ -H "Authorization: Bearer $ACCESS"
 ```
 
 ## Environment variables
@@ -164,7 +162,7 @@ All endpoints are prefixed with `/api/`. Authenticated endpoints require:
 Authorization: Bearer <access_token>
 ```
 
-Successful responses use the envelope `{"data": ..., "message": "..."}`; errors use `{"error": "...", "detail": "..."}` with an appropriate status. Interactive docs are auto-generated (Swagger UI at `/api/schema/swagger/`, ReDoc at `/api/schema/redoc/`, raw schema at `/api/schema/`). The full request/response contract lives in [docs/API.md](docs/API.md).
+Successful responses use the envelope `{"data": ..., "message": "..."}`; errors use `{"error": "...", "detail": "..."}` with an appropriate status. Interactive docs are auto-generated and staff only (Swagger UI at `/api/docs/`, ReDoc at `/api/redoc/`, raw schema at `/api/schema/`). The full request/response contract lives in [docs/API.md](docs/API.md).
 
 ### Auth, `/api/auth/`
 
@@ -265,9 +263,10 @@ Each operation carries an `idempotency_key`; the service returns the existing ro
 
 | Method | Path | Auth | Description |
 |--------|------|:----:|-------------|
-| `GET` | `/api/schema/` | No | OpenAPI 3 schema (YAML) |
-| `GET` | `/api/schema/swagger/` | No | Swagger UI |
-| `GET` | `/api/schema/redoc/` | No | ReDoc |
+| `GET` | `/api/health/` | No | Liveness probe for deploys and container healthchecks (no DB, not throttled) |
+| `GET` | `/api/schema/` | Staff | OpenAPI 3 schema (YAML) |
+| `GET` | `/api/docs/` | Staff | Swagger UI |
+| `GET` | `/api/redoc/` | Staff | ReDoc |
 | `*` | `/admin/` | Staff | Django admin |
 
 ## Database
@@ -294,23 +293,23 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 ### Run all tests
 
 ```bash
-python manage.py test apps/
+make test
 ```
 
-Expected: **553 tests passing**.
+The suite runs in the `dev` image against the Compose PostgreSQL service, as CI does. Expected: **581 tests passing**.
 
 ### Run one app or layer
 
 ```bash
-python manage.py test apps.scanner
-python manage.py test apps.payments.tests.test_services
+make test APPS=apps.scanner
+make test APPS=apps.payments.tests.test_services
 ```
 
 ### What's covered
 
 | App | Tests | Focus |
 |---|---|---|
-| `users` | 140 | Register/login/Google/Apple/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, set password, account deletion + purge, app-link files, security headers, axes lockout |
+| `users` | 162 | Register/login/Google/Apple/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, set password, account deletion + purge, app-link files, security headers, axes lockout, API docs access + health endpoint |
 | `recipes` | 114 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
 | `diary` | 79 | Day log upsert, meal entries + macros, daily health log, week summary |
 | `scanner` | 77 | Layered verdicts, brand/macros parsing, unreadable reasons, monthly quota (reserve/refund/idempotency), complements |
@@ -356,19 +355,19 @@ okroot-back/
 │   ├── API.md              # Full public endpoint contract
 │   ├── DEPLOYMENT.md       # VPS setup, operations and rollback runbook
 │   └── AUDIT-2026-05-24.md # Repository state audit
-├── requirements/           # base.txt · development.txt · production.txt
 ├── .env.example
 ├── CLAUDE.md               # Architecture + conventions for AI assistants
 ├── AGENTS.md               # Quick reference for AI agents
-├── Dockerfile.prod         # Backend image built and published by CI
+├── Dockerfile              # Stages deps/dev/build/runtime; CI publishes runtime
+├── compose.yml             # Local dev: api (dev stage) + PostgreSQL 16
+├── Makefile                # Every local command, run in Docker
 ├── docker-compose.prod.yml # PostgreSQL, API, frontend and reverse proxy
 ├── deploy.sh               # Pull-only VPS deployment entry point
 ├── nginx/                  # TLS reverse proxy configuration
 ├── ops/                    # PostgreSQL backup and restore scripts
 ├── manage.py
-├── Procfile                # Legacy Railway process declaration
-├── railway.json            # Legacy Railway deployment configuration
-├── pyproject.toml          # Ruff + project config
+├── pyproject.toml          # Dependencies, Ruff and project config
+├── uv.lock                 # Hashed lockfile; `make lock` refreshes it
 └── schema.yml              # Generated OpenAPI 3 schema
 ```
 
@@ -401,7 +400,7 @@ Staging and production run as isolated Compose projects on the same Hostinger
 VPS. Host Nginx terminates TLS for `stg.okroot.co` and `app.okroot.co`, then
 proxies to loopback ports 8081 and 8080. Both application images are built,
 scanned, and published by GitHub Actions. `deploy.sh` only pulls immutable GHCR
-digests, backs up PostgreSQL, applies migrations, and checks `/api/schema/`.
+digests, backs up PostgreSQL, applies migrations, and checks `/api/health/`.
 
 ### Steps
 

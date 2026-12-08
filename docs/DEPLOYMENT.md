@@ -13,11 +13,12 @@ workflows build, scan and push the backend and frontend images to GHCR and
 record immutable `sha256:` digests; the deploy scripts only pull images, run
 database operations and recreate containers.
 
-Since GitHub-hosted runners stopped starting for this organization, the
-`docker-publish` job of both `cd-production.yml` workflows, the backend
-`deploy` job and `deploy-on-dispatch.yml` → `deploy` run on OKroot's own
-persistent runner on the shared VPS, `okroot-vps` (push to `stg`/`main` or a
-dispatch only, never `pull_request`). `ci.yml` → `docker-build` stays on
+The `docker-publish` job of both `cd-production.yml` workflows runs on
+`ubuntu-latest`: the VPS never builds or pushes images and holds no write
+credential. Only the backend `deploy` job and `deploy-on-dispatch.yml` →
+`deploy` run on OKroot's own persistent runner on the shared VPS,
+`okroot-vps` (push to `stg`/`main` or a dispatch only, never
+`pull_request`). `ci.yml` → `docker-build` stays on
 `ubuntu-latest`: it runs for pull requests and must never reach that runner.
 
 ## Architecture
@@ -60,9 +61,10 @@ No `HOSTINGER_*` variable or SSH key is needed: every deploy job runs on the
 
 Backend secrets:
 
-- `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`:
-  used by commit lint, PR title, gitleaks and the Claude workflows.
-  `GITLEAKS_LICENSE` also goes in the Dependabot secrets.
+- `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`: used by gitleaks and the
+  Claude workflows. `GITLEAKS_LICENSE` also goes in the Dependabot secrets.
+- `AUTOMERGE_APP_PRIVATE_KEY`: key of the `lumina-w-automerge` GitHub App,
+  used by the auto-merge into `dev` and the `dev -> stg` promotion.
 
 Frontend variables:
 
@@ -76,7 +78,7 @@ Frontend secrets:
 
 - `OKROOT_BACK_DISPATCH_TOKEN`: fine-grained token allowed to send repository
   dispatch events to `lumina-w/okroot-back`.
-- `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`:
+- `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`, `AUTOMERGE_APP_PRIVATE_KEY`:
   same as the backend.
 
 Pushes to `stg` publish staging images. Pushes to `main` publish production
@@ -259,10 +261,31 @@ docker compose --project-name okroot-production \
   -f /opt/okroot/production/app/docker-compose.prod.yml ps
 
 curl -fsS https://stg.okroot.co/
-curl -fsS https://stg.okroot.co/api/schema/
+curl -fsS https://stg.okroot.co/api/health/
 curl -fsS https://app.okroot.co/
-curl -fsS https://app.okroot.co/api/schema/
+curl -fsS https://app.okroot.co/api/health/
 ```
+
+### API reference (staff only)
+
+The OpenAPI reference is served by the backend on the app domain in every
+environment: `/api/schema/`, `/api/docs/` (Swagger UI) and `/api/redoc/`
+(ReDoc). It requires an `is_staff` account; anyone else gets 401 or 403.
+`/admin/` is restricted to private networks by Nginx, so on staging and
+production fetch the schema with a staff JWT:
+
+```bash
+# Prompt for the password instead of putting it on the command line.
+read -rs OKROOT_STAFF_PASSWORD
+ACCESS=$(curl -fsS https://stg.okroot.co/api/auth/login/ \
+  -H 'Content-Type: application/json' \
+  -d "{\"email\": \"dev@example.com\", \"password\": \"$OKROOT_STAFF_PASSWORD\"}" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["access"])')
+curl -fsS -H "Authorization: Bearer $ACCESS" https://stg.okroot.co/api/schema/ > schema.yml
+```
+
+The browser UIs (`/api/docs/`, `/api/redoc/`) accept a Django admin session,
+so they open directly wherever `/admin/` is reachable (local development).
 
 Before opening production access, verify login, refresh, password email,
 Google login if enabled, one image upload, one scan with quota accounting, and
@@ -282,9 +305,13 @@ github.com and runs everything in place.
 
 Jobs on it:
 
-- `okroot-back` `cd-production.yml` → `docker-publish` and `deploy`.
+- `okroot-back` `cd-production.yml` → `deploy`.
 - `okroot-back` `deploy-on-dispatch.yml` → `deploy`.
-- `okroot-front` `cd-production.yml` → `docker-publish`.
+
+Image builds (`docker-publish` in both repos) never run here: they run on
+`ubuntu-latest`. The runner is registered with `--no-default-labels`, so its
+jobs use `runs-on: [okroot-vps]`, and it belongs to an `okroot` runner group
+that only admits `okroot-back` and `okroot-front`.
 
 The runner user is in the `docker` group, which is root-equivalent on the VPS.
 Use the `okroot-vps` label only on those push or dispatch jobs, never on
@@ -317,17 +344,21 @@ What the runner user needs:
    ```
 
 3. **Write access to the backup directory.** `deploy.sh` backs up PostgreSQL
-   before migrating (`ops/backup-pg.sh`, under `/opt/backups/okroot/`).
+   before migrating (`ops/backup-pg.sh`, under `/opt/backups/okroot/`). The
+   dump is encrypted with `age` to the public key in
+   `/etc/lumina-w-backups/age-backups.pub` (`OKROOT_BACKUP_AGE_RECIPIENT_FILE`),
+   so `age` and that file must exist on the server; without them the script
+   refuses to run and the deploy stops before migrating. The private key is
+   kept off the server by the owner.
 
-4. **Pull the OKroot images.** If the GHCR packages are private, the runner
-   user's GHCR login must be able to read both packages:
-
-   ```bash
-   sudo -u okroot-runner -H docker manifest inspect \
-     ghcr.io/lumina-w/okroot-front@sha256:<a digest that exists>   # JSON, not "unauthorized"
-   ```
-
-   The image push itself uses the job's `GITHUB_TOKEN` (`packages: write`).
+4. **Pull the OKroot images, read-only and per job.** The deploy jobs log in
+   to GHCR with their own `GITHUB_TOKEN` (`packages: read`) in a per-job
+   `DOCKER_CONFIG` and log out at the end: no registry credential stays in
+   the runner user's home. Each package (`okroot-back`, `okroot-front`) must
+   grant read access to the `okroot-back` repository's Actions
+   (Package settings → Manage Actions access). The image push uses the
+   `docker-publish` job's `GITHUB_TOKEN` (`packages: write`) on
+   `ubuntu-latest`, never on the VPS.
 
 ## Deployment flow
 
@@ -368,8 +399,12 @@ after reviewing the migration and accepting that newer data will be replaced:
 
 ```bash
 OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> \
-bash ops/restore-pg.sh /opt/backups/okroot/<project>/postgres/daily/<backup>.sql.gz
+bash ops/restore-pg.sh <decrypted-backup>.sql.gz
 ```
+
+Backups are `<backup>.sql.gz.age`. Copy one off the server, decrypt it with the
+private key (`age -d -i <private key> -o <backup>.sql.gz <backup>.sql.gz.age`)
+and bring the `.sql.gz` back for the restore; the script refuses an `.age` file.
 
 ## Maintenance
 
@@ -377,7 +412,7 @@ bash ops/restore-pg.sh /opt/backups/okroot/<project>/postgres/daily/<backup>.sql
 `expire_subscriptions` at 02:15 and `purge_deleted_accounts` (accounts past
 the deletion grace period) at 02:30. Logs use
 `logs/<compose-project>-maintenance.log`. Backups default to
-`/opt/backups/okroot/<compose-project>/postgres`, retain seven daily copies,
+`/opt/backups/okroot/<compose-project>/postgres`, encrypted with `age`, retain seven daily copies,
 and retain weekly copies for 28 days.
 
 Use `bash ops/install-cron.sh --dry-run` to inspect entries and

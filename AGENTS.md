@@ -4,6 +4,17 @@ Quick reference for AI agents (Codex, Claude Code, etc.) working in this
 repo. For longer-form architectural notes, see `CLAUDE.md`. For the
 public API contract, see `docs/API.md`.
 
+## Lúmina W agent standard (mandatory)
+
+Every agent (Claude Code, Codex, Cursor, Copilot or any other), on anyone's
+machine or in CI, follows [`.agents/agent-standard.md`](.agents/agent-standard.md):
+the Lúmina W agent standard (branches, commits, verification, collision
+checks, PRs, merge limits, docs, developing inside the container). It is a
+byte-for-byte copy of `docs/agent-standard.md` in
+`lumina-w/engineering-standards` (`v0.16.1`): never edit it here; change it
+there and recopy it. This file and `CLAUDE.md` add only what is specific to
+this repo and win where they overlap.
+
 ## What this project is
 
 OKroot is a nutrition PWA backend (Django 5 + DRF + PostgreSQL) for users
@@ -47,17 +58,18 @@ is not implemented; its placeholder tests were removed.
 
 ```bash
 # Setup
-make install                 # pip install -r requirements/development.txt
+make build                   # build the dev image (installs deps from uv.lock)
+make lock                    # refresh uv.lock after editing pyproject.toml
 
 # Run / migrate
-make run                     # python manage.py runserver
+make up                      # api (runserver) + PostgreSQL on http://localhost:8002
 make migrate                 # apply migrations
 make makemigrations          # generate migrations from model changes
 make shell                   # shell_plus from django-extensions
 make superuser               # createsuperuser
 
 # Tests
-make test                    # python manage.py test apps/
+make test                    # python manage.py test apps/ (APPS=apps.scanner for one app)
 
 # Lint / format (Ruff)
 make lint                    # ruff check .
@@ -116,7 +128,7 @@ migrations — investigate drift.
 - `config/settings/production.py` — production hardening lives here. Do
   not lower SSL/HSTS settings, drop `SECURE_PROXY_SSL_HEADER`, or relax
   CORS without explicit ask.
-- `docker-compose.prod.yml`, `Dockerfile.prod`, and `nginx/nginx.prod.conf`
+- `docker-compose.prod.yml`, `Dockerfile`, and `nginx/nginx.prod.conf`
   are the authoritative staging and production deployment files. Images are
   built in CI; the VPS only pulls immutable GHCR digests. Host Nginx terminates
   TLS and proxies the isolated Compose projects on loopback ports.
@@ -139,7 +151,7 @@ migrations — investigate drift.
 - Creating `.py` files at the project root other than `manage.py`
 - Importing `from config.settings.production import *` from development or tests
 - Touching `AUTH_USER_MODEL` after the initial migration
-- Using `pipenv` / `poetry` — the project uses `pip` + `requirements/`
+- Using `pip`, `pipenv` or `poetry`: the project uses `uv` (`pyproject.toml` + `uv.lock`), inside Docker
 - Adding migrations to `.gitignore`
 - Bypassing pre-commit / pre-push hooks with `--no-verify`
 - Writing Markdown docs in any language other than English
