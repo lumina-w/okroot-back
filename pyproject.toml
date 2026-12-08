@@ -16,7 +16,7 @@ dependencies = [
     "drf-spectacular==0.29.0",
     "drf-spectacular-sidecar==2026.10.1",
     "django-cors-headers==4.9.0",
-    "django-environ==0.11.2",
+    "django-environ==0.14.0",
     "psycopg2-binary==2.9.13",
     "Pillow==13.0.0",
     "cloudinary==1.40.0",
