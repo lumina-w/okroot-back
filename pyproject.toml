@@ -21,7 +21,7 @@ dependencies = [
     "Pillow==13.0.0",
     "cloudinary==1.40.0",
     "django-cloudinary-storage==0.3.0",
-    "anthropic==0.30.1",
+    "anthropic==0.125.0",
     # anthropic 0.30 passes `proxies` to httpx, which httpx 0.28 removed.
     "httpx==0.27.2",
     "django-axes==7.1.0",
