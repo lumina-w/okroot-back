@@ -147,14 +147,17 @@ wheels = [
 
 [[package]]
 name = "cloudinary"
-version = "1.40.0"
+version = "1.47.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
     { name = "six" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9d/9d/e59116cf145fb56a899de700447851976d225a3b9f0676b56129c9bc3e3a/cloudinary-1.40.0.tar.gz", hash = "sha256:fe1a5309734814b481de637ab3041e8699995387df965ec0f2d8f767db7067a2", size = 177203, upload-time = "2024-04-18T20:26:04.187Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/85/c9/45a9e1f0e6cdbba979d7ad86eba731ba62224c6538c5685537058609d971/cloudinary-1.47.0.tar.gz", hash = "sha256:a42d1312b9b581a68a387ba81b3df7ce35d1870d6ff7bfd9d2777589c247e014", size = 240930, upload-time = "2026-11-05T12:54:49.969Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/64/8a/81af3c596570d928c99e4148c5de8f8428163b599a639eeaa1c7b637e4ee/cloudinary-1.47.0-py3-none-any.whl", hash = "sha256:cf14b75d969960ee4dc04125826c12a6ea02a0ecbb75d4bde2ce2e82af0ad010", size = 199532, upload-time = "2026-11-05T12:54:48.606Z" },
+]
 
 [[package]]
 name = "cryptography"
@@ -663,7 +666,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = "==0.30.1" },
-    { name = "cloudinary", specifier = "==1.40.0" },
+    { name = "cloudinary", specifier = "==1.47.0" },
     { name = "django", specifier = "==5.2.20" },
     { name = "django-axes", specifier = "==7.1.0" },
     { name = "django-cloudinary-storage", specifier = "==0.3.0" },
