@@ -25,7 +25,7 @@ importers:
         version: 8.7.13(@capacitor/core@8.6.3)
       '@gsap/react':
         specifier: ^2.1.2
-        version: 2.1.2(gsap@3.15.0)(react@18.3.1)
+        version: 2.1.2(gsap@3.15.1)(react@18.3.1)
       '@hookform/resolvers':
         specifier: ^3.9.1
         version: 3.10.0(react-hook-form@7.75.0(react@18.3.1))
@@ -64,7 +64,7 @@ importers:
         version: 1.1.7(@types/react@18.3.32)(dexie@4.4.7)(react@18.3.1)
       gsap:
         specifier: ^3.15.0
-        version: 3.15.0
+        version: 3.15.1
       lucide-react:
         specifier: ^0.453.0
         version: 0.453.0(react@18.3.1)
@@ -2771,8 +2771,8 @@ packages:
     resolution: {integrity: sha512-BBvQ/406p+4CZbTpCbVPSxfzrZrbnuWSP1ELYgyS6B+hNeKzgrdB4JczCa5VZUBQrDa9hUngm0KnexY6pJRN5Q==}
     engines: {node: ^12.22.0 || ^14.16.0 || ^16.0.0 || >=17.0.0}
 
-  gsap@3.15.0:
-    resolution: {integrity: sha512-dMW4CWBTUK1AEEDeZc1g4xpPGIrSf9fJF960qbTZmN/QwZIWY5wgliS6JWl9/25fpTGJrMRtSjGtOmPnfjZB+A==}
+  gsap@3.15.1:
+    resolution: {integrity: sha512-63yjWRFWj3QRP1UOuD8kcidCcy3nxb1mMRpwHr/xJRvPfm9GtWOXFAYUiL0ro1fgPq2nY53LR+98pAgy9BumBg==}
 
   happy-dom@20.9.0:
     resolution: {integrity: sha512-GZZ9mKe8r646NUAf/zemnGbjYh4Bt8/MqASJY+pSm5ZDtc3YQox+4gsLI7yi1hba6o+eCsGxpHn5+iEVn31/FQ==}
@@ -5152,9 +5152,9 @@ snapshots:
 
   '@floating-ui/utils@0.2.11': {}
 
-  '@gsap/react@2.1.2(gsap@3.15.0)(react@18.3.1)':
+  '@gsap/react@2.1.2(gsap@3.15.1)(react@18.3.1)':
     dependencies:
-      gsap: 3.15.0
+      gsap: 3.15.1
       react: 18.3.1
 
   '@hookform/resolvers@3.10.0(react-hook-form@7.75.0(react@18.3.1))':
@@ -6948,7 +6948,7 @@ snapshots:
 
   graphql@16.14.0: {}
 
-  gsap@3.15.0: {}
+  gsap@3.15.1: {}
 
   happy-dom@20.9.0:
     dependencies:
