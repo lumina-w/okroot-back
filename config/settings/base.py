@@ -281,3 +281,8 @@ API_DOCS_CONTENT_SECURITY_POLICY = (
     "frame-ancestors 'none'; "
     "base-uri 'self'"
 )
+
+# The scanner accepts images up to 5 MB, sent base64 inside JSON (about 6.7 MB of
+# body). Django's 2.5 MB default would reject them before the view can answer with
+# its own size error; DRF 3.16+ no longer swallows RequestDataTooBig.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 8 * 1024 * 1024
