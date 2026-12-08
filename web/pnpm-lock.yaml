@@ -131,7 +131,7 @@ importers:
         version: 2.1.9(vitest@2.1.9(@types/node@22.20.7)(happy-dom@20.9.0)(lightningcss@1.33.0)(msw@2.14.6(@types/node@22.20.7)(typescript@5.9.3))(terser@5.51.4))
       autoprefixer:
         specifier: ^10.4.20
-        version: 10.5.0(postcss@8.5.34)
+        version: 10.7.1(postcss@8.5.34)
       eslint:
         specifier: ^9.12.0
         version: 9.39.5(jiti@2.7.0)
@@ -2182,8 +2182,8 @@ packages:
     resolution: {integrity: sha512-+q/t7Ekv1EDY2l6Gda6LLiX14rU9TV20Wa3ofeQmwPFZbOMo9DXrLbOjFaaclkXKWidIaopwAObQDqwWtGUjqg==}
     engines: {node: '>= 4.0.0'}
 
-  autoprefixer@10.5.0:
-    resolution: {integrity: sha512-FMhOoZV4+qR6aTUALKX2rEqGG+oyATvwBt9IIzVR5rMa2HRWPkxf+P+PAJLD1I/H5/II+HuZcBJYEFBpq39ong==}
+  autoprefixer@10.7.1:
+    resolution: {integrity: sha512-31gytPEDUG/d6BMWYKP32EyyLmA0fxcR1sRuLsaOXrxq4qNVFcRLx9SUuWRqqoNzpynlxcyDHvCuOMjnWNJ9mQ==}
     engines: {node: ^10 || ^12 || >=14}
     hasBin: true
     peerDependencies:
@@ -6267,10 +6267,10 @@ snapshots:
 
   at-least-node@1.0.0: {}
 
-  autoprefixer@10.5.0(postcss@8.5.34):
+  autoprefixer@10.7.1(postcss@8.5.34):
     dependencies:
-      browserslist: 4.28.2
-      caniuse-lite: 1.0.30001792
+      browserslist: 4.29.6
+      caniuse-lite: 1.0.30001832
       fraction.js: 5.3.4
       picocolors: 1.1.1
       postcss: 8.5.34
