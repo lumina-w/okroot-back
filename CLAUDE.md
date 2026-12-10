@@ -261,7 +261,7 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
 ## CI runner: GitHub-hosted `ubuntu-latest`
 
 CI and automation jobs of the app repos (`*-back`, `*-front`) run on GitHub-hosted
-`ubuntu-latest` runners. The shared workflows in `lumina-w/agents` get it through
+`ubuntu-latest` runners. The shared workflows in `lumina-w/engineering-standards` get it through
 `runner-label: ubuntu-latest`. Only the `*-docs` and `*-page` repos stay on the org's
 ephemeral `[self-hosted, build, lumina-w]` runner, which runs one job at a time for every
 repo in the org: an app job there would queue behind them (and deadlock when a job waits
@@ -289,7 +289,7 @@ any job that runs for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy run
 
 <!-- shared-git-flow:end -->
 
-**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. Every job builds the `dev` stage of `Dockerfile` (with `PYTHON_VERSION` from `.python-version`) and runs inside it; nothing installs on the runner. `Lint (ruff)` (`ruff check` + `ruff format --check`) runs first; `Check migrations` (`makemigrations --check --dry-run`) and `Tests` (`manage.py test apps/` against a PostgreSQL 16 service) wait for it; `Build production image` builds the `runtime` stage after both. The `gate` job requires all four.
+**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. Every job builds the `dev` stage of `Dockerfile` (with `PYTHON_VERSION` from `.python-version`) and runs inside it; nothing installs on the runner. `Lint (ruff)` (`ruff check` + `ruff format --check`, plus `ops/tests/backup-pg.test.sh`) runs first; `Check migrations` (`makemigrations --check --dry-run`) and `Tests` (`manage.py test apps/` against a PostgreSQL 16 service) wait for it; `Build production image` builds the `runtime` stage after both. The `gate` job requires all four.
 
 ### Issue labels
 

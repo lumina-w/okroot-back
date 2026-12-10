@@ -61,9 +61,10 @@ No `HOSTINGER_*` variable or SSH key is needed: every deploy job runs on the
 
 Backend secrets:
 
-- `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`:
-  used by commit lint, PR title, gitleaks and the Claude workflows.
-  `GITLEAKS_LICENSE` also goes in the Dependabot secrets.
+- `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`: used by gitleaks and the
+  Claude workflows. `GITLEAKS_LICENSE` also goes in the Dependabot secrets.
+- `AUTOMERGE_APP_PRIVATE_KEY`: key of the `lumina-w-automerge` GitHub App,
+  used by the auto-merge into `dev` and the `dev -> stg` promotion.
 
 Frontend variables:
 
@@ -77,7 +78,7 @@ Frontend secrets:
 
 - `OKROOT_BACK_DISPATCH_TOKEN`: fine-grained token allowed to send repository
   dispatch events to `lumina-w/okroot-back`.
-- `DEV_STANDARDS_DEPLOY_KEY`, `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`:
+- `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`, `AUTOMERGE_APP_PRIVATE_KEY`:
   same as the backend.
 
 Pushes to `stg` publish staging images. Pushes to `main` publish production
@@ -343,7 +344,12 @@ What the runner user needs:
    ```
 
 3. **Write access to the backup directory.** `deploy.sh` backs up PostgreSQL
-   before migrating (`ops/backup-pg.sh`, under `/opt/backups/okroot/`).
+   before migrating (`ops/backup-pg.sh`, under `/opt/backups/okroot/`). The
+   dump is encrypted with `age` to the public key in
+   `/etc/lumina-w-backups/age-backups.pub` (`OKROOT_BACKUP_AGE_RECIPIENT_FILE`),
+   so `age` and that file must exist on the server; without them the script
+   refuses to run and the deploy stops before migrating. The private key is
+   kept off the server by the owner.
 
 4. **Pull the OKroot images, read-only and per job.** The deploy jobs log in
    to GHCR with their own `GITHUB_TOKEN` (`packages: read`) in a per-job
@@ -393,8 +399,12 @@ after reviewing the migration and accepting that newer data will be replaced:
 
 ```bash
 OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> \
-bash ops/restore-pg.sh /opt/backups/okroot/<project>/postgres/daily/<backup>.sql.gz
+bash ops/restore-pg.sh <decrypted-backup>.sql.gz
 ```
+
+Backups are `<backup>.sql.gz.age`. Copy one off the server, decrypt it with the
+private key (`age -d -i <private key> -o <backup>.sql.gz <backup>.sql.gz.age`)
+and bring the `.sql.gz` back for the restore; the script refuses an `.age` file.
 
 ## Maintenance
 
@@ -402,7 +412,7 @@ bash ops/restore-pg.sh /opt/backups/okroot/<project>/postgres/daily/<backup>.sql
 `expire_subscriptions` at 02:15 and `purge_deleted_accounts` (accounts past
 the deletion grace period) at 02:30. Logs use
 `logs/<compose-project>-maintenance.log`. Backups default to
-`/opt/backups/okroot/<compose-project>/postgres`, retain seven daily copies,
+`/opt/backups/okroot/<compose-project>/postgres`, encrypted with `age`, retain seven daily copies,
 and retain weekly copies for 28 days.
 
 Use `bash ops/install-cron.sh --dry-run` to inspect entries and

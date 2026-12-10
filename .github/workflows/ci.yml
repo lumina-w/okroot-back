@@ -42,6 +42,7 @@ jobs:
             --entrypoint bash "okroot-back-dev:${{ github.sha }}" -euo pipefail -c '
             ruff check .
             ruff format . --check
+            bash ops/tests/backup-pg.test.sh
           '
 
   migrations:
@@ -149,7 +150,7 @@ jobs:
   # pull-requests: read. GITLEAKS_LICENSE has to exist in both the Actions
   # and the Dependabot secret stores (see shared-gitleaks.yml).
   gitleaks:
-    uses: lumina-w/engineering-standards/.github/workflows/shared-gitleaks.yml@v0.26.0
+    uses: lumina-w/engineering-standards/.github/workflows/shared-gitleaks.yml@v1.15.8
     permissions:
       contents: read
       pull-requests: read
