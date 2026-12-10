@@ -4,6 +4,8 @@ set -euo pipefail
 BACKUP_SCHEDULE="0 2 * * *"
 SUBSCRIPTION_SCHEDULE="15 2 * * *"
 PURGE_SCHEDULE="30 2 * * *"
+# 05:45 UTC = 00:45 COT: the activity day closes at midnight Colombia time.
+COMMERCIAL_SCHEDULE="45 5 * * *"
 MARKER="# okroot-maintenance managed by ops/install-cron.sh"
 OPS_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$OPS_DIR/.." && pwd)"
@@ -15,6 +17,7 @@ LOG_FILE="$LOG_DIR/${PROJECT_NAME}-maintenance.log"
 BACKUP_SCRIPT="$OPS_DIR/backup-pg.sh"
 SUBSCRIPTION_SCRIPT="$OPS_DIR/expire-subscriptions.sh"
 PURGE_SCRIPT="$OPS_DIR/purge-deleted-accounts.sh"
+COMMERCIAL_SCRIPT="$OPS_DIR/commercial-daily.sh"
 CRONTAB_CMD="${CRONTAB_CMD:-crontab}"
 
 mode="${1:-install}"
@@ -24,7 +27,7 @@ if [[ "$mode" != "install" && "$mode" != "--dry-run" && "$mode" != "--remove" ]]
 fi
 
 current="$($CRONTAB_CMD -l 2>/dev/null || true)"
-filtered="$(printf '%s' "$current" | grep -vE '^# okroot-(backup|maintenance) managed by ops/install-cron\.sh$' | grep -vE 'ops/(backup-pg|expire-subscriptions|purge-deleted-accounts)\.sh' || true)"
+filtered="$(printf '%s' "$current" | grep -vE '^# okroot-(backup|maintenance) managed by ops/install-cron\.sh$' | grep -vE 'ops/(backup-pg|expire-subscriptions|purge-deleted-accounts|commercial-daily)\.sh' || true)"
 
 if [[ "$mode" == "--remove" ]]; then
   new_crontab="$filtered"
@@ -35,10 +38,11 @@ else
   backup_line="$BACKUP_SCHEDULE OKROOT_ENV_FILE=$ENV_FILE COMPOSE_PROJECT_NAME=$PROJECT_NAME $BACKUP_SCRIPT >> $LOG_FILE 2>&1"
   subscription_line="$SUBSCRIPTION_SCHEDULE OKROOT_ENV_FILE=$ENV_FILE COMPOSE_PROJECT_NAME=$PROJECT_NAME $SUBSCRIPTION_SCRIPT >> $LOG_FILE 2>&1"
   purge_line="$PURGE_SCHEDULE OKROOT_ENV_FILE=$ENV_FILE COMPOSE_PROJECT_NAME=$PROJECT_NAME $PURGE_SCRIPT >> $LOG_FILE 2>&1"
+  commercial_line="$COMMERCIAL_SCHEDULE OKROOT_ENV_FILE=$ENV_FILE COMPOSE_PROJECT_NAME=$PROJECT_NAME $COMMERCIAL_SCRIPT >> $LOG_FILE 2>&1"
   if [[ -n "$filtered" ]]; then
-    new_crontab="$filtered"$'\n'"$MARKER"$'\n'"$backup_line"$'\n'"$subscription_line"$'\n'"$purge_line"
+    new_crontab="$filtered"$'\n'"$MARKER"$'\n'"$backup_line"$'\n'"$subscription_line"$'\n'"$purge_line"$'\n'"$commercial_line"
   else
-    new_crontab="$MARKER"$'\n'"$backup_line"$'\n'"$subscription_line"$'\n'"$purge_line"
+    new_crontab="$MARKER"$'\n'"$backup_line"$'\n'"$subscription_line"$'\n'"$purge_line"$'\n'"$commercial_line"
   fi
 fi
 
