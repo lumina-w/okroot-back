@@ -30,9 +30,9 @@ jobs:
     with:
       runner-label: ubuntu-latest
       docs_repo: okroot-docs
-      toolchain: npm
-      node_version: "22"
-      install_command: npm ci
+      toolchain: pnpm
+      node_version: "24"
+      install_command: pnpm install --frozen-lockfile
       verify_commands: |
-        npm run lint
-        npm run build
+        pnpm run lint
+        pnpm run build

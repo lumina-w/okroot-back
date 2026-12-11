@@ -20,11 +20,11 @@ celíacos, diabéticos e intolerantes a la lactosa.
 ## Desarrollo
 
 ```bash
-npm install
-npm run dev       # http://localhost:4321
-npm run build     # build estático a dist/
-npm run preview   # sirve el build de producción
-npm run lint      # astro check (type-check)
+pnpm install
+pnpm run dev      # http://localhost:4321
+pnpm run build    # build estático a dist/
+pnpm run preview  # sirve el build de producción
+pnpm run lint     # astro check (type-check)
 ```
 
 ## Variables de entorno
@@ -55,7 +55,7 @@ puede leerla ni escribirla con la llave pública.
 
 Vercel usa el preset de Astro y `vercel.json` ya está configurado:
 
-- Build con `npm run build`, publicado desde `dist/`; el sitio vive en la raíz
+- Build con `pnpm run build`, publicado desde `dist/`; el sitio vive en la raíz
   del dominio (`okroot.co`, `site` en `astro.config.mjs`). Node sale de
   `engines` en `package.json`.
 - Sin SPA fallback: Astro genera un HTML real por ruta y Vercel sirve
@@ -63,7 +63,7 @@ Vercel usa el preset de Astro y `vercel.json` ya está configurado:
 - Security headers (CSP, HSTS, X-Frame-Options, etc.). El navegador no
   habla con Supabase: el form solo llama a `/api/lead` (mismo origen).
 - `api/lead.ts` se despliega como Vercel Function junto al build estático; no
-  corre con `npm run dev` (usa `npx vercel dev`).
+  corre con `pnpm run dev` (usa `npx vercel dev`).
 
 Importa el repo en Vercel (Add New → Project). **Define `SUPABASE_URL` y
 `SUPABASE_SERVICE_ROLE_KEY` en los env vars de Vercel, solo para Production**,
