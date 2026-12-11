@@ -8,11 +8,16 @@ WORKDIR /app
 
 RUN corepack enable && corepack prepare pnpm@11.10.0 --activate
 
+# Built from the repository root (docker build --file web/Dockerfile .): the
+# workspace lockfile lives there. web/Dockerfile.dockerignore keeps every other
+# component out of the context.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY web/package.json web/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --store-dir /pnpm/store
+    pnpm install --frozen-lockfile --filter web --store-dir /pnpm/store
 
-COPY . .
+COPY web/ web/
+WORKDIR /app/web
 
 ARG VITE_API_BASE_URL=https://app.okroot.co/api
 ARG VITE_GOOGLE_CLIENT_ID
@@ -25,8 +30,8 @@ ENV VITE_API_BASE_URL=$VITE_API_BASE_URL \
 RUN pnpm build
 
 FROM nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS final
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist /usr/share/nginx/html
+COPY web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/web/dist /usr/share/nginx/html
 
 EXPOSE 80
 

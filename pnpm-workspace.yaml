@@ -2,6 +2,7 @@
 # docs), each one in the same pull request as its folder.
 packages:
   - api
+  - web
 
 minimumReleaseAge: 1440
 
@@ -9,3 +10,8 @@ minimumReleaseAge: 1440
 # included; `pnpm run setup` installs them on purpose through setup.sh.
 allowBuilds:
   lefthook: false
+  # esbuild's postinstall verifies its platform binary. msw's only copies the
+  # service worker when package.json sets msw.workerDirectory, which web does
+  # not, so it stays off.
+  esbuild: true
+  msw: false

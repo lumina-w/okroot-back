@@ -1,13 +1,9 @@
 {
-  "name": "root-front",
+  "name": "web",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "description": "OKroot · PWA de nutrición personalizada (Lúmina W)",
-  "packageManager": "pnpm@11.10.0",
-  "engines": {
-    "node": ">=24 <25"
-  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.app.json && vite build",
@@ -20,7 +16,15 @@
     "prerelease": "bash scripts/prerelease.sh",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:cov": "vitest run --coverage"
+    "test:unit": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint:fix": "eslint src --fix --report-unused-disable-directives --max-warnings 0",
+    "format:check": "echo 'web format:check: not applicable yet (Prettier was never enforced in web; formatting the whole tree is its own change)'",
+    "clean": "rm -rf dist coverage .vite",
+    "types": "echo 'web types: not applicable (the API types are written by hand in src/shared/api)'",
+    "test:integration": "echo 'web test:integration: not applicable'",
+    "test:e2e": "echo 'web test:e2e: not applicable'",
+    "storybook:build": "echo 'web storybook:build: not applicable'"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
@@ -54,6 +58,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
+    "@eslint/js": "^9.39.5",
     "@tailwindcss/postcss": "^4.0.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
