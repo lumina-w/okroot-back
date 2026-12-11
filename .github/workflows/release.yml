@@ -1,0 +1,46 @@
+# Releases each component that changed, on the dev -> stg -> main flow: a
+# pre-release on stg, the final version on main. A manual run is always a dry
+# run, so it can never publish. Components join the list as they are imported
+# into this repository.
+
+name: Release
+
+on:
+  push:
+    branches: [stg, main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: lumina-w/engineering-standards/.github/workflows/shared-release-flow.yml@v3.1.0
+    with:
+      runner-label: ubuntu-latest
+      dry-run: ${{ github.event_name == 'workflow_dispatch' }}
+      product-manifest: docs/versions.json
+      components: >-
+        [
+          {"name": "api", "paths": ["api/"], "version-file": "api/pyproject.toml", "changelog": "api/CHANGELOG.md", "images": ["ghcr.io/lumina-w/okroot-api"]}
+        ]
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+  # The version tags go on the digests the stg CD built; nothing is rebuilt.
+  images:
+    needs: release
+    if: needs.release.outputs.image-tags != '[]'
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.release.outputs.image-tags) }}
+    permissions:
+      contents: read
+      packages: write
+    uses: lumina-w/engineering-standards/.github/workflows/shared-release-image-tags.yml@v3.1.0
+    with:
+      runner-label: ubuntu-latest
+      tag: ${{ matrix.tag }}
+      images: ${{ matrix.images }}

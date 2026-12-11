@@ -116,8 +116,15 @@ jobs:
           FRONT_IMAGE_DIGEST: ${{ needs.validate.outputs.digest }}
         run: |
           set -euo pipefail
-          cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH no esta definida}"
-          bash ops/deploy-front.sh "$FRONT_IMAGE_DIGEST"
+          cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH is not set}"
+          # This workflow runs from the default branch while each stack's
+          # checkout follows its own branch, so the script may still be in
+          # the ops/ layout on one of them during the move to deploy/.
+          if [[ -f deploy/deploy-front.sh ]]; then
+            bash deploy/deploy-front.sh "$FRONT_IMAGE_DIGEST"
+          else
+            bash ops/deploy-front.sh "$FRONT_IMAGE_DIGEST"
+          fi
 
       - name: Log out of GHCR
         if: always() && env.DEPLOY_ENABLED == 'true'

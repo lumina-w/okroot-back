@@ -1,4 +1,13 @@
-name: CD Images and Deployment
+# CD of the okroot monorepo, on push to stg and main. It builds, scans and
+# pushes only the images whose folders changed, then deploys on the VPS in
+# one job: a component that did not change keeps its running digest. A change
+# under deploy/ alone redeploys with the current digests. A manual run builds
+# and deploys everything.
+#
+# The web image still comes from lumina-w/okroot-front through
+# deploy-on-dispatch.yml until web/ is imported into this repository.
+
+name: CD
 
 on:
   push:
@@ -9,11 +18,36 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Lint, migrations and tests
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      api: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.api == 'true' }}
+      deploy: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.deploy == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      # On push the filter compares with the previous tip of the branch
+      # (github.event.before), so a promotion covers every merged change.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'push'
+        with:
+          filters: |
+            api:
+              - 'api/**'
+              - '.trivyignore'
+              - '.github/workflows/cd.yml'
+            deploy:
+              - 'deploy/**'
+
+  api-verify:
+    name: api / lint, migrations and tests
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Same PostgreSQL major version as production (docker-compose.prod.yml).
+    # Same PostgreSQL major version as production (deploy/docker-compose.prod.yml).
     services:
       postgres:
         image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
@@ -28,43 +62,42 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-
     env:
       DJANGO_SETTINGS_MODULE: config.settings.development
       SECRET_KEY: ci-secret-key-not-for-production
       DATABASE_URL: postgres://okroot:okroot@localhost:5432/okroot
-
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
       - name: Read the Python version
-        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
+        run: echo "PYTHON_VERSION=$(cat api/.python-version)" >> "$GITHUB_ENV"
       # Same stage and cache scope as ci.yml: dependencies come from the image.
       - name: Build the dev image
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: api/Dockerfile
           build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
           target: dev
           load: true
           push: false
-          tags: okroot-back-dev:${{ github.sha }}
+          tags: okroot-api-dev:${{ github.sha }}
           cache-from: type=gha,scope=ci-dev
           cache-to: type=gha,mode=max,scope=ci-dev
       - name: Lint, migrations and tests in the dev image
         run: |
           docker run --rm --network host -e DJANGO_SETTINGS_MODULE -e SECRET_KEY -e DATABASE_URL \
-            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
-            --entrypoint bash "okroot-back-dev:${{ github.sha }}" -euo pipefail -c '
+            -v "$GITHUB_WORKSPACE/api:/workspace" -w /workspace \
+            --entrypoint bash "okroot-api-dev:${{ github.sha }}" -euo pipefail -c '
             ruff check .
             ruff format . --check
             python manage.py makemigrations --check --dry-run
             python manage.py test apps/ --verbosity=2
           '
 
-  docker-publish:
-    name: Build, scan and push backend image
-    needs: [verify]
+  api-publish:
+    name: api / build, scan and push
+    needs: api-verify
     # Built on a GitHub-hosted runner, never on the VPS: the VPS only pulls
     # images by digest (it builds nothing and holds no write credential).
     runs-on: ubuntu-latest
@@ -72,47 +105,43 @@ jobs:
     permissions:
       contents: read
       packages: write
-
     outputs:
       digest: ${{ steps.push.outputs.digest }}
-
     steps:
       - uses: actions/checkout@v4
-
       # BuildKit with the GitHub Actions cache: a push that leaves the lockfile
       # alone reuses the dependency layers instead of reinstalling them.
       - uses: docker/setup-buildx-action@v3
       - name: Read the Python version
-        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
-
+        run: echo "PYTHON_VERSION=$(cat api/.python-version)" >> "$GITHUB_ENV"
       - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
+      # <branch>-<sha> is the tag release.yml looks for when it gives a
+      # release its version tag (stg-tag-prefix of shared-release-image-tags).
       - name: Extract image metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ghcr.io/lumina-w/okroot-api
           tags: |
             type=raw,value=${{ github.ref_name }}-${{ github.sha }}
-
       - name: Build image
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: api/Dockerfile
           build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
           target: runtime
-          cache-from: type=gha,scope=cd-runtime
-          cache-to: type=gha,mode=max,scope=cd-runtime
+          cache-from: type=gha,scope=cd-api-runtime
+          cache-to: type=gha,mode=max,scope=cd-api-runtime
           load: true
           push: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
@@ -123,23 +152,30 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
           format: table
-
       - name: Push image
         id: push
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: api/Dockerfile
           build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
           target: runtime
-          cache-from: type=gha,scope=cd-runtime
-          cache-to: type=gha,mode=max,scope=cd-runtime
+          cache-from: type=gha,scope=cd-api-runtime
+          cache-to: type=gha,mode=max,scope=cd-api-runtime
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
   deploy:
-    name: Deploy to Hostinger
-    needs: [docker-publish]
+    name: Deploy to the VPS
+    needs: [changes, api-publish]
+    # Runs when something to deploy changed and no build it needs failed: a
+    # skipped api-publish (api unchanged) keeps the running api digest.
+    if: >-
+      always() &&
+      needs.changes.result == 'success' &&
+      (needs.changes.outputs.api == 'true' || needs.changes.outputs.deploy == 'true') &&
+      (needs.api-publish.result == 'success' || needs.api-publish.result == 'skipped')
     # OKroot's deploy-only runner on the VPS (label okroot-vps, registered with
     # --no-default-labels, so no "self-hosted"). It only pulls images and
     # recreates containers: read-only token, no build, no push. Its user is in
@@ -150,23 +186,23 @@ jobs:
     permissions:
       contents: read
       packages: read
-    # Repository variables with a _PROD / _STG suffix instead of GitHub
-    # environments: environments and organization secrets do not reach private
-    # repositories on the Free plan. The suffix is a literal, so a missing
-    # _PROD value stays empty instead of falling back to the staging one.
+    # Repository variables with a _PROD / _STG suffix. The suffix is a
+    # literal, so a missing _PROD value stays empty instead of falling back to
+    # the staging one.
     env:
       DEPLOY_ENABLED: ${{ vars[format('DEPLOY_ENABLED_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
       OKROOT_REPO_PATH: ${{ vars[format('OKROOT_REPO_PATH_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
       OKROOT_ENV_FILE: ${{ vars[format('OKROOT_ENV_FILE_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
       COMPOSE_PROJECT_NAME: ${{ vars[format('COMPOSE_PROJECT_NAME_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
+    # Shared with deploy-on-dispatch.yml, so a web and an api deploy of the
+    # same stack never overlap.
     concurrency:
-      group: okroot-${{ github.ref_name }}-deploy
+      group: okroot-${{ github.ref_name == 'main' && 'production' || 'staging' }}-deploy
       cancel-in-progress: false
-
     steps:
       - name: Report disabled VPS deployment
         if: env.DEPLOY_ENABLED != 'true'
-        run: echo "Image published; VPS deployment is disabled for this environment."
+        run: echo "Images published; VPS deployment is disabled for this environment."
 
       # Read-only GHCR login with this job's GITHUB_TOKEN, in a per-job Docker
       # config: no registry credential persists on the VPS after the job.
@@ -205,14 +241,16 @@ jobs:
         if: env.DEPLOY_ENABLED == 'true'
         env:
           DEPLOY_SHA: ${{ github.sha }}
-          BACK_IMAGE_DIGEST: ${{ needs.docker-publish.outputs.digest }}
+          API_IMAGE_DIGEST: ${{ needs.api-publish.outputs.digest }}
         run: |
           set -euo pipefail
-          cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH no esta definida}"
+          cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH is not set}"
           git fetch origin "$DEPLOY_SHA"
           git reset --hard "$DEPLOY_SHA"
-          OKROOT_ENV_FILE="$OKROOT_ENV_FILE" bash ops/set-image-digest.sh back "$BACK_IMAGE_DIGEST"
-          OKROOT_ENV_FILE="$OKROOT_ENV_FILE" COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" bash deploy.sh
+          if [[ -n "$API_IMAGE_DIGEST" ]]; then
+            OKROOT_ENV_FILE="$OKROOT_ENV_FILE" bash deploy/set-image-digest.sh api "$API_IMAGE_DIGEST"
+          fi
+          OKROOT_ENV_FILE="$OKROOT_ENV_FILE" COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" bash deploy/deploy.sh
 
       - name: Log out of GHCR
         if: always() && env.DEPLOY_ENABLED == 'true'
