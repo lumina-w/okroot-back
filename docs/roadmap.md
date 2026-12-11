@@ -8,6 +8,10 @@ Pending work on this repository. Each item says what is missing and who it depen
 - [Product](#product)
 - [Product work](#product-work)
 - [Deploy runner](#deploy-runner)
+- [Monorepo migration](#monorepo-migration)
+  - [Preconditions](#preconditions)
+  - [Inventory (2026-12-11)](#inventory-2026-12-11)
+  - [Steps](#steps)
 - [Engineering standards adoption (audit 2026-12-07)](#engineering-standards-adoption-audit-2026-12-07)
   - [Repo settings and metadata](#repo-settings-and-metadata)
   - [1. Agent and git flow text](#1-agent-and-git-flow-text)
@@ -44,6 +48,36 @@ Product-wide items: owner decisions and business work that span the OKroot repos
 
 - [ ] **Re-register the `okroot-vps` deploy runner** with `register-deploy-runner.sh --reconfigure` (user `okroot-runner`, directory `/opt/actions-runner/okroot-deploy`). Depends on: the owner.
 - [ ] **Replace the old `/root/register-deploy-runner.sh` on the VPS** with the engineering-standards copy. Depends on: the owner (root SSH is closed).
+
+## Monorepo migration
+
+OKroot is the pilot of the product monorepo ([monorepo standard](https://github.com/lumina-w/engineering-standards/blob/main/docs/engineering-standard/monorepo-standard.md), engineering-standards v3.1.0). This repository becomes `lumina-w/okroot`: the Django project moves to `api/`, the deploy files to `deploy/`, and okroot-front, okroot-page and okroot-docs are imported as `web/`, `page/` and `docs/`, with a new `ui/` library.
+
+### Preconditions
+
+- [ ] **Promote everything to production** in okroot-back, okroot-front, okroot-page and okroot-docs: `dev == stg == main` and no open pull request in each, verified in production. On 2026-12-11 `stg` was ahead of `main` in all four and there were 17, 13, 7 and 5 open pull requests. Depends on: the owner.
+- [ ] **Merge or drop local work** of the four repositories (worktrees, branches, stashes). Today this repository has the `feature/internal-commercial-api` worktree (pull request #219 open).
+- [ ] **Internal documentation leaves `docs/`** (`API.md`, `AUDIT-2026-05-24.md`, `DEPLOYMENT.md`, `roadmap.md`), so that `docs/` holds only the public site. The standard sends it to `internal/` of the Lúmina W monorepo, which does not exist yet. Depends on: the owner (destination until then).
+
+### Inventory (2026-12-11)
+
+Read from the workflows on `dev`; secret values, variables and branch protection are not readable with the agent token.
+
+- **Secrets in workflows**: `AUTOMERGE_APP_PRIVATE_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `GITLEAKS_LICENSE` in all four; `OKROOT_BACK_DISPATCH_TOKEN` in okroot-front only, and it goes away with the unified CD.
+- **Variables**: this repository reads `OKROOT_REPO_PATH_*`, `OKROOT_ENV_FILE_*`, `COMPOSE_PROJECT_NAME_*` and `DEPLOY_ENABLED_*`; okroot-front reads `VITE_API_BASE_URL_*`, `VITE_GOOGLE_CLIENT_ID_*` and its own `DEPLOY_ENABLED_*`. **Name collision**: `DEPLOY_ENABLED_STG` and `DEPLOY_ENABLED_PROD` exist in both repositories; the owner checks that the values match before the import, or they are renamed per component.
+- **Environments**: `staging` and `production` here and in okroot-front; `Preview` and `Production` (Vercel) in okroot-page; none in okroot-docs.
+- **Rulesets**: this repository has two branch rulesets, `Bracnh` (active) and `Branch` (disabled), both with only deletion and non-fast-forward rules; okroot-front and okroot-page have `Branch`. No ruleset requires checks; if branch protection does (not readable with the agent token), the owner switches it to `gate` right before the restructure merges.
+- **Images**: `cd-production.yml` publishes `ghcr.io/${{ github.repository }}`, so the rename alone would change the image name, and `docker-compose.prod.yml` pins `ghcr.io/lumina-w/okroot-back` and `ghcr.io/lumina-w/okroot-front`. The restructure sets explicit `okroot-api` and `okroot-web` names.
+- **Deploy**: runner `okroot-vps`; okroot-front triggers `deploy-on-dispatch.yml` here with a `repository_dispatch`; both go away with the unified `cd.yml`.
+- **Toolchain**: this repository is on `uv` with `[project] version` `0.0.0`; okroot-front is on pnpm 9.12.0 and Node 20, okroot-page on npm and Node 22; okroot-docs is Markdown only.
+- **References to the repository names** outside OKroot: lumina-w/agents (`README.md`, `AGENTS.md`, `ROADMAP.md`), engineering-standards (`rules/environments.json`, `rules/repo-metadata.json`, `.github/repo-sync.config.yml`, `docs/claude-git-flow.md`, `docs/shared-workflows.md`, the internal product integration docs, two shared workflows and the contract tests), lumina-w/.github `AGENTS.md`, and the `.claude/shared-git-flow.md` copies. They are updated once, after the rename.
+
+### Steps
+
+- [ ] **Toolchain of the repositories to import**: Node 24 and pnpm 11 in okroot-front and okroot-page.
+- [ ] **Restructure this repository** in one pull request: `git mv` to `api/` and `deploy/`, a `ci.yml` with `gate`, the unified `cd.yml`, the release flow with `api-v*` tags. Depends on: the preconditions, and the owner switching the required check to `gate`.
+- [ ] **Rename** to `lumina-w/okroot`, then update the references above. Depends on: the owner.
+- [ ] **Workspace root**, **import `web/`**, **create `ui/`**, **import `page/` and `docs/`**, **retire** the imported repositories, as the standard describes.
 
 ## Engineering standards adoption (audit 2026-12-07)
 
