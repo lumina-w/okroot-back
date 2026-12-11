@@ -67,8 +67,7 @@
 
 ### Prerequisites
 
-- Python 3.12+
-- PostgreSQL 14+ (optional for local dev, SQLite is used automatically if `DATABASE_URL` is unset)
+- Docker with the Compose plugin and `make`. Python, PostgreSQL and every dependency run in containers; nothing installs on the workstation.
 - An [Anthropic API key](https://console.anthropic.com/) (needed for the scanner to function; the endpoint degrades to a graceful `unknown` verdict without one)
 
 ### 1. Clone and install
@@ -76,37 +75,36 @@
 ```bash
 git clone https://github.com/lumina-w/okroot-back.git
 cd okroot-back
-
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-
-pip install --require-hashes -r requirements/dev.txt
 ```
+
+Dependencies are declared in `pyproject.toml` and locked with hashes in `uv.lock`. They install only when the `dev` image of `Dockerfile` builds. After changing a dependency, run `make lock` and then `make up`.
 
 ### 2. Configure environment
 
 ```bash
-cp .env.example .env
+cp .env.example .env.local
 ```
 
-Then edit `.env`. For local dev the defaults boot the app on SQLite with no extra setup; add an `ANTHROPIC_API_KEY` to exercise the scanner. See [Environment variables](#environment-variables) for the full list.
+Then edit `.env.local`. Compose points `DATABASE_URL` at its own PostgreSQL 16 service, so local dev needs no extra setup; add an `ANTHROPIC_API_KEY` to exercise the scanner. See [Environment variables](#environment-variables) for the full list.
 
 ### 3. Migrate and create a superuser
 
 ```bash
-python manage.py migrate
-python manage.py createsuperuser
+make migrate
+make superuser
 ```
 
 ### 4. Run the dev server
 
 ```bash
-python manage.py runserver
+make up
 ```
 
-The API is available at **http://okroot-back-api-docs.localhost:8008/api/**
+This builds the `dev` image and starts the API (Django `runserver` with the source bind-mounted) and PostgreSQL 16. The API is available at **http://localhost:8002/api/**
 
-Interactive Swagger UI (staff only, log in at `/admin/` first): **http://okroot-back-api-docs.localhost:8008/api/docs/**
+Interactive Swagger UI (staff only, log in at `/admin/` first): **http://localhost:8002/api/docs/**
+
+To try the production image behind Nginx instead, use `docker-compose.local.yml` (see its header).
 
 Django admin: **http://okroot-back-api-docs.localhost:8008/admin/**
 
@@ -295,16 +293,16 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 ### Run all tests
 
 ```bash
-python manage.py test apps/
+make test
 ```
 
-Expected: **581 tests passing**.
+The suite runs in the `dev` image against the Compose PostgreSQL service, as CI does. Expected: **581 tests passing**.
 
 ### Run one app or layer
 
 ```bash
-python manage.py test apps.scanner
-python manage.py test apps.payments.tests.test_services
+make test APPS=apps.scanner
+make test APPS=apps.payments.tests.test_services
 ```
 
 ### What's covered
@@ -357,17 +355,19 @@ okroot-back/
 │   ├── API.md              # Full public endpoint contract
 │   ├── DEPLOYMENT.md       # VPS setup, operations and rollback runbook
 │   └── AUDIT-2026-05-24.md # Repository state audit
-├── requirements/           # base.in/dev.in, compiled by pip-compile into hashed base.txt/dev.txt
 ├── .env.example
 ├── CLAUDE.md               # Architecture + conventions for AI assistants
 ├── AGENTS.md               # Quick reference for AI agents
 ├── Dockerfile              # Stages deps/dev/build/runtime; CI publishes runtime
+├── compose.yml             # Local dev: api (dev stage) + PostgreSQL 16
+├── Makefile                # Every local command, run in Docker
 ├── docker-compose.prod.yml # PostgreSQL, API, frontend and reverse proxy
 ├── deploy.sh               # Pull-only VPS deployment entry point
 ├── nginx/                  # TLS reverse proxy configuration
 ├── ops/                    # PostgreSQL backup and restore scripts
 ├── manage.py
-├── pyproject.toml          # Ruff + project config
+├── pyproject.toml          # Dependencies, Ruff and project config
+├── uv.lock                 # Hashed lockfile; `make lock` refreshes it
 └── schema.yml              # Generated OpenAPI 3 schema
 ```
 
@@ -425,12 +425,7 @@ DJANGO_SETTINGS_MODULE=config.settings.production \
 
 ## Roadmap / Pendientes
 
-- **Fuente única de verdad para recetas (`okroot-back` + `okroot-page`):**
-  - Unificar el catálogo curado de recetas en `okroot-back` (`apps/recipes`, gestionado desde Django Admin / `seed_data.py`) como única fuente de verdad, exponiendo un endpoint público de solo lectura (ej. `GET /api/recipes/public/`) que `okroot-page` consumirá en **build-time** (`astro build`).
-  - Todas las recetas deben mantenerse libres de gluten, lactosa y azúcar añadida.
-  - **App (`okroot-front`):** filtra las recetas según las condiciones del usuario (`is_celiaca`, `is_diabetica`, `is_lactosa`).
-  - **Landing (`okroot-page`):** muestra las recetas organizadas por tipo (`Desayuno`, `Almuerzo`, `Cena`, `Snack`, `Postre`, `Bebida`), sin filtrar por condición.
-  - **Admin (`RecipeAdmin`):** mejorar la carga/edición en `/admin/recipes/recipe/` con editor línea por línea para `ingredients` y `steps` (en lugar de JSON crudo) e importador de recetas desde JSON/Markdown.
+Pending work lives in [docs/roadmap.md](docs/roadmap.md).
 
 ## License
 
