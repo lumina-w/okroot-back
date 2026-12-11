@@ -31,7 +31,7 @@ Pending work on this repository. Each item says what is missing and who it depen
 Product-wide items: owner decisions and business work that span the OKroot repositories. The founder's decisions are kept in `luminaw-os-back`, `docs/products/okroot/`.
 
 - [ ] **Single Pro price across back, app and landing**: decide currency and an annual plan. Today only USD 4.99 monthly through Stripe exists, in this API and in the app. Touches okroot-back, okroot-front and okroot-page. Depends on: the owner (decision D2, status #2).
-- [ ] **Activate the deploy**: the `okroot-vps` runner, the `DEPLOY_ENABLED_STG`/`DEPLOY_ENABLED_PROD` variables and the other repository variables, secrets and DNS (`.github/workflows/cd-production.yml`, `docs/DEPLOYMENT.md`). Phase 3 is done in code, but the VPS activation is not verified. Also in okroot-front. Depends on: the owner.
+- [ ] **Activate the deploy**: the `okroot-vps` runner, the `DEPLOY_ENABLED_STG`/`DEPLOY_ENABLED_PROD` variables and the other repository variables, secrets and DNS (`.github/workflows/cd-production.yml`, `deploy/DEPLOYMENT.md`). Phase 3 is done in code, but the VPS activation is not verified. Also in okroot-front. Depends on: the owner.
 
 ## Product work
 
@@ -41,8 +41,8 @@ Product-wide items: owner decisions and business work that span the OKroot repos
   - Every recipe stays free of gluten, lactose and added sugar.
   - The app filters recipes by the user's conditions (`is_celiaca`, `is_diabetica`, `is_lactosa`); the landing groups them by type only, without filtering by condition.
   - `RecipeAdmin` (`/admin/recipes/recipe/`): a line-by-line editor for `ingredients` and `steps` instead of raw JSON, and an importer from JSON/Markdown.
-- [ ] **Revalidate the scanner prompt** with `claude-sonnet-5-5` and switch it to the informal "tú" form. Source: `docs/AUDIT-2026-05-24.md`, status #10.
-- [ ] **Optional: Redis throttling and cache** if traffic grows. Source: `docs/AUDIT-2026-05-24.md`.
+- [ ] **Revalidate the scanner prompt** with `claude-sonnet-5-5` and switch it to the informal "tú" form. Source: the 2026-05-24 audit (`luminaw-os-back`, `docs/products/okroot/audit-2026-05-24.md`), status #10.
+- [ ] **Optional: Redis throttling and cache** if traffic grows. Source: the 2026-05-24 audit (`luminaw-os-back`, `docs/products/okroot/audit-2026-05-24.md`).
 
 ## Deploy runner
 
@@ -57,7 +57,6 @@ OKroot is the pilot of the product monorepo ([monorepo standard](https://github.
 
 - [ ] **Promote everything to production** in okroot-back, okroot-front, okroot-page and okroot-docs: `dev == stg == main` and no open pull request in each, verified in production. On 2026-12-11 `stg` was ahead of `main` in all four and there were 17, 13, 7 and 5 open pull requests. Depends on: the owner.
 - [ ] **Merge or drop local work** of the four repositories (worktrees, branches, stashes). Today this repository has the `feature/internal-commercial-api` worktree (pull request #219 open).
-- [ ] **Internal documentation leaves `docs/`** (`API.md`, `AUDIT-2026-05-24.md`, `DEPLOYMENT.md`, `roadmap.md`), so that `docs/` holds only the public site. The standard sends it to `internal/` of the Lúmina W monorepo, which does not exist yet. Depends on: the owner (destination until then).
 
 ### Inventory (2026-12-11)
 
@@ -146,7 +145,7 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 - [ ] **`LICENSE` from `templates/docs/licenses/PROPRIETARY`**: custom text "Root API Proprietary License", holder "Lúmina W S.A.S.".
 - [ ] **`CHANGELOG.md`**: missing (required for a backend repository).
 - [ ] **`docs/architecture.md`, `docs/runbooks/`**: missing.
-- [ ] **Tables of contents**: missing in `README.md`, `CLAUDE.md`, `AGENTS.md`, `docs/DEPLOYMENT.md`, `docs/AUDIT-2026-05-24.md`, `docs/API.md`, `.claude/CHECKPOINT.md`.
+- [ ] **Tables of contents**: missing in `README.md`, `CLAUDE.md`, `AGENTS.md`, `deploy/DEPLOYMENT.md`, `api/docs/API.md`, `.claude/CHECKPOINT.md`.
 - [ ] **`shared-docs-check.yml` caller**: none.
 
 ### Security testing

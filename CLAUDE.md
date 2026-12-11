@@ -277,7 +277,7 @@ GHCR with the job's `GITHUB_TOKEN` in a per-job `DOCKER_CONFIG` and log out at t
 credential persists on the VPS. The runner only dials out to github.com and deploys in place
 (`deploy.sh`, `ops/deploy-front.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
 is root-equivalent on the VPS: keep that label on those push/dispatch jobs only, never on `ci.yml` or
-any job that runs for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy runner.
+any job that runs for `pull_request`. Setup: `deploy/DEPLOYMENT.md` → Deploy runner.
 
 ## Git
 
@@ -358,7 +358,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
   Nginx, and uses `DatabaseCache` (the `django_cache` table) so DRF
   throttle counters are shared across Gunicorn workers.
 - Static files: WhiteNoise (`CompressedManifestStaticFilesStorage`).
-- Runbook: `docs/DEPLOYMENT.md`. Staging and production use isolated Compose
+- Runbook: `deploy/DEPLOYMENT.md`. Staging and production use isolated Compose
   projects behind host Nginx. `ops/validate-production.sh` must pass before any
   deploy; `ops/deploy-front.sh` restores the previous frontend digest if the
   internal health check fails.
@@ -393,4 +393,4 @@ code:
 - **Logging.** Use the `apps.sync.services` logger
   (`sync.batch.{start,op_failed,done}`) — don't add per-app sync logs.
 
-See `docs/API.md` for the public endpoint contract.
+See `api/docs/API.md` for the public endpoint contract.

@@ -2,7 +2,7 @@
 
 Quick reference for AI agents (Codex, Claude Code, etc.) working in this
 repo. For longer-form architectural notes, see `CLAUDE.md`. For the
-public API contract, see `docs/API.md`.
+public API contract, see `api/docs/API.md`.
 
 ## Lúmina W agent standard (mandatory)
 
@@ -132,7 +132,7 @@ migrations — investigate drift.
   are the authoritative staging and production deployment files. Images are
   built in CI; the VPS only pulls immutable GHCR digests. Host Nginx terminates
   TLS and proxies the isolated Compose projects on loopback ports.
-- `docs/DEPLOYMENT.md` is the staging and production setup, verification,
+- `deploy/DEPLOYMENT.md` is the staging and production setup, verification,
   rollback, and maintenance runbook.
 - `CLAUDE.md` and `AGENTS.md` themselves — only update when the user
   asks for a doc pass or when architectural state genuinely changes.

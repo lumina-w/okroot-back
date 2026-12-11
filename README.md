@@ -162,7 +162,7 @@ All endpoints are prefixed with `/api/`. Authenticated endpoints require:
 Authorization: Bearer <access_token>
 ```
 
-Successful responses use the envelope `{"data": ..., "message": "..."}`; errors use `{"error": "...", "detail": "..."}` with an appropriate status. Interactive docs are auto-generated and staff only (Swagger UI at `/api/docs/`, ReDoc at `/api/redoc/`, raw schema at `/api/schema/`). The full request/response contract lives in [docs/API.md](docs/API.md).
+Successful responses use the envelope `{"data": ..., "message": "..."}`; errors use `{"error": "...", "detail": "..."}` with an appropriate status. Interactive docs are auto-generated and staff only (Swagger UI at `/api/docs/`, ReDoc at `/api/redoc/`, raw schema at `/api/schema/`). The full request/response contract lives in [api/docs/API.md](api/docs/API.md).
 
 ### Auth, `/api/auth/`
 
@@ -351,10 +351,11 @@ okroot-back/
 │   ├── middleware.py       # ContentSecurityPolicyMiddleware
 │   ├── urls.py             # OKroot router (mounts apps + OpenAPI views)
 │   └── wsgi.py
-├── docs/
+├── api/docs/
 │   ├── API.md              # Full public endpoint contract
-│   ├── DEPLOYMENT.md       # VPS setup, operations and rollback runbook
-│   └── AUDIT-2026-05-24.md # Repository state audit
+│   └── roadmap.md          # Pending work on this repository
+├── deploy/
+│   └── DEPLOYMENT.md       # VPS setup, operations and rollback runbook
 ├── .env.example
 ├── CLAUDE.md               # Architecture + conventions for AI assistants
 ├── AGENTS.md               # Quick reference for AI agents
@@ -407,12 +408,12 @@ digests, backs up PostgreSQL, applies migrations, and checks `/api/health/`.
 1. Point `stg.okroot.co` and `app.okroot.co` to the VPS and install the prerequisites.
 2. Create separate `stg` and `main` checkouts, `.env` files, Compose project names, databases, volumes, and backup directories.
 3. Configure host Nginx and TLS for both domains.
-4. Configure the repository variables and secrets in both repositories (see `docs/DEPLOYMENT.md`).
+4. Configure the repository variables and secrets in both repositories (see `deploy/DEPLOYMENT.md`).
 5. Deploy staging first, verify it, then deploy production and install production maintenance cron.
 6. Register payment webhooks at `/api/payments/webhook/stripe/` (events `checkout.session.completed` and `invoice.paid`).
 
 The complete first-deploy, verification, rollback and maintenance runbook is in
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+[`deploy/DEPLOYMENT.md`](deploy/DEPLOYMENT.md).
 
 ### Test the production build locally
 
@@ -425,7 +426,7 @@ DJANGO_SETTINGS_MODULE=config.settings.production \
 
 ## Roadmap / Pendientes
 
-Pending work lives in [docs/roadmap.md](docs/roadmap.md).
+Pending work lives in [api/docs/roadmap.md](api/docs/roadmap.md).
 
 ## License
 
