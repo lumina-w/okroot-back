@@ -12,7 +12,8 @@ this file is specific to this repo and wins where they overlap.
 
 Root is a nutrition PWA backend built with Django + DRF + PostgreSQL.
 Target users: people with celiac disease, diabetes, and/or lactose intolerance.
-This repo is the API only. Frontend lives in `lumina-w/okroot-front` (React + Vite).
+This repo is the okroot monorepo: the Django API in `api/` and the React + Vite web
+app in `web/` (imported from `lumina-w/okroot-front`; its own guide is `web/CLAUDE.md`).
 
 ## Owner
 
@@ -277,13 +278,14 @@ for checks that need the same runner).
 
 The VPS only runs staging and production: it pulls images by digest and never builds or pushes
 anything. `cd.yml` → `api-publish` builds, scans and pushes `okroot-api` on `ubuntu-latest`.
-Only `cd.yml` → `deploy` and `deploy-on-dispatch.yml` → `deploy` run on OKroot's own
+`cd.yml` → `web-publish` does the same for `okroot-web`.
+Only `cd.yml` → `deploy` runs on OKroot's own
 persistent runner on the shared VPS (`okroot-vps`, org level, `--no-default-labels`, separate from
 TerraCore's `terracore-vps`). These jobs have `contents: read` and `packages: read` only, log in to
 GHCR with the job's `GITHUB_TOKEN` in a per-job `DOCKER_CONFIG` and log out at the end, so no registry
 credential persists on the VPS. The runner only dials out to github.com and deploys in place
-(`deploy/deploy.sh`, `deploy/deploy-front.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
-is root-equivalent on the VPS: keep that label on those push/dispatch jobs only, never on `ci.yml` or
+(`deploy/deploy.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
+is root-equivalent on the VPS: keep that label on that push job only, never on `ci.yml` or
 any job that runs for `pull_request`. Setup: `deploy/DEPLOYMENT.md` → Deploy runner.
 
 ## Git
@@ -296,9 +298,9 @@ any job that runs for `pull_request`. Setup: `deploy/DEPLOYMENT.md` → Deploy r
 
 <!-- shared-git-flow:end -->
 
-**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. A `changes` job decides which components the PR touched. When `api/` changed, every api job builds the `dev` stage of `api/Dockerfile` (with `PYTHON_VERSION` from `api/.python-version`) and runs inside it, with `api/` mounted; nothing installs on the runner. `api / lint` (`ruff check` + `ruff format --check`) runs first; `api / migrations` (`makemigrations --check --dry-run`) and `api / tests` (`manage.py test apps/` against a PostgreSQL 16 service) wait for it; `api / production image` builds the `runtime` stage after both. When `deploy/` changed, `deploy / scripts` checks the syntax of the deploy scripts and runs `deploy/tests/`. When a `package.json`, `lefthook.yml`, `scripts/` or `.nvmrc` changed, `workspace` installs the pnpm workspace from the frozen lockfile and checks that every root script is described and every Turborepo task resolves. `gate`, the only required check, needs every job and `gitleaks`, and fails when one failed or was cancelled.
+**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. A `changes` job decides which components the PR touched. When `api/` changed, every api job builds the `dev` stage of `api/Dockerfile` (with `PYTHON_VERSION` from `api/.python-version`) and runs inside it, with `api/` mounted; nothing installs on the runner. `api / lint` (`ruff check` + `ruff format --check`) runs first; `api / migrations` (`makemigrations --check --dry-run`) and `api / tests` (`manage.py test apps/` against a PostgreSQL 16 service) wait for it; `api / production image` builds the `runtime` stage after both. When `web/` changed, `web / verify` (lint, typecheck, Vitest, build on the runner with the workspace lockfile) and then `web / production image` (`web/Dockerfile` from the root) run. When `deploy/` changed, `deploy / scripts` checks the syntax of the deploy scripts and runs `deploy/tests/`. When a `package.json`, `lefthook.yml`, `scripts/` or `.nvmrc` changed, `workspace` installs the pnpm workspace from the frozen lockfile and checks that every root script is described and every Turborepo task resolves. `gate`, the only required check, needs every job and `gitleaks`, and fails when one failed or was cancelled.
 
-**CD and releases.** `cd.yml` runs on push to `stg` and `main`: it builds and pushes `ghcr.io/lumina-w/okroot-api` only when `api/` changed, and redeploys the VPS stack when `api/` or `deploy/` changed. `release.yml` versions each component on its own (`api-vX.Y.Z-rc.N` on `stg`, `api-vX.Y.Z` on `main`, `api/CHANGELOG.md`, `[project] version` of `api/pyproject.toml`, `docs/versions.json`).
+**CD and releases.** `cd.yml` runs on push to `stg` and `main`: it builds and pushes `ghcr.io/lumina-w/okroot-api` only when `api/` changed and `ghcr.io/lumina-w/okroot-web` only when `web/` (or the lockfile) changed, and redeploys the VPS stack when any of them or `deploy/` changed. `release.yml` versions each component on its own (`api-vX.Y.Z-rc.N` on `stg`, `api-vX.Y.Z` on `main`, `api/CHANGELOG.md`, `[project] version` of `api/pyproject.toml`, `docs/versions.json`).
 
 ### Issue labels
 
@@ -356,7 +358,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Deployment target
 
 - Platform: Hostinger VPS with Docker Compose. CI builds and scans the separate
-  `okroot-front` and `okroot-api` images, pushes immutable digests to GHCR, and
+  `okroot-web` and `okroot-api` images, pushes immutable digests to GHCR, and
   the VPS only pulls them. No application image is built on the VPS.
 - Environment variables live in the untracked VPS `.env` file, never in code.
 - Deploy: pull both application images, back up PostgreSQL, run `migrate
@@ -369,8 +371,8 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 - Static files: WhiteNoise (`CompressedManifestStaticFilesStorage`).
 - Runbook: `deploy/DEPLOYMENT.md`. Staging and production use isolated Compose
   projects behind host Nginx. `deploy/validate-production.sh` must pass before any
-  deploy; `deploy/deploy-front.sh` restores the previous frontend digest if the
-  internal health check fails.
+  deploy; `deploy/deploy-front.sh` (manual web rollback) restores the previous
+  digest if the internal health check fails.
 
 ## Offline-first sync
 

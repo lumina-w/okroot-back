@@ -3,9 +3,6 @@
 # one job: a component that did not change keeps its running digest. A change
 # under deploy/ alone redeploys with the current digests. A manual run builds
 # and deploys everything.
-#
-# The web image still comes from lumina-w/okroot-front through
-# deploy-on-dispatch.yml until web/ is imported into this repository.
 
 name: CD
 
@@ -24,6 +21,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       api: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.api == 'true' }}
+      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
       deploy: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.deploy == 'true' }}
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +35,11 @@ jobs:
             api:
               - 'api/**'
               - '.trivyignore'
+              - '.github/workflows/cd.yml'
+            web:
+              - 'web/**'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
               - '.github/workflows/cd.yml'
             deploy:
               - 'deploy/**'
@@ -166,16 +169,122 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
+  # Same gates and checks as okroot-front's old CD: the build bakes the API
+  # URL in, so a wrong value for the branch stops the publish.
+  web-verify:
+    name: web / lint, typecheck, tests and build
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VITE_API_BASE_URL: ${{ vars[format('VITE_API_BASE_URL_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
+      VITE_GOOGLE_CLIENT_ID: ${{ vars[format('VITE_GOOGLE_CLIENT_ID_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Validate the build configuration
+        env:
+          EXPECTED_API_BASE_URL: ${{ github.ref_name == 'main' && 'https://app.okroot.co/api' || 'https://stg.okroot.co/api' }}
+        run: |
+          if [[ "$VITE_API_BASE_URL" != "$EXPECTED_API_BASE_URL" ]]; then
+            echo "::error::VITE_API_BASE_URL must be $EXPECTED_API_BASE_URL"
+            exit 1
+          fi
+      - run: pnpm install --frozen-lockfile --filter web
+      - run: pnpm --filter web run lint
+      - run: pnpm --filter web run typecheck
+      - run: pnpm --filter web run test
+      - run: pnpm --filter web run build
+
+  web-publish:
+    name: web / build, scan and push
+    needs: web-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VITE_API_BASE_URL: ${{ vars[format('VITE_API_BASE_URL_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
+      VITE_GOOGLE_CLIENT_ID: ${{ vars[format('VITE_GOOGLE_CLIENT_ID_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
+      VITE_APP_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/lumina-w/okroot-web
+          tags: |
+            type=raw,value=${{ github.ref_name }}-${{ github.sha }}
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: web/Dockerfile
+          build-args: |
+            VITE_API_BASE_URL=${{ env.VITE_API_BASE_URL }}
+            VITE_GOOGLE_CLIENT_ID=${{ env.VITE_GOOGLE_CLIENT_ID }}
+            VITE_APP_ENV=${{ env.VITE_APP_ENV }}
+          cache-from: type=gha,scope=cd-web
+          cache-to: type=gha,mode=max,scope=cd-web
+          load: true
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+      - name: Push image
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: web/Dockerfile
+          build-args: |
+            VITE_API_BASE_URL=${{ env.VITE_API_BASE_URL }}
+            VITE_GOOGLE_CLIENT_ID=${{ env.VITE_GOOGLE_CLIENT_ID }}
+            VITE_APP_ENV=${{ env.VITE_APP_ENV }}
+          cache-from: type=gha,scope=cd-web
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
   deploy:
     name: Deploy to the VPS
-    needs: [changes, api-publish]
+    needs: [changes, api-publish, web-publish]
     # Runs when something to deploy changed and no build it needs failed: a
-    # skipped api-publish (api unchanged) keeps the running api digest.
+    # skipped publish (component unchanged) keeps that component's running digest.
     if: >-
       always() &&
       needs.changes.result == 'success' &&
-      (needs.changes.outputs.api == 'true' || needs.changes.outputs.deploy == 'true') &&
-      (needs.api-publish.result == 'success' || needs.api-publish.result == 'skipped')
+      (needs.changes.outputs.api == 'true' || needs.changes.outputs.web == 'true' || needs.changes.outputs.deploy == 'true') &&
+      (needs.api-publish.result == 'success' || needs.api-publish.result == 'skipped') &&
+      (needs.web-publish.result == 'success' || needs.web-publish.result == 'skipped')
     # OKroot's deploy-only runner on the VPS (label okroot-vps, registered with
     # --no-default-labels, so no "self-hosted"). It only pulls images and
     # recreates containers: read-only token, no build, no push. Its user is in
@@ -194,8 +303,7 @@ jobs:
       OKROOT_REPO_PATH: ${{ vars[format('OKROOT_REPO_PATH_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
       OKROOT_ENV_FILE: ${{ vars[format('OKROOT_ENV_FILE_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
       COMPOSE_PROJECT_NAME: ${{ vars[format('COMPOSE_PROJECT_NAME_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
-    # Shared with deploy-on-dispatch.yml, so a web and an api deploy of the
-    # same stack never overlap.
+    # One deploy per stack at a time.
     concurrency:
       group: okroot-${{ github.ref_name == 'main' && 'production' || 'staging' }}-deploy
       cancel-in-progress: false
@@ -242,6 +350,7 @@ jobs:
         env:
           DEPLOY_SHA: ${{ github.sha }}
           API_IMAGE_DIGEST: ${{ needs.api-publish.outputs.digest }}
+          WEB_IMAGE_DIGEST: ${{ needs.web-publish.outputs.digest }}
         run: |
           set -euo pipefail
           cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH is not set}"
@@ -249,6 +358,9 @@ jobs:
           git reset --hard "$DEPLOY_SHA"
           if [[ -n "$API_IMAGE_DIGEST" ]]; then
             OKROOT_ENV_FILE="$OKROOT_ENV_FILE" bash deploy/set-image-digest.sh api "$API_IMAGE_DIGEST"
+          fi
+          if [[ -n "$WEB_IMAGE_DIGEST" ]]; then
+            OKROOT_ENV_FILE="$OKROOT_ENV_FILE" bash deploy/set-image-digest.sh front "$WEB_IMAGE_DIGEST"
           fi
           OKROOT_ENV_FILE="$OKROOT_ENV_FILE" COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" bash deploy/deploy.sh
 

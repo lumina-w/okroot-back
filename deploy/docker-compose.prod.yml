@@ -42,7 +42,7 @@ services:
       start_period: 30s
 
   front:
-    image: ghcr.io/lumina-w/okroot-front@${FRONT_IMAGE_DIGEST:?FRONT_IMAGE_DIGEST is required}
+    image: ghcr.io/lumina-w/okroot-web@${FRONT_IMAGE_DIGEST:?FRONT_IMAGE_DIGEST is required}
     init: true
     restart: unless-stopped
 

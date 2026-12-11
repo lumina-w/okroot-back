@@ -13,12 +13,10 @@ workflows build, scan and push the backend and frontend images to GHCR and
 record immutable `sha256:` digests; the deploy scripts only pull images, run
 database operations and recreate containers.
 
-The image jobs (`cd.yml` → `api-publish` here, `cd-production.yml` →
-`docker-publish` in okroot-front) run on
+The image jobs (`cd.yml` → `api-publish` and `web-publish`) run on
 `ubuntu-latest`: the VPS never builds or pushes images and holds no write
-credential. Only the backend `deploy` job and `deploy-on-dispatch.yml` →
-`deploy` run on OKroot's own persistent runner on the shared VPS,
-`okroot-vps` (push to `stg`/`main` or a dispatch only, never
+credential. Only `cd.yml` → `deploy` runs on OKroot's own persistent runner
+on the shared VPS, `okroot-vps` (push to `stg`/`main` only, never
 `pull_request`). `ci.yml` → `api / production image` stays on
 `ubuntu-latest`: it runs for pull requests and must never reach that runner.
 
@@ -42,7 +40,7 @@ Configuration lives in repository variables and secrets (Settings → Secrets an
 variables → Actions), not in GitHub environments or organization secrets: on the
 Free plan neither reaches a private repository. Values that differ between
 staging and production carry a `_STG` or `_PROD` suffix, and the workflows pick
-the suffix from the branch (`stg` or `main`) or from the dispatch payload. The
+the suffix from the branch (`stg` or `main`). The
 suffix is chosen as a literal, so a missing `_PROD` value stays empty instead of
 falling back to the staging one.
 
@@ -67,24 +65,17 @@ Backend secrets:
 - `AUTOMERGE_APP_PRIVATE_KEY`: key of the `lumina-w-automerge` GitHub App,
   used by the auto-merge into `dev` and the `dev -> stg` promotion.
 
-Frontend variables:
+web variables (read by `cd.yml` → `web-verify` and `web-publish`; copy them
+from okroot-front before the first CD run with `web/`):
 
-- `DEPLOY_ENABLED_STG`, `DEPLOY_ENABLED_PROD`: same state as the backend.
 - `VITE_API_BASE_URL_STG`: `https://stg.okroot.co/api`.
 - `VITE_API_BASE_URL_PROD`: `https://app.okroot.co/api`.
 - `VITE_GOOGLE_CLIENT_ID_STG`, `VITE_GOOGLE_CLIENT_ID_PROD`: public Google
   OAuth web client ID, if enabled.
 
-Frontend secrets:
-
-- `OKROOT_BACK_DISPATCH_TOKEN`: fine-grained token allowed to send repository
-  dispatch events to `lumina-w/okroot-back`.
-- `GITLEAKS_LICENSE`, `CLAUDE_CODE_OAUTH_TOKEN`, `AUTOMERGE_APP_PRIVATE_KEY`:
-  same as the backend.
-
 Pushes to `stg` publish staging images. Pushes to `main` publish production
 images. Image publication still works while `DEPLOY_ENABLED_*` is `false`; the
-VPS deploy and the repository dispatch are skipped.
+VPS deploy is skipped.
 
 ## VPS prerequisites
 
@@ -298,8 +289,7 @@ expires 30 days after checkout even though Stripe keeps billing.
 
 OKroot has its own persistent self-hosted runner on the shared VPS, separate
 from TerraCore's `terracore-vps`: label `okroot-vps`, registered at the
-`lumina-w` organization level so both `okroot-back` and `okroot-front` can use
-it, running as its own systemd service and system user (`okroot-runner` in
+`lumina-w` organization level, running as its own systemd service and system user (`okroot-runner` in
 these examples). Hostinger drops inbound SSH from cloud IP ranges, so a
 GitHub-hosted runner never reaches the VPS; this runner only dials out to
 github.com and runs everything in place.
@@ -307,15 +297,14 @@ github.com and runs everything in place.
 Jobs on it:
 
 - `okroot-back` `cd.yml` → `deploy`.
-- `okroot-back` `deploy-on-dispatch.yml` → `deploy`.
 
-Image builds (`api-publish` here, `docker-publish` in okroot-front) never run here: they run on
+Image builds (`api-publish` and `web-publish`) never run here: they run on
 `ubuntu-latest`. The runner is registered with `--no-default-labels`, so its
 jobs use `runs-on: [okroot-vps]`, and it belongs to an `okroot` runner group
-that only admits `okroot-back` and `okroot-front`.
+that only admits `okroot-back`.
 
 The runner user is in the `docker` group, which is root-equivalent on the VPS.
-Use the `okroot-vps` label only on those push or dispatch jobs, never on
+Use the `okroot-vps` label only on that push job, never on
 `ci.yml` or any `pull_request` job.
 
 What the runner user needs:
@@ -355,16 +344,16 @@ What the runner user needs:
 4. **Pull the OKroot images, read-only and per job.** The deploy jobs log in
    to GHCR with their own `GITHUB_TOKEN` (`packages: read`) in a per-job
    `DOCKER_CONFIG` and log out at the end: no registry credential stays in
-   the runner user's home. Each package (`okroot-api`, `okroot-front`, and
-   `okroot-back` while a rollback to it is possible) must
+   the runner user's home. Each package (`okroot-api`, `okroot-web`, and
+   `okroot-back` and `okroot-front` while a rollback to them is possible) must
    grant read access to the `okroot-back` repository's Actions
    (Package settings → Manage Actions access). The image push uses the
-   `api-publish` job's `GITHUB_TOKEN` (`packages: write`) on
+   `api-publish` and `web-publish` jobs' `GITHUB_TOKEN` (`packages: write`) on
    `ubuntu-latest`, never on the VPS.
 
 ## Deployment flow
 
-For both repositories:
+For every component:
 
 1. Feature branches merge into `dev` through a pull request.
 2. `dev` promotes to `stg` through a pull request.
@@ -372,19 +361,19 @@ For both repositories:
 4. After staging validation, `stg` promotes to `main` through a pull request.
 5. GitHub builds, scans, and publishes production images from `main`.
 6. With `DEPLOY_ENABLED=true`, backend CD updates its digest and deploys in
-   place on the `okroot-vps` runner, and the frontend CD dispatches its digest
-   to the backend deployment workflow, which deploys it on the same runner.
+   place on the `okroot-vps` runner: `cd.yml` writes the digest of every image
+   it built (`API_IMAGE_DIGEST`, `FRONT_IMAGE_DIGEST`) and recreates the stack.
 
 No deployment command contains `docker compose build` or `docker build`.
 
 ## Rollback
 
-Frontend rollback is automatic after a failed internal health check. Manual
-frontend rollback:
+Manual web rollback (restores the previous digest if the internal health
+check fails):
 
 ```bash
 OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> \
-bash deploy/deploy-front.sh sha256:<previous-front-digest>
+bash deploy/deploy-front.sh sha256:<previous-okroot-web-digest>
 ```
 
 Backend rollback:
@@ -437,6 +426,11 @@ that run, on each stack:
    (`logs/<compose-project>-maintenance.log` and a new file under
    `/opt/backups/okroot/<compose-project>/postgres`).
 
-A front deploy dispatched before the first api CD run of a stack fails
-validation (`API_IMAGE_DIGEST` is missing) and leaves the running containers
-untouched; it passes once the api run has written the digest.
+The web app moved from okroot-front into `web/`, and its image from
+`okroot-front` to `okroot-web`; the Compose service keeps its name `front` and
+its variable `FRONT_IMAGE_DIGEST`. The first CD run after the import changes
+`web/`, so it builds both images and writes both digests before recreating
+the stack. From then on `FRONT_IMAGE_DIGEST` holds an `okroot-web` digest: a
+rollback to a digest published by okroot-front needs the image line of
+`deploy/docker-compose.prod.yml` at its previous value (revert the import),
+not only the old digest. okroot-front no longer dispatches deploys here.

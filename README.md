@@ -154,7 +154,7 @@ All variables load from a `.env` file in the project root (via `django-environ`)
 | `PRO_PRICE_USD` | Optional | Pro plan price in USD. Default `$4.99`. | `4.99` |
 | `PAYMENTS_SUCCESS_URL` / `PAYMENTS_CANCEL_URL` | Optional | Hosted-checkout return URLs. | `https://app.okroot.co/payments/...` |
 | `SECURE_SSL_REDIRECT` | Optional (prod) | Force HTTPS redirect. Defaults `True`; set `False` only behind a proxy that redirects itself. | `True` |
-| `FRONT_IMAGE_DIGEST` / `API_IMAGE_DIGEST` | **Prod** | Immutable GHCR digests of `okroot-front` and `okroot-api` consumed by Compose. Tags are not accepted. | `sha256:<64 hex>` |
+| `FRONT_IMAGE_DIGEST` / `API_IMAGE_DIGEST` | **Prod** | Immutable GHCR digests of `okroot-web` and `okroot-api` consumed by Compose. Tags are not accepted. | `sha256:<64 hex>` |
 
 ## API reference
 

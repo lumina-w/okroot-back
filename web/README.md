@@ -60,14 +60,13 @@ Grotesque (display) and Plus Jakarta Sans (body), self-hosted from
 ## Local setup
 
 ```bash
-git clone git@github.com:lumina-w/okroot-front.git
-cd okroot-front
+# from the repository root (web/ is a workspace package)
 pnpm install --frozen-lockfile
-cp .env.example .env.local       # point VITE_API_BASE_URL at your backend
-pnpm dev                         # http://localhost:5173/
+cp web/.env.example web/.env.local   # point VITE_API_BASE_URL at your backend
+pnpm --filter web run dev            # http://localhost:5173/
 ```
 
-Node 24 (`.nvmrc`), pnpm 11.10.0 (`packageManager`). `vite.config.ts` pins `base: "/"`, so every app route lives directly under `app.okroot.co`.
+Node 24 (root `.nvmrc`), pnpm 11.10.0 (root `packageManager`). `vite.config.ts` pins `base: "/"`, so every app route lives directly under `app.okroot.co`.
 
 The backend must be running and CORS-permissive to the dev origin.
 
@@ -219,21 +218,16 @@ MSW intercepts the network — `src/test/mocks/handlers.ts` is the default fixtu
 
 ### One-time setup
 
-1. Create `staging` and `production` GitHub environments.
-2. Set `VITE_API_BASE_URL` to `https://stg.okroot.co/api` in staging and `https://app.okroot.co/api` in production.
-3. Add `VITE_GOOGLE_CLIENT_ID`, `DEPLOY_ENABLED`, and the `OKROOT_BACK_DISPATCH_TOKEN` secret to each environment.
-4. Pushes to `stg` and `main` build, scan, and publish immutable GHCR images. When deployment is enabled, each workflow dispatches its digest to the matching isolated backend stack.
-
-The VPS runbook, including the first deployment and rollback, lives in
-[`okroot-back/docs/DEPLOYMENT.md`](https://github.com/lumina-w/okroot-back/blob/main/docs/DEPLOYMENT.md).
+The `VITE_API_BASE_URL_*` and `VITE_GOOGLE_CLIENT_ID_*` repository variables
+and the VPS runbook live in [`deploy/DEPLOYMENT.md`](/deploy/DEPLOYMENT.md).
 
 ### What's already in the repo
 
-- `Dockerfile` - reproducible pnpm build and Nginx runtime image.
+- `Dockerfile` - reproducible pnpm build and Nginx runtime image, built from the repository root (`docker build --file web/Dockerfile .`).
 - `nginx.conf` - root-level SPA fallback, legacy `/root/*` redirects, and cache rules for immutable assets, `index.html`, and the service worker.
 - `public/images/logo.png`, `logo-192.png`, `logo-512.png`, and favicon assets — official OKroot identity copied from the landing project.
-- `.github/workflows/ci.yml` — lint → typecheck → test → build, gating pull requests.
-- `.github/workflows/cd-production.yml` - staging and production verification, image scan, GHCR publish, and backend dispatch.
+- The root `.github/workflows/ci.yml` (`web / verify`, `web / production image`) gates pull requests that touch `web/`.
+- The root `.github/workflows/cd.yml` (`web-verify`, `web-publish`) verifies, scans and publishes `ghcr.io/lumina-w/okroot-web`, then deploys it with the api.
 
 ### CSP
 

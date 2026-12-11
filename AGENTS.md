@@ -18,8 +18,9 @@ this repo and win where they overlap.
 ## What this project is
 
 OKroot is a nutrition PWA backend (Django 5 + DRF + PostgreSQL) for users
-with celiac disease, diabetes, and/or lactose intolerance. This repo is
-the API only; frontend lives in `lumina-w/okroot-front`. The codebase is
+with celiac disease, diabetes, and/or lactose intolerance. This repo is the
+okroot monorepo: the API in `api/` and the web app in `web/` (imported from
+`lumina-w/okroot-front`, which has its own `web/AGENTS.md`). The codebase is
 proprietary (see `LICENSE`) — not open source.
 
 ## Stack
