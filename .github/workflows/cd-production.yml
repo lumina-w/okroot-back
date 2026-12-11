@@ -36,7 +36,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Read the Python version
         run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
       # Same stage and cache scope as ci.yml: dependencies come from the image.
@@ -81,7 +81,7 @@ jobs:
 
       # BuildKit with the GitHub Actions cache: a push that leaves the lockfile
       # alone reuses the dependency layers instead of reinstalling them.
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Read the Python version
         run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
 
