@@ -41,7 +41,7 @@ jobs:
         run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
       # Same stage and cache scope as ci.yml: dependencies come from the image.
       - name: Build the dev image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
@@ -101,7 +101,7 @@ jobs:
             type=raw,value=${{ github.ref_name }}-${{ github.sha }}
 
       - name: Build image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
@@ -126,7 +126,7 @@ jobs:
 
       - name: Push image
         id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
