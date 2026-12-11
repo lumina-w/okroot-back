@@ -62,7 +62,7 @@ Grotesque (display) and Plus Jakarta Sans (body), self-hosted from
 ```bash
 git clone git@github.com:lumina-w/okroot-front.git
 cd okroot-front
-pnpm install
+pnpm install --frozen-lockfile
 cp .env.example .env.local       # point VITE_API_BASE_URL at your backend
 pnpm dev                         # http://localhost:5173/
 ```
@@ -269,14 +269,7 @@ CORS_ALLOW_CREDENTIALS = False  # we use bearer tokens, not cookies
 
 ## Roadmap / known gaps
 
-Highlights:
-
-- Backend must exclude recipes containing a user's trigger ingredients from recommendations (frontend ready).
-- `ScanMacros` field names are assumed; confirm them with the backend serializer.
-- `ErrorBoundary` observability is console-only; wire Sentry or an alternative.
-- No end-to-end tests; most pages lack component-level render tests.
-- The native app (Android/iOS) has not been tested on a real device yet: camera and gallery in the scanner, Google and Apple sign-in, the Apple authorization code used for revocation, and offline sync inside the WebView.
-- The native app does not tell the user when signing in cancelled a pending account deletion (the API returns `account_reactivated`).
+Pending work lives in [docs/roadmap.md](docs/roadmap.md).
 
 ## License
 

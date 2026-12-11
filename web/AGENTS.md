@@ -7,6 +7,17 @@ lactose intolerance in LATAM, by Lúmina W).
 Keep changes minimal, typed, and consistent with the patterns below. UI copy is
 in Spanish (es-CO); code, comments, and docs are in English.
 
+## Lúmina W agent standard (mandatory)
+
+Every agent (Claude Code, Codex, Cursor, Copilot or any other), on anyone's
+machine or in CI, follows [`.agents/agent-standard.md`](.agents/agent-standard.md):
+the Lúmina W agent standard (branches, commits, verification, collision
+checks, PRs, merge limits, docs, developing inside the container). It is a
+byte-for-byte copy of `docs/agent-standard.md` in
+`lumina-w/engineering-standards` (`v0.16.1`): never edit it here; change it
+there and recopy it. This file and `CLAUDE.md` add only what is specific to
+this repo and win where they overlap.
+
 ## Commands
 
 This repo uses **pnpm** (Node ≥ 20). Docker and CI pin pnpm 9.12.0.
