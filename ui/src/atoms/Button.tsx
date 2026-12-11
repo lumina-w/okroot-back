@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { cn } from "@/shared/lib/utils";
+import { cn } from "../lib/cn";
 
 export type ButtonVariant = "primary" | "secondary" | "destructive";
 

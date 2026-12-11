@@ -1,5 +1,5 @@
 import { Bookmark, RotateCcw } from "lucide-react";
-import { Button } from "../atoms/Button";
+import { Button } from "@okroot/ui";
 import { getVerdictTheme } from "@/shared/lib/verdictTheme";
 import type { ScanResult } from "@/shared/types";
 

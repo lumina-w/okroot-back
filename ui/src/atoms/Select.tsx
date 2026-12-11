@@ -16,7 +16,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
-import { cn } from "@/shared/lib/utils";
+import { cn } from "../lib/cn";
 
 export interface SelectOption {
   value: string;

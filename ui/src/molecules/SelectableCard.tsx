@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { cn } from "@/shared/lib/utils";
+import { cn } from "../lib/cn";
 
 interface SelectableCardProps {
   selected: boolean;

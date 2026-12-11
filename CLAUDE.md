@@ -12,8 +12,10 @@ this file is specific to this repo and wins where they overlap.
 
 Root is a nutrition PWA backend built with Django + DRF + PostgreSQL.
 Target users: people with celiac disease, diabetes, and/or lactose intolerance.
-This repo is the okroot monorepo: the Django API in `api/` and the React + Vite web
-app in `web/` (imported from `lumina-w/okroot-front`; its own guide is `web/CLAUDE.md`).
+This repo is the okroot monorepo: the Django API in `api/`, the React + Vite web
+app in `web/` (imported from `lumina-w/okroot-front`; its own guide is `web/CLAUDE.md`)
+and the design system `@okroot/ui` in `ui/` (components and Tailwind theme, consumed
+by web as `workspace:^`, versioned but never published).
 
 ## Owner
 
@@ -298,9 +300,9 @@ any job that runs for `pull_request`. Setup: `deploy/DEPLOYMENT.md` → Deploy r
 
 <!-- shared-git-flow:end -->
 
-**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. A `changes` job decides which components the PR touched. When `api/` changed, every api job builds the `dev` stage of `api/Dockerfile` (with `PYTHON_VERSION` from `api/.python-version`) and runs inside it, with `api/` mounted; nothing installs on the runner. `api / lint` (`ruff check` + `ruff format --check`) runs first; `api / migrations` (`makemigrations --check --dry-run`) and `api / tests` (`manage.py test apps/` against a PostgreSQL 16 service) wait for it; `api / production image` builds the `runtime` stage after both. When `web/` changed, `web / verify` (lint, typecheck, Vitest, build on the runner with the workspace lockfile) and then `web / production image` (`web/Dockerfile` from the root) run. When `deploy/` changed, `deploy / scripts` checks the syntax of the deploy scripts and runs `deploy/tests/`. When a `package.json`, `lefthook.yml`, `scripts/` or `.nvmrc` changed, `workspace` installs the pnpm workspace from the frozen lockfile and checks that every root script is described and every Turborepo task resolves. `gate`, the only required check, needs every job and `gitleaks`, and fails when one failed or was cancelled.
+**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. A `changes` job decides which components the PR touched. When `api/` changed, every api job builds the `dev` stage of `api/Dockerfile` (with `PYTHON_VERSION` from `api/.python-version`) and runs inside it, with `api/` mounted; nothing installs on the runner. `api / lint` (`ruff check` + `ruff format --check`) runs first; `api / migrations` (`makemigrations --check --dry-run`) and `api / tests` (`manage.py test apps/` against a PostgreSQL 16 service) wait for it; `api / production image` builds the `runtime` stage after both. When `ui/` changed, `ui / verify` runs its lint, typecheck and Vitest. When `web/` or `ui/` changed (web builds `@okroot/ui` from source), `web / verify` (lint, typecheck, Vitest, build on the runner with the workspace lockfile) and then `web / production image` (`web/Dockerfile` from the root) run. When `deploy/` changed, `deploy / scripts` checks the syntax of the deploy scripts and runs `deploy/tests/`. When a `package.json`, `lefthook.yml`, `scripts/` or `.nvmrc` changed, `workspace` installs the pnpm workspace from the frozen lockfile and checks that every root script is described and every Turborepo task resolves. `gate`, the only required check, needs every job and `gitleaks`, and fails when one failed or was cancelled.
 
-**CD and releases.** `cd.yml` runs on push to `stg` and `main`: it builds and pushes `ghcr.io/lumina-w/okroot-api` only when `api/` changed and `ghcr.io/lumina-w/okroot-web` only when `web/` (or the lockfile) changed, and redeploys the VPS stack when any of them or `deploy/` changed. `release.yml` versions each component on its own (`api-vX.Y.Z-rc.N` on `stg`, `api-vX.Y.Z` on `main`, `api/CHANGELOG.md`, `[project] version` of `api/pyproject.toml`, `docs/versions.json`).
+**CD and releases.** `cd.yml` runs on push to `stg` and `main`: it builds and pushes `ghcr.io/lumina-w/okroot-api` only when `api/` changed and `ghcr.io/lumina-w/okroot-web` only when `web/`, `ui/` or the lockfile changed, and redeploys the VPS stack when any of them or `deploy/` changed. `release.yml` versions each component on its own (`api-vX.Y.Z-rc.N` on `stg`, `api-vX.Y.Z` on `main`, `api/CHANGELOG.md`, `[project] version` of `api/pyproject.toml`, `docs/versions.json`).
 
 ### Issue labels
 

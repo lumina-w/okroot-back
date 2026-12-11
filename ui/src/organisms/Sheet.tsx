@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { cn } from "@/shared/lib/utils";
+import { cn } from "../lib/cn";
 
 interface SheetProps {
   open: boolean;

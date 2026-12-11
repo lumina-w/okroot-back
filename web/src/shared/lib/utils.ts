@@ -1,11 +1,6 @@
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
-
 import type { User } from "@/shared/types";
 
-export function cn(...inputs: ClassValue[]): string {
-  return twMerge(clsx(inputs));
-}
+export { cn } from "@okroot/ui";
 
 export function getConditionsFromUser(user: User | null | undefined): string[] {
   if (!user) return [];

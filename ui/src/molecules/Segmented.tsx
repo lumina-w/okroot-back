@@ -1,4 +1,4 @@
-import { cn } from "@/shared/lib/utils";
+import { cn } from "../lib/cn";
 
 interface SegmentedOption<T extends string> {
   value: T;

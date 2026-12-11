@@ -13,9 +13,12 @@ RUN corepack enable && corepack prepare pnpm@11.10.0 --activate
 # component out of the context.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY web/package.json web/
+COPY ui/package.json ui/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter web --store-dir /pnpm/store
+    pnpm install --frozen-lockfile --filter "web..." --store-dir /pnpm/store
 
+# web builds the design system from source (@okroot/ui is a workspace package).
+COPY ui/ ui/
 COPY web/ web/
 WORKDIR /app/web
 

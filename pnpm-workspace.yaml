@@ -3,6 +3,7 @@
 packages:
   - api
   - web
+  - ui
 
 minimumReleaseAge: 1440
 

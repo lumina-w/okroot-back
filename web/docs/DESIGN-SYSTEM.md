@@ -173,7 +173,7 @@ Iconos por superficie: Escáner `ScanLine` · Diario `BookOpen` · Recetas `Chef
 
 ## 8. Componentes
 
-Cada entrada indica el componente de `src/shared/ui` (o feature) que lo implementa.
+Cada entrada indica el componente que lo implementa. Los componentes viven en el paquete `@okroot/ui` (`ui/src/` en la raíz del monorepo), salvo `BackButton`, `BottomNav`, `VerdictCard` y `MealAccordion`, que siguen en `web/src/shared/ui` porque dependen del router, del estado o de tipos de la app; las pantallas importan todos desde `@/shared/ui`.
 
 ### Button (`shared/ui/Button.tsx`)
 - **Tamaños:** `md` = alto 52 (acciones en línea), `lg` = alto 56 (CTA de pantalla).

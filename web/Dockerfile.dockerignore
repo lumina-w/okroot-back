@@ -1,9 +1,13 @@
 # Read by BuildKit for web/Dockerfile, whose context is the repository root.
+# web needs its own folder and the ui package it builds from source.
 *
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !web/
+!ui/
+ui/node_modules
+ui/coverage
 web/node_modules
 web/.pnpm-store
 web/dist
