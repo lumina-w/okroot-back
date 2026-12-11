@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="${OKROOT_REPO_PATH:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
-COMPOSE="$REPO/docker-compose.prod.yml"
+REPO="${OKROOT_REPO_PATH:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+DEPLOY_DIR="$REPO/deploy"
+COMPOSE="$DEPLOY_DIR/docker-compose.prod.yml"
 ENV_FILE="${OKROOT_ENV_FILE:-$REPO/.env}"
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "Missing environment file: $ENV_FILE" >&2
@@ -18,13 +19,26 @@ HEALTH_RETRIES=30
 HEALTH_INTERVAL=5
 
 FIRST_DEPLOY=0
+DRY_RUN=0
 for arg in "$@"; do
   case "$arg" in
     --first-deploy) FIRST_DEPLOY=1 ;;
+    --dry-run) DRY_RUN=1 ;;
+    *) echo "Usage: $0 [--first-deploy] [--dry-run]" >&2; exit 1 ;;
   esac
 done
 
 compose=(docker compose --project-name "$PROJECT_NAME" --env-file "$ENV_FILE" -f "$COMPOSE")
+
+# Checks the configuration and the compose file without pulling, backing up
+# or restarting anything: the check to run on the VPS after the layout changes.
+if [[ "$DRY_RUN" == "1" ]]; then
+  OKROOT_ENV_FILE="$ENV_FILE" COMPOSE_PROJECT_NAME="$PROJECT_NAME" \
+    bash "$DEPLOY_DIR/validate-production.sh"
+  "${compose[@]}" config --quiet
+  echo "Dry run OK: $COMPOSE with $ENV_FILE (project $PROJECT_NAME)."
+  exit 0
+fi
 
 if [[ "$FIRST_DEPLOY" == "0" ]] && [[ -z "$("${compose[@]}" ps -q web)" ]]; then
   FIRST_DEPLOY=1
@@ -34,14 +48,14 @@ cd "$REPO"
 
 echo "[0/5] Validating deployment configuration"
 OKROOT_ENV_FILE="$ENV_FILE" COMPOSE_PROJECT_NAME="$PROJECT_NAME" \
-  bash "$REPO/ops/validate-production.sh"
+  bash "$DEPLOY_DIR/validate-production.sh"
 
 echo "[1/5] Pulling immutable images"
 "${compose[@]}" pull db web front nginx
 
 if [[ "$FIRST_DEPLOY" == "0" ]]; then
   echo "[2/5] Backing up PostgreSQL"
-  OKROOT_ENV_FILE="$ENV_FILE" COMPOSE_PROJECT_NAME="$PROJECT_NAME" bash "$REPO/ops/backup-pg.sh"
+  OKROOT_ENV_FILE="$ENV_FILE" COMPOSE_PROJECT_NAME="$PROJECT_NAME" bash "$DEPLOY_DIR/backup-pg.sh"
 else
   echo "[2/5] First deploy, backup skipped"
 fi

@@ -2,9 +2,10 @@
 set -euo pipefail
 
 NEW_DIGEST="${1:-}"
-REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+DEPLOY_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
 ENV_FILE="${OKROOT_ENV_FILE:-$REPO_DIR/.env}"
-COMPOSE_FILE="$REPO_DIR/docker-compose.prod.yml"
+COMPOSE_FILE="$DEPLOY_DIR/docker-compose.prod.yml"
 
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "Missing environment file: $ENV_FILE" >&2
@@ -23,17 +24,17 @@ if [[ ! "$NEW_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
 fi
 
 OLD_DIGEST="$(sed -n 's/^FRONT_IMAGE_DIGEST=//p' "$ENV_FILE" | tail -n 1)"
-OKROOT_ENV_FILE="$ENV_FILE" bash "$REPO_DIR/ops/set-image-digest.sh" front "$NEW_DIGEST"
+OKROOT_ENV_FILE="$ENV_FILE" bash "$DEPLOY_DIR/set-image-digest.sh" front "$NEW_DIGEST"
 
 # Initialize or replace the digest before validating the full production
 # configuration. A first deploy may start with an unset or placeholder value.
 OKROOT_ENV_FILE="$ENV_FILE" COMPOSE_PROJECT_NAME="$PROJECT_NAME" \
-  bash "$REPO_DIR/ops/validate-production.sh"
+  bash "$DEPLOY_DIR/validate-production.sh"
 
 rollback() {
   if [[ "$OLD_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     echo "Frontend health check failed; restoring previous digest." >&2
-    OKROOT_ENV_FILE="$ENV_FILE" bash "$REPO_DIR/ops/set-image-digest.sh" front "$OLD_DIGEST"
+    OKROOT_ENV_FILE="$ENV_FILE" bash "$DEPLOY_DIR/set-image-digest.sh" front "$OLD_DIGEST"
     "${compose[@]}" pull front
     "${compose[@]}" up -d --no-deps front
   fi

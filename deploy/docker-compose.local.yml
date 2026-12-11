@@ -1,16 +1,18 @@
 # docker-compose.local.yml — Root API stack, run locally against the same
-# images used in prod/stg (runtime stage of Dockerfile + Dockerfile.nginx + nginx).
+# images used in prod/stg (runtime stage of api/Dockerfile + deploy/Dockerfile.nginx
+# + nginx). Run it from the repository root:
+# `docker compose -f deploy/docker-compose.local.yml up --build`.
 #
 # This is for validating the production Docker image and the nginx layer
 # on a dev machine, not for day-to-day work: that is `make up` (compose.yml,
 # the dev stage plus PostgreSQL).
 #
 # The web service still runs config.settings.production (baked into
-# the runtime stage of Dockerfile), so SECURE_SSL_REDIRECT must be forced to False here:
+# the runtime stage of api/Dockerfile), so SECURE_SSL_REDIRECT must be forced to False here:
 # nginx.local.conf serves plain HTTP with no TLS, and production.py
 # defaults SECURE_SSL_REDIRECT to True, which redirects every request to
 # https and loops forever behind a proxy that never sends "https" (see
-# the comment in nginx/nginx.local.conf). ALLOWED_HOSTS is relaxed the
+# the comment in deploy/nginx/nginx.local.conf). ALLOWED_HOSTS is relaxed the
 # same way so the container answers on localhost without extra setup.
 
 networks:
@@ -42,18 +44,19 @@ services:
 
   web:
     build:
-      context: .
+      context: ..
+      dockerfile: api/Dockerfile
       target: runtime
       args:
-        # Run with PYTHON_VERSION=$(cat .python-version) exported.
-        PYTHON_VERSION: ${PYTHON_VERSION:?set PYTHON_VERSION from .python-version}
+        # Run with PYTHON_VERSION=$(cat api/.python-version) exported.
+        PYTHON_VERSION: ${PYTHON_VERSION:?set PYTHON_VERSION from api/.python-version}
     container_name: okroot-web-local
     restart: unless-stopped
     env_file:
-      - .env
+      - ../.env
     environment:
       # Overrides that make config.settings.production usable behind
-      # nginx.local.conf's plain-HTTP proxy — see file header.
+      # nginx.local.conf's plain-HTTP proxy (see the file header).
       SECURE_SSL_REDIRECT: "False"
       ALLOWED_HOSTS: "localhost,127.0.0.1,web,okroot-back-api-docs.localhost"
       DATABASE_URL: "postgres://okroot:okroot@db:5432/okroot_local"
@@ -71,8 +74,8 @@ services:
 
   nginx:
     build:
-      context: .
-      dockerfile: Dockerfile.nginx
+      context: ..
+      dockerfile: deploy/Dockerfile.nginx
     container_name: okroot-nginx-local
     restart: unless-stopped
     ports:

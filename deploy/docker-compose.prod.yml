@@ -15,9 +15,10 @@ services:
       retries: 10
 
   web:
-    image: ghcr.io/lumina-w/okroot-back@${BACK_IMAGE_DIGEST:?BACK_IMAGE_DIGEST is required}
+    image: ghcr.io/lumina-w/okroot-api@${API_IMAGE_DIGEST:?API_IMAGE_DIGEST is required}
     init: true
-    env_file: ${OKROOT_ENV_FILE:-.env}
+    # Relative paths resolve from deploy/; the env file sits at the checkout root.
+    env_file: ${OKROOT_ENV_FILE:-../.env}
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.production
     depends_on:

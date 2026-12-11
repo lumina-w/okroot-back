@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+DEPLOY_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
 ENV_FILE="${OKROOT_ENV_FILE:-$REPO_DIR/.env}"
-COMPOSE_FILE="$REPO_DIR/docker-compose.prod.yml"
+COMPOSE_FILE="$DEPLOY_DIR/docker-compose.prod.yml"
 
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "ERROR: production env file not found: $ENV_FILE" >&2
@@ -24,7 +25,7 @@ required=(
   OKROOT_DEPLOYMENT_ENV
   OKROOT_EDGE_ALIAS
   FRONT_IMAGE_DIGEST
-  BACK_IMAGE_DIGEST
+  API_IMAGE_DIGEST
 )
 
 for name in "${required[@]}"; do
@@ -81,7 +82,7 @@ if ! grep -Eq "^CORS_ALLOWED_ORIGINS=([^,]+,)*https://${domain//./\\.}(,[^,]+)*$
   exit 1
 fi
 
-for name in FRONT_IMAGE_DIGEST BACK_IMAGE_DIGEST; do
+for name in FRONT_IMAGE_DIGEST API_IMAGE_DIGEST; do
   value="$(sed -n "s/^${name}=//p" "$ENV_FILE" | tail -n 1)"
   if [[ ! "$value" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     echo "ERROR: $name must be an immutable sha256 digest" >&2

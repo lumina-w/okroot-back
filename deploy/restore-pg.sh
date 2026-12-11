@@ -2,11 +2,12 @@
 set -euo pipefail
 
 BACKUP_FILE="${1:-}"
-REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+DEPLOY_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
 ENV_FILE="${OKROOT_ENV_FILE:-$REPO_DIR/.env}"
 env_value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
 PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$(env_value COMPOSE_PROJECT_NAME)}"
-compose=(docker compose --project-name "$PROJECT_NAME" --env-file "$ENV_FILE" -f "$REPO_DIR/docker-compose.prod.yml")
+compose=(docker compose --project-name "$PROJECT_NAME" --env-file "$ENV_FILE" -f "$DEPLOY_DIR/docker-compose.prod.yml")
 
 if [[ -z "$BACKUP_FILE" || ! -f "$BACKUP_FILE" ]]; then
   echo "Usage: $0 <backup-file.sql.gz>" >&2

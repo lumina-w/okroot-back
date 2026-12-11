@@ -2,7 +2,8 @@
 set -euo pipefail
 umask 077
 
-REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+DEPLOY_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
 ENV_FILE="${OKROOT_ENV_FILE:-$REPO_DIR/.env}"
 env_value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
 PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$(env_value COMPOSE_PROJECT_NAME)}"
@@ -11,7 +12,7 @@ BACKUP_DIR="${OKROOT_BACKUP_DIR:-/opt/backups/okroot/$PROJECT_NAME/postgres}"
 RECIPIENT_FILE="${OKROOT_BACKUP_AGE_RECIPIENT_FILE:-/etc/lumina-w-backups/age-backups.pub}"
 RETAIN_DAILY=7
 RETAIN_WEEKLY=28
-compose=(docker compose --project-name "$PROJECT_NAME" --env-file "$ENV_FILE" -f "$REPO_DIR/docker-compose.prod.yml")
+compose=(docker compose --project-name "$PROJECT_NAME" --env-file "$ENV_FILE" -f "$DEPLOY_DIR/docker-compose.prod.yml")
 
 if [[ ! -s "$RECIPIENT_FILE" ]]; then
   echo "ERROR: age recipient file not found: $RECIPIENT_FILE (refusing to write an unencrypted dump)" >&2

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests ops/backup-pg.sh with stub docker and age binaries on PATH.
+# Tests deploy/backup-pg.sh with stub docker and age binaries on PATH.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -25,7 +25,7 @@ echo "age1stubrecipient" > "$WORK/recipient.pub"
 
 run_backup() {
   PATH="$WORK/bin:$PATH" OKROOT_ENV_FILE="$WORK/.env" \
-    OKROOT_BACKUP_DIR="$WORK/backups" "$@" bash "$ROOT/ops/backup-pg.sh"
+    OKROOT_BACKUP_DIR="$WORK/backups" "$@" bash "$ROOT/deploy/backup-pg.sh"
 }
 
 fail() { echo "FAIL: $*" >&2; exit 1; }

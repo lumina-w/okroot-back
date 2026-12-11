@@ -3,13 +3,14 @@ set -euo pipefail
 
 target="${1:-}"
 digest="${2:-}"
-REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+DEPLOY_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
 ENV_FILE="${OKROOT_ENV_FILE:-$REPO_DIR/.env}"
 
 case "$target" in
-  back) name="BACK_IMAGE_DIGEST" ;;
+  api) name="API_IMAGE_DIGEST" ;;
   front) name="FRONT_IMAGE_DIGEST" ;;
-  *) echo "Usage: $0 <back|front> <sha256-digest>" >&2; exit 1 ;;
+  *) echo "Usage: $0 <api|front> <sha256-digest>" >&2; exit 1 ;;
 esac
 
 if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then

@@ -4,17 +4,17 @@ set -euo pipefail
 BACKUP_SCHEDULE="0 2 * * *"
 SUBSCRIPTION_SCHEDULE="15 2 * * *"
 PURGE_SCHEDULE="30 2 * * *"
-MARKER="# okroot-maintenance managed by ops/install-cron.sh"
-OPS_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_DIR="$(cd "$OPS_DIR/.." && pwd)"
+MARKER="# okroot-maintenance managed by deploy/install-cron.sh"
+DEPLOY_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
 ENV_FILE="${OKROOT_ENV_FILE:-$REPO_DIR/.env}"
 env_value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
 PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$(env_value COMPOSE_PROJECT_NAME)}"
 LOG_DIR="${OKROOT_LOG_DIR:-$REPO_DIR/logs}"
 LOG_FILE="$LOG_DIR/${PROJECT_NAME}-maintenance.log"
-BACKUP_SCRIPT="$OPS_DIR/backup-pg.sh"
-SUBSCRIPTION_SCRIPT="$OPS_DIR/expire-subscriptions.sh"
-PURGE_SCRIPT="$OPS_DIR/purge-deleted-accounts.sh"
+BACKUP_SCRIPT="$DEPLOY_DIR/backup-pg.sh"
+SUBSCRIPTION_SCRIPT="$DEPLOY_DIR/expire-subscriptions.sh"
+PURGE_SCRIPT="$DEPLOY_DIR/purge-deleted-accounts.sh"
 CRONTAB_CMD="${CRONTAB_CMD:-crontab}"
 
 mode="${1:-install}"
@@ -24,7 +24,9 @@ if [[ "$mode" != "install" && "$mode" != "--dry-run" && "$mode" != "--remove" ]]
 fi
 
 current="$($CRONTAB_CMD -l 2>/dev/null || true)"
-filtered="$(printf '%s' "$current" | grep -vE '^# okroot-(backup|maintenance) managed by ops/install-cron\.sh$' | grep -vE 'ops/(backup-pg|expire-subscriptions|purge-deleted-accounts)\.sh' || true)"
+# Also drops the lines of the ops/ layout, so reinstalling after the move to
+# deploy/ replaces them instead of leaving jobs that call missing scripts.
+filtered="$(printf '%s' "$current" | grep -vE '^# okroot-(backup|maintenance) managed by (ops|deploy)/install-cron\.sh$' | grep -vE '(ops|deploy)/(backup-pg|expire-subscriptions|purge-deleted-accounts)\.sh' || true)"
 
 if [[ "$mode" == "--remove" ]]; then
   new_crontab="$filtered"
