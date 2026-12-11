@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
-# okroot-back image.
+# okroot api image. Built with the repository root as context
+# (`docker build --file api/Dockerfile .`); api/Dockerfile.dockerignore keeps
+# every other folder out of it.
 # Stages (container dependencies standard, engineering-standards):
 #   deps     production dependencies from uv.lock, nothing else
 #   dev      deps plus the dev dependency group and uv; local, CI lint, tests
@@ -9,7 +11,7 @@
 # reuses the dependency layers; only a pyproject.toml or uv.lock change
 # reinstalls them.
 #
-# PYTHON_VERSION comes from .python-version (Compose and CI pass it). Base
+# PYTHON_VERSION comes from api/.python-version (Compose and CI pass it). Base
 # images are pinned by digest; the deps stage fails when the pinned Python
 # image does not match PYTHON_VERSION, so a version bump also needs a new
 # digest.
@@ -25,7 +27,7 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
 WORKDIR /build
-COPY pyproject.toml uv.lock .python-version ./
+COPY api/pyproject.toml api/uv.lock api/.python-version ./
 RUN --mount=from=uv,source=/uv,target=/bin/uv \
     --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
@@ -40,11 +42,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 # Compose and CI bind-mount the checkout over this copy; it only makes the
 # image usable on its own. The virtualenv stays in /opt/venv, outside the mount.
-COPY . .
+COPY api/ .
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
 FROM deps AS build
-COPY . .
+COPY api/ .
 RUN SECRET_KEY=collectstatic-build-only \
     ALLOWED_HOSTS=localhost \
     DATABASE_URL=sqlite:////tmp/collectstatic.sqlite3 \
