@@ -116,6 +116,10 @@ non-staff 403). No `/v1/` prefix because the API itself is unversioned.
 Swagger/ReDoc assets come from `drf-spectacular-sidecar` (no CDN) and the two
 UI pages send `API_DOCS_CONTENT_SECURITY_POLICY` (`config/api_docs.py`).
 `/internal/` routes are dropped from the schema by a preprocessing hook.
+The committed contract is `api/openapi.yaml`: regenerate it with
+`pnpm run api:openapi` after changing an endpoint or serializer, or the
+drift test in `apps/users/tests/test_api_docs.py` fails. `apps/users/schema.py`
+documents `ActiveAccountJWTAuthentication` as the bearer JWT scheme.
 
 ### Migrations
 
@@ -130,7 +134,7 @@ UI pages send `API_DOCS_CONTENT_SECURITY_POLICY` (`config/api_docs.py`).
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `make test` (`python manage.py test apps/` in the `dev` image) before any important commit (581 tests today)
+- Run `make test` (`python manage.py test apps/` in the `dev` image) before any important commit (583 tests today)
 
 ### Linting and formatting
 
@@ -313,7 +317,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Task done criteria
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
-- `make test` (`python manage.py test apps/`, 581 tests as of this writing) passing
+- `make test` (`python manage.py test apps/`, 583 tests as of this writing) passing
 - If models changed: a generated, descriptively-named migration committed alongside,
   and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,

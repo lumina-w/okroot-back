@@ -1,7 +1,9 @@
 import re
 
+from django.conf import settings
 from django.test import TestCase
 from drf_spectacular.generators import SchemaGenerator
+from drf_spectacular.renderers import OpenApiYamlRenderer
 from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -105,6 +107,25 @@ class SchemaContentTests(TestCase):
     def test_schema_does_not_document_its_own_endpoint(self):
         schema = SchemaGenerator().get_schema(request=None, public=True)
         self.assertNotIn(SCHEMA_URL, schema["paths"])
+
+    def test_protected_endpoints_document_the_bearer_jwt(self):
+        schema = SchemaGenerator().get_schema(request=None, public=True)
+        self.assertEqual(
+            schema["components"]["securitySchemes"]["jwtAuth"],
+            {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+        )
+        me = schema["paths"]["/api/auth/me/"]["get"]
+        self.assertIn({"jwtAuth": []}, me["security"])
+
+    def test_committed_openapi_file_is_current(self):
+        schema = SchemaGenerator().get_schema(request=None, public=True)
+        generated = OpenApiYamlRenderer().render(schema, renderer_context={})
+        committed = (settings.BASE_DIR / "openapi.yaml").read_bytes()
+        self.assertEqual(
+            committed.decode(),
+            generated.decode(),
+            "api/openapi.yaml is out of date: run `pnpm run api:openapi`.",
+        )
 
     def test_hook_drops_internal_endpoints(self):
         endpoints = [

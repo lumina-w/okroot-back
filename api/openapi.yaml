@@ -24,6 +24,7 @@ paths:
               $ref: '#/components/schemas/AppleAuth'
         required: true
       security:
+      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -68,6 +69,8 @@ paths:
             schema:
               $ref: '#/components/schemas/ChangePassword'
         required: true
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -106,6 +109,7 @@ paths:
               $ref: '#/components/schemas/EmailConfirmation'
         required: true
       security:
+      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -138,6 +142,8 @@ paths:
             schema:
               $ref: '#/components/schemas/DeleteAccount'
         required: true
+      security:
+      - jwtAuth: []
       responses:
         '202':
           content:
@@ -188,6 +194,7 @@ paths:
               $ref: '#/components/schemas/GoogleAuth'
         required: true
       security:
+      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -233,6 +240,7 @@ paths:
               $ref: '#/components/schemas/Login'
         required: true
       security:
+      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -271,6 +279,8 @@ paths:
             schema:
               $ref: '#/components/schemas/Logout'
         required: true
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -290,6 +300,8 @@ paths:
       summary: Get current user profile
       tags:
       - auth
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -321,6 +333,8 @@ paths:
             schema:
               $ref: '#/components/schemas/Onboarding'
         required: true
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -359,6 +373,7 @@ paths:
               $ref: '#/components/schemas/PasswordResetRequest'
         required: true
       security:
+      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -392,6 +407,7 @@ paths:
               $ref: '#/components/schemas/PasswordResetConfirm'
         required: true
       security:
+      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -423,6 +439,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedProfileUpdate'
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -488,6 +506,7 @@ paths:
               $ref: '#/components/schemas/Register'
         required: true
       security:
+      - jwtAuth: []
       - {}
       responses:
         '201':
@@ -520,6 +539,8 @@ paths:
             schema:
               $ref: '#/components/schemas/SetPassword'
         required: true
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -551,6 +572,8 @@ paths:
       summary: List current user triggers
       tags:
       - auth
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -575,6 +598,8 @@ paths:
             schema:
               $ref: '#/components/schemas/UserTrigger'
         required: true
+      security:
+      - jwtAuth: []
       responses:
         '201':
           content:
@@ -600,6 +625,8 @@ paths:
         required: true
       tags:
       - auth
+      security:
+      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -615,6 +642,8 @@ paths:
       summary: Get or create day log for a date
       tags:
       - diary
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -638,6 +667,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/MealEntryWrite'
+      security:
+      - jwtAuth: []
       responses:
         '201':
           content:
@@ -651,6 +682,8 @@ paths:
       summary: Get or create day log for a date
       tags:
       - diary
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -674,6 +707,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/MealEntryWrite'
+      security:
+      - jwtAuth: []
       responses:
         '201':
           content:
@@ -698,6 +733,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/MealEntryWrite'
+      security:
+      - jwtAuth: []
       responses:
         '201':
           content:
@@ -717,6 +754,8 @@ paths:
         required: true
       tags:
       - diary
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -746,6 +785,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedMealEntryWrite'
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -764,6 +805,8 @@ paths:
         required: true
       tags:
       - diary
+      security:
+      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -773,6 +816,8 @@ paths:
       summary: Get daily health log for a date
       tags:
       - diary
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -796,6 +841,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/DailyHealthLog'
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -815,6 +862,8 @@ paths:
       summary: Get last 7 days health logs
       tags:
       - diary
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -828,6 +877,8 @@ paths:
       summary: Get last 7 days diary summary
       tags:
       - diary
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -841,6 +892,8 @@ paths:
       summary: Weekly glycemic load (diabetic users only)
       tags:
       - insights
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -860,6 +913,8 @@ paths:
       summary: Shopping list from favorite recipes
       tags:
       - insights
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -873,6 +928,8 @@ paths:
       summary: Current and longest logging streak
       tags:
       - insights
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -886,6 +943,8 @@ paths:
       summary: Get today's water log
       tags:
       - insights
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -909,6 +968,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedWaterLog'
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -924,6 +985,8 @@ paths:
       summary: Weekly nutrition summary for current user
       tags:
       - insights
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -936,6 +999,8 @@ paths:
       operationId: market_list
       tags:
       - market
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -950,6 +1015,8 @@ paths:
       operationId: market_base_retrieve
       tags:
       - market
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -973,6 +1040,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/MarketItemWrite'
+      security:
+      - jwtAuth: []
       responses:
         '201':
           content:
@@ -1002,6 +1071,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/MarketItemWrite'
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1030,6 +1101,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedMarketItemWrite'
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1047,6 +1120,8 @@ paths:
         required: true
       tags:
       - market
+      security:
+      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -1055,6 +1130,8 @@ paths:
       operationId: market_regenerate_create
       tags:
       - market
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1082,6 +1159,8 @@ paths:
             schema:
               $ref: '#/components/schemas/CheckoutRequest'
         required: true
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1107,6 +1186,8 @@ paths:
       summary: Get current user's subscription
       tags:
       - payments
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1184,6 +1265,8 @@ paths:
           pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
       tags:
       - recipes
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1205,6 +1288,8 @@ paths:
         required: true
       tags:
       - recipes
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1235,6 +1320,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/RecipeFavoriteCreate'
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1259,6 +1346,8 @@ paths:
         required: true
       tags:
       - recipes
+      security:
+      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -1311,6 +1400,8 @@ paths:
           type: string
       tags:
       - recipes
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1324,6 +1415,8 @@ paths:
       summary: Get shopping list from favorites and recent diary entries
       tags:
       - recipes
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1340,6 +1433,8 @@ paths:
       summary: List the user's persisted shopping-list items
       tags:
       - recipes
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1367,6 +1462,8 @@ paths:
             schema:
               $ref: '#/components/schemas/ShoppingListItemCreate'
         required: true
+      security:
+      - jwtAuth: []
       responses:
         '201':
           content:
@@ -1400,6 +1497,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedShoppingListItemUpdate'
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1421,6 +1520,8 @@ paths:
         required: true
       tags:
       - recipes
+      security:
+      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -1442,6 +1543,8 @@ paths:
             schema:
               $ref: '#/components/schemas/ScanEntryCreate'
         required: true
+      security:
+      - jwtAuth: []
       responses:
         '201':
           content:
@@ -1455,6 +1558,8 @@ paths:
       summary: List current user's scan history
       tags:
       - scanner
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1476,6 +1581,8 @@ paths:
         required: true
       tags:
       - scanner
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1498,6 +1605,8 @@ paths:
         required: true
       tags:
       - scanner
+      security:
+      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -1530,6 +1639,8 @@ paths:
             schema:
               $ref: '#/components/schemas/BatchSyncRequest'
         required: true
+      security:
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -2255,9 +2366,8 @@ components:
           maxLength: 20
         estimated_calories:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         protein_g:
           type: string
@@ -2432,9 +2542,8 @@ components:
           maxLength: 20
         estimated_calories:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         protein_g:
           type: string
@@ -2527,9 +2636,8 @@ components:
           type: boolean
         rotation_index:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         bought:
           type: boolean
     PatchedWaterLog:
@@ -2544,9 +2652,8 @@ components:
           readOnly: true
         glasses:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         goal_reached:
           type: boolean
           readOnly: true
@@ -3071,9 +3178,8 @@ components:
           type: boolean
         rotation_index:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         bought:
           type: boolean
         idempotency_key:
@@ -3118,9 +3224,8 @@ components:
           type: boolean
         rotation_index:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         bought:
           type: boolean
         idempotency_key:
@@ -3438,9 +3543,8 @@ components:
           nullable: true
         age:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         activity_level:
           $ref: '#/components/schemas/ActivityLevelEnum'
@@ -3565,9 +3669,8 @@ components:
           readOnly: true
         glasses:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         goal_reached:
           type: boolean
           readOnly: true
@@ -3772,3 +3875,8 @@ components:
       - days_on_target_calories
       - days_on_target_protein
       - skin_alert
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
