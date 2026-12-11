@@ -71,40 +71,4 @@ antes del deploy. No las definas en Preview: stg no tiene base de datos.
 
 ## Pendientes
 
-- **Fuente única de verdad para recetas (`okroot-back` + `okroot-page`):**
-  - Reemplazar los `.md` locales (`src/content/recetas/*.md`) consumiendo en **build-time** (`astro build` en [content.config.ts](src/content.config.ts)) el endpoint público de solo lectura de `okroot-back` (`GET /api/recipes/public/`).
-  - Todas las recetas deben estar libres de gluten, lactosa y azúcar añadida.
-  - **App (`okroot-front`):** filtra las recetas según la condición del usuario (`is_celiaca`, `is_diabetica`, `is_lactosa`).
-  - **Landing (`okroot-page`):** muestra las recetas agrupadas únicamente por tipo (`Desayuno`, `Almuerzo`, `Cena`, `Snack`, `Postre`, `Bebida`), sin filtrar por condición.
-- Mockups de recetas / dashboard usan datos de muestra (marcados con `TODO`).
-- Textos legales (`src/pages/privacidad.astro`, `terminos.astro`,
-  `habeas-data.astro`, `cookies.astro`) son preliminares.
-- Update `supabase/leads.sql` to match the live `public.leads` schema. On
-  2026-11-08 the migration `wavival_quote_leads` (source: wavival.dev,
-  `supabase/migrations/20261108120000_wavival_quote_leads.sql`) was applied
-  to the shared Supabase project `db-luminaw-terracore-okroot-pages`, so the
-  copy in this repo no longer describes the real table. What changed:
-  - `leads_product_check` now accepts `'terracore'`, `'okroot'`, `'luminaw'`
-    and `'wavival'`.
-  - The `leads_product_email_key` constraint (UNIQUE on `product, email`) was
-    replaced by the partial unique index `leads_product_email_unique_idx` on
-    `(product, email) where product <> 'wavival'`. Nothing changes for this
-    product: a repeated email still returns 409 from the Postgres error code
-    `23505`.
-  - New columns: `services text[]`, `country text` (check: ISO-2 code),
-    `geo_country text`, `budget_range text`, `currency text` (check: `COP` or
-    `USD`), `how_found text`, `preferred_channel text`, `timeline text`,
-    `status text not null default 'new'` (check: `new`, `contacted`,
-    `qualified`, `proposal`, `won`, `lost`), `contacted_at timestamptz`,
-    `notes text`.
-  - New indexes: `leads_product_created_at_idx` and `leads_product_status_idx`.
-  - RLS stays enabled with no policies, and the grants to `anon` and
-    `authenticated` stay revoked.
-  - Pending: rewrite `supabase/leads.sql` so it reflects the real schema. The
-    file is byte-identical in terracore-page, okroot-page and luminaw-page, so
-    update the three copies in the same task. No change to the form or API
-    code.
-
-### Pendiente: catálogo central de producto
-
-- Consumir en ejecución precios, planes, límites y funcionalidades públicas de OKroot desde la API central para reflejar cambios sin redesplegar. Definir caché, vencimiento, recuperación ante caídas y comprobación de que la oferta coincide con el checkout; no publicar funciones aún no disponibles.
+Pending work lives in [docs/roadmap.md](docs/roadmap.md).
