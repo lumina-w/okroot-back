@@ -31,7 +31,7 @@ Pending work on this repository. Each item says what is missing and who it depen
 Product-wide items: owner decisions and business work that span the OKroot repositories. The founder's decisions are kept in `luminaw-os-back`, `docs/products/okroot/`.
 
 - [ ] **Single Pro price across back, app and landing**: decide currency and an annual plan. Today only USD 4.99 monthly through Stripe exists, in this API and in the app. Touches okroot-back, okroot-front and okroot-page. Depends on: the owner (decision D2, status #2).
-- [ ] **Activate the deploy**: the `okroot-vps` runner, the `DEPLOY_ENABLED_STG`/`DEPLOY_ENABLED_PROD` variables and the other repository variables, secrets and DNS (`.github/workflows/cd-production.yml`, `deploy/DEPLOYMENT.md`). Phase 3 is done in code, but the VPS activation is not verified. Also in okroot-front. Depends on: the owner.
+- [ ] **Activate the deploy**: the `okroot-vps` runner, the `DEPLOY_ENABLED_STG`/`DEPLOY_ENABLED_PROD` variables and the other repository variables, secrets and DNS (`.github/workflows/cd.yml`, `deploy/DEPLOYMENT.md`). Phase 3 is done in code, but the VPS activation is not verified. Also in okroot-front. Depends on: the owner.
 
 ## Product work
 
@@ -66,7 +66,7 @@ Read from the workflows on `dev`; secret values, variables and branch protection
 - **Variables**: this repository reads `OKROOT_REPO_PATH_*`, `OKROOT_ENV_FILE_*`, `COMPOSE_PROJECT_NAME_*` and `DEPLOY_ENABLED_*`; okroot-front reads `VITE_API_BASE_URL_*`, `VITE_GOOGLE_CLIENT_ID_*` and its own `DEPLOY_ENABLED_*`. **Name collision**: `DEPLOY_ENABLED_STG` and `DEPLOY_ENABLED_PROD` exist in both repositories; the owner checks that the values match before the import, or they are renamed per component.
 - **Environments**: `staging` and `production` here and in okroot-front; `Preview` and `Production` (Vercel) in okroot-page; none in okroot-docs.
 - **Rulesets**: this repository has two branch rulesets, `Bracnh` (active) and `Branch` (disabled), both with only deletion and non-fast-forward rules; okroot-front and okroot-page have `Branch`. No ruleset requires checks; if branch protection does (not readable with the agent token), the owner switches it to `gate` right before the restructure merges.
-- **Images**: `cd-production.yml` publishes `ghcr.io/${{ github.repository }}`, so the rename alone would change the image name, and `docker-compose.prod.yml` pins `ghcr.io/lumina-w/okroot-back` and `ghcr.io/lumina-w/okroot-front`. The restructure sets explicit `okroot-api` and `okroot-web` names.
+- **Images**: `cd.yml` publishes the explicit `ghcr.io/lumina-w/okroot-api`, so the rename does not change it; `deploy/docker-compose.prod.yml` still pins `ghcr.io/lumina-w/okroot-front` until `web/` is imported as `okroot-web`.
 - **Deploy**: runner `okroot-vps`; okroot-front triggers `deploy-on-dispatch.yml` here with a `repository_dispatch`; both go away with the unified `cd.yml`.
 - **Toolchain**: this repository is on `uv` with `[project] version` `0.0.0`; okroot-front is on pnpm 9.12.0 and Node 20, okroot-page on npm and Node 22; okroot-docs is Markdown only.
 - **References to the repository names** outside OKroot: lumina-w/agents (`README.md`, `AGENTS.md`, `ROADMAP.md`), engineering-standards (`rules/environments.json`, `rules/repo-metadata.json`, `.github/repo-sync.config.yml`, `docs/claude-git-flow.md`, `docs/shared-workflows.md`, the internal product integration docs, two shared workflows and the contract tests), lumina-w/.github `AGENTS.md`, and the `.claude/shared-git-flow.md` copies. They are updated once, after the rename.
@@ -74,7 +74,7 @@ Read from the workflows on `dev`; secret values, variables and branch protection
 ### Steps
 
 - [ ] **Toolchain of the repositories to import**: Node 24 and pnpm 11 in okroot-front and okroot-page.
-- [ ] **Restructure this repository** in one pull request: `git mv` to `api/` and `deploy/`, a `ci.yml` with `gate`, the unified `cd.yml`, the release flow with `api-v*` tags. Depends on: the preconditions, and the owner switching the required check to `gate`.
+- [ ] **Land the restructure**: the move to `api/` and `deploy/`, `ci.yml` with `gate`, the unified `cd.yml` and `release.yml` with `api-v*` tags are on the migration branch `chore/monorepo-prep`. Left: the owner switches the required check `ci / gate` to `gate` on `dev`, `stg` and `main` right before the merge, then runs the per-stack checklist of `deploy/DEPLOYMENT.md`, Moving to the monorepo layout. Depends on: the preconditions and the owner.
 - [ ] **Rename** to `lumina-w/okroot`, then update the references above. Depends on: the owner.
 - [ ] **Workspace root**, **import `web/`**, **create `ui/`**, **import `page/` and `docs/`**, **retire** the imported repositories, as the standard describes.
 
@@ -109,22 +109,20 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 ### 4. Pull request flow into `dev`
 
 - [ ] **`validate-pr-base` caller**: its `types` lack `auto_merge_enabled` (line 7). Add it.
-- [ ] **Product CI `ci / gate`**: `ci.yml` is a local copy (jobs `Lint (ruff)`, `Check migrations`, `Tests`, `Build production image` plus the local reusable `product-ci.yml` gate) instead of calling `shared-ci-django.yml`. Replace it with the shared caller (`test-image-target: dev`).
+- [ ] **Product CI through the shared workflows**: `ci.yml` runs local copies of the api jobs (`api / lint`, `api / migrations`, `api / tests`, `api / production image`) under the monorepo `gate` instead of calling `shared-ci-django.yml`. Replace them with the shared caller (`test-image-target: dev`, `working-directory: api`).
 - [ ] **`gitleaks` on every PR and push**: it runs only inside `ci.yml`, on `pull_request`. Add a push trigger.
 - [ ] **Claude Code Review skips bots and passes on human PRs**: it fails on every PR the automerge App touched (human PR `docs/product-catalog-roadmap`, run `47956477841`, "non-human actor: lumina-w-automerge"; agent PR #192; promotion PR #191). Fix in `lumina-w/agents` (allowed bots) or the caller.
 
 ### 5. Promotion and release
 
 - [ ] **Promotion actually merges**: the last runs failed (`47946935919`, `48169795933` on 2026-12-08: "Not every check is green", Claude Code Review); PR #191 is open since 2026-12-07. Unblock the review check.
-- [ ] **Release flow** (`release.yml` calling `shared-release-flow.yml`, rc on `stg`, final on `main`): no `release.yml`, no tags or releases. Add the caller (adoption v1.12.0).
-- [ ] **`images` job (`shared-release-image-tags.yml`)**: missing (adoption v1.13.0); the repository publishes `ghcr.io/lumina-w/okroot-back`.
 - [ ] **`stg`/`main` workflows current**: `stg` pins `engineering-standards@v0.26.0`, `main` pins `lumina-w/agents/...@v4`.
 
 ### 6. Delivery
 
-- [ ] **CD through `shared-cd-docker-publish.yml`**: the build, Trivy (`CRITICAL,HIGH` with `.trivyignore`), push by digest and deploy work (stg run `47687099080`), but as a local copy in `cd-production.yml`.
+- [ ] **CD through `shared-cd-docker-publish.yml`**: the build, Trivy (`CRITICAL,HIGH` with `.trivyignore`), push by digest and deploy work (stg run `47687099080`), but as a local copy in `cd.yml`.
 - [ ] **Health endpoint**: `/api/health/` (`config/urls.py` line 26); the standard path is `/api/v1/health`.
-- [ ] **CD does not rerun tests**: the `verify` job in `cd-production.yml` reruns lint, migrations and tests (inside the dev image) on every `stg`/`main` push.
+- [ ] **CD does not rerun tests**: the `api-verify` job in `cd.yml` reruns lint, migrations and tests (inside the dev image) on every `stg`/`main` push.
 
 ### 8. AI agents
 
@@ -134,7 +132,7 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 - [ ] **Registry hostnames**: `.env.example` has `ALLOWED_HOSTS=localhost,127.0.0.1` and `DATABASE_URL=...@localhost:5432`; the standard is `api.okroot.localhost` and `db.okroot.localhost:55420`, never bare localhost.
 - [ ] **API under `/api/v1`**: routes are `api/auth/`, `api/scanner/`... (`config/urls.py`); the registry's production URL is `https://app.okroot.co/api/v1`.
-- [ ] **`openapi.yaml` committed, drift check, oasdiff**: the committed file is `schema.yml`, served at `/api/schema/` (not `/api/v1/schema/`); no CI regeneration and no oasdiff.
+- [ ] **`openapi.yaml` committed, drift check, oasdiff**: the committed file is `api/openapi.yaml`, served at `/api/schema/` (not `/api/v1/schema/`); no CI regeneration and no oasdiff.
 - [ ] **`.env.example` documented**: docs_check reports 9 undocumented keys (`ACCESS_TOKEN_LIFETIME`, `POSTGRES_*`, `OKROOT_EDGE_*`...).
 
 ### Documentation standard

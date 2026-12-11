@@ -13,12 +13,13 @@ workflows build, scan and push the backend and frontend images to GHCR and
 record immutable `sha256:` digests; the deploy scripts only pull images, run
 database operations and recreate containers.
 
-The `docker-publish` job of both `cd-production.yml` workflows runs on
+The image jobs (`cd.yml` → `api-publish` here, `cd-production.yml` →
+`docker-publish` in okroot-front) run on
 `ubuntu-latest`: the VPS never builds or pushes images and holds no write
 credential. Only the backend `deploy` job and `deploy-on-dispatch.yml` →
 `deploy` run on OKroot's own persistent runner on the shared VPS,
 `okroot-vps` (push to `stg`/`main` or a dispatch only, never
-`pull_request`). `ci.yml` → `docker-build` stays on
+`pull_request`). `ci.yml` → `api / production image` stays on
 `ubuntu-latest`: it runs for pull requests and must never reach that runner.
 
 ## Architecture
@@ -133,14 +134,14 @@ Set real values in each untracked `.env`. At minimum, verify:
   `capacitor://localhost` and `https://localhost` for the native app.
 - For account deletion with Apple: `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`
   are set, so purged accounts get their Apple grant revoked. Re-run
-  `ops/install-cron.sh` once so the purge job is installed.
+  `deploy/install-cron.sh` once so the purge job is installed.
 - For the native app: `GOOGLE_NATIVE_CLIENT_IDS`, `APPLE_CLIENT_IDS`,
   `APPLE_TEAM_ID` and `ANDROID_SHA256_CERT_FINGERPRINTS` are set. The last two
   feed `/.well-known/apple-app-site-association` and
   `/.well-known/assetlinks.json`, which answer 404 until configured. Check both
   with `curl -i https://app.okroot.co/.well-known/assetlinks.json`.
 - `DATABASE_URL` uses host `db` and matches the three `POSTGRES_` values.
-- `FRONT_IMAGE_DIGEST` and `BACK_IMAGE_DIGEST` are published 64-character
+- `FRONT_IMAGE_DIGEST` and `API_IMAGE_DIGEST` are published 64-character
   `sha256:` digests, never mutable tags.
 - Auth email and payment URLs use the matching app hostname.
 - Provider, SMTP, storage, payment, and AI credentials are correct for that
@@ -154,10 +155,10 @@ Validate each environment without starting or building anything:
 
 ```bash
 cd /opt/okroot/staging/app
-OKROOT_ENV_FILE=/opt/okroot/staging/app/.env bash ops/validate-production.sh
+OKROOT_ENV_FILE=/opt/okroot/staging/app/.env bash deploy/validate-production.sh
 
 cd /opt/okroot/production/app
-OKROOT_ENV_FILE=/opt/okroot/production/app/.env bash ops/validate-production.sh
+OKROOT_ENV_FILE=/opt/okroot/production/app/.env bash deploy/validate-production.sh
 ```
 
 ## Host Nginx and TLS
@@ -228,7 +229,7 @@ Deploy staging first:
 cd /opt/okroot/staging/app
 OKROOT_ENV_FILE=/opt/okroot/staging/app/.env \
 COMPOSE_PROJECT_NAME=okroot-staging \
-bash deploy.sh --first-deploy
+bash deploy/deploy.sh --first-deploy
 ```
 
 After staging verification, deploy production:
@@ -237,11 +238,11 @@ After staging verification, deploy production:
 cd /opt/okroot/production/app
 OKROOT_ENV_FILE=/opt/okroot/production/app/.env \
 COMPOSE_PROJECT_NAME=okroot-production \
-bash deploy.sh --first-deploy
+bash deploy/deploy.sh --first-deploy
 
 OKROOT_ENV_FILE=/opt/okroot/production/app/.env \
 COMPOSE_PROJECT_NAME=okroot-production \
-bash ops/install-cron.sh
+bash deploy/install-cron.sh
 ```
 
 The first deployment skips backup because no database container exists. Every
@@ -254,11 +255,11 @@ explicitly required.
 ```bash
 docker compose --project-name okroot-staging \
   --env-file /opt/okroot/staging/app/.env \
-  -f /opt/okroot/staging/app/docker-compose.prod.yml ps
+  -f /opt/okroot/staging/app/deploy/docker-compose.prod.yml ps
 
 docker compose --project-name okroot-production \
   --env-file /opt/okroot/production/app/.env \
-  -f /opt/okroot/production/app/docker-compose.prod.yml ps
+  -f /opt/okroot/production/app/deploy/docker-compose.prod.yml ps
 
 curl -fsS https://stg.okroot.co/
 curl -fsS https://stg.okroot.co/api/health/
@@ -305,10 +306,10 @@ github.com and runs everything in place.
 
 Jobs on it:
 
-- `okroot-back` `cd-production.yml` → `deploy`.
+- `okroot-back` `cd.yml` → `deploy`.
 - `okroot-back` `deploy-on-dispatch.yml` → `deploy`.
 
-Image builds (`docker-publish` in both repos) never run here: they run on
+Image builds (`api-publish` here, `docker-publish` in okroot-front) never run here: they run on
 `ubuntu-latest`. The runner is registered with `--no-default-labels`, so its
 jobs use `runs-on: [okroot-vps]`, and it belongs to an `okroot` runner group
 that only admits `okroot-back` and `okroot-front`.
@@ -324,11 +325,11 @@ What the runner user needs:
 
 2. **Write access to both checkouts and their `.env`.** The backend `deploy`
    job runs `git fetch` and `git reset --hard <sha>` in
-   `OKROOT_REPO_PATH_*`, rewrites the digest with `ops/set-image-digest.sh`
-   and runs `deploy.sh`. The checkout's `origin` must be fetchable by this
+   `OKROOT_REPO_PATH_*`, rewrites the digest with `deploy/set-image-digest.sh`
+   and runs `deploy/deploy.sh`. The checkout's `origin` must be fetchable by this
    user, and Git must trust the directory if another user owns it
    (`git config --global --add safe.directory <path>` as the runner user).
-   `ops/set-image-digest.sh` rewrites the `.env` in place, so it keeps its
+   `deploy/set-image-digest.sh` rewrites the `.env` in place, so it keeps its
    owner, mode and ACL. Run `setfacl` after any `chmod`, never before:
    `chmod` resets the ACL mask.
 
@@ -343,8 +344,8 @@ What the runner user needs:
    done
    ```
 
-3. **Write access to the backup directory.** `deploy.sh` backs up PostgreSQL
-   before migrating (`ops/backup-pg.sh`, under `/opt/backups/okroot/`). The
+3. **Write access to the backup directory.** `deploy/deploy.sh` backs up PostgreSQL
+   before migrating (`deploy/backup-pg.sh`, under `/opt/backups/okroot/`). The
    dump is encrypted with `age` to the public key in
    `/etc/lumina-w-backups/age-backups.pub` (`OKROOT_BACKUP_AGE_RECIPIENT_FILE`),
    so `age` and that file must exist on the server; without them the script
@@ -354,10 +355,11 @@ What the runner user needs:
 4. **Pull the OKroot images, read-only and per job.** The deploy jobs log in
    to GHCR with their own `GITHUB_TOKEN` (`packages: read`) in a per-job
    `DOCKER_CONFIG` and log out at the end: no registry credential stays in
-   the runner user's home. Each package (`okroot-back`, `okroot-front`) must
+   the runner user's home. Each package (`okroot-api`, `okroot-front`, and
+   `okroot-back` while a rollback to it is possible) must
    grant read access to the `okroot-back` repository's Actions
    (Package settings → Manage Actions access). The image push uses the
-   `docker-publish` job's `GITHUB_TOKEN` (`packages: write`) on
+   `api-publish` job's `GITHUB_TOKEN` (`packages: write`) on
    `ubuntu-latest`, never on the VPS.
 
 ## Deployment flow
@@ -382,16 +384,16 @@ frontend rollback:
 
 ```bash
 OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> \
-bash ops/deploy-front.sh sha256:<previous-front-digest>
+bash deploy/deploy-front.sh sha256:<previous-front-digest>
 ```
 
 Backend rollback:
 
 ```bash
 OKROOT_ENV_FILE=<environment-file> \
-bash ops/set-image-digest.sh back sha256:<previous-back-digest>
+bash deploy/set-image-digest.sh api sha256:<previous-api-digest>
 
-OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> bash deploy.sh
+OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> bash deploy/deploy.sh
 ```
 
 Migrations are not automatically reversed. Restore a matching backup only
@@ -399,7 +401,7 @@ after reviewing the migration and accepting that newer data will be replaced:
 
 ```bash
 OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> \
-bash ops/restore-pg.sh <decrypted-backup>.sql.gz
+bash deploy/restore-pg.sh <decrypted-backup>.sql.gz
 ```
 
 Backups are `<backup>.sql.gz.age`. Copy one off the server, decrypt it with the
@@ -408,12 +410,33 @@ and bring the `.sql.gz` back for the restore; the script refuses an `.age` file.
 
 ## Maintenance
 
-`ops/install-cron.sh` installs daily PostgreSQL backup at 02:00 server time and
+`deploy/install-cron.sh` installs daily PostgreSQL backup at 02:00 server time and
 `expire_subscriptions` at 02:15 and `purge_deleted_accounts` (accounts past
 the deletion grace period) at 02:30. Logs use
 `logs/<compose-project>-maintenance.log`. Backups default to
 `/opt/backups/okroot/<compose-project>/postgres`, encrypted with `age`, retain seven daily copies,
 and retain weekly copies for 28 days.
 
-Use `bash ops/install-cron.sh --dry-run` to inspect entries and
-`bash ops/install-cron.sh --remove` to remove them.
+Use `bash deploy/install-cron.sh --dry-run` to inspect entries and
+`bash deploy/install-cron.sh --remove` to remove them.
+
+## Moving to the monorepo layout
+
+The deploy files moved from the repository root and `ops/` to `deploy/`, and
+the api image from `okroot-back` (`BACK_IMAGE_DIGEST`) to `okroot-api`
+(`API_IMAGE_DIGEST`). The first CD run of each stack after the move builds
+the api and writes `API_IMAGE_DIGEST`; `BACK_IMAGE_DIGEST` stays in the
+`.env`, so a rollback to the previous layout still finds its digest. After
+that run, on each stack:
+
+1. Reinstall the cron, which replaces the `ops/` lines:
+   `OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> bash deploy/install-cron.sh`.
+2. Check the configuration without touching the stack:
+   `OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> bash deploy/deploy.sh --dry-run`.
+3. The next morning, check that the nightly backup ran
+   (`logs/<compose-project>-maintenance.log` and a new file under
+   `/opt/backups/okroot/<compose-project>/postgres`).
+
+A front deploy dispatched before the first api CD run of a stack fails
+validation (`API_IMAGE_DIGEST` is missing) and leaves the running containers
+untouched; it passes once the api run has written the digest.

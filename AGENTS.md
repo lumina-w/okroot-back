@@ -123,12 +123,12 @@ migrations — investigate drift.
 
 ## Files NOT to touch without an explicit instruction
 
-- `apps/*/migrations/*.py` already committed — never edit. Generate a
+- `api/apps/*/migrations/*.py` already committed: never edit. Generate a
   new migration if you need a schema change.
-- `config/settings/production.py` — production hardening lives here. Do
+- `api/config/settings/production.py`: production hardening lives here. Do
   not lower SSL/HSTS settings, drop `SECURE_PROXY_SSL_HEADER`, or relax
   CORS without explicit ask.
-- `docker-compose.prod.yml`, `Dockerfile`, and `nginx/nginx.prod.conf`
+- `deploy/docker-compose.prod.yml`, `api/Dockerfile`, and `deploy/nginx/nginx.prod.conf`
   are the authoritative staging and production deployment files. Images are
   built in CI; the VPS only pulls immutable GHCR digests. Host Nginx terminates
   TLS and proxies the isolated Compose projects on loopback ports.

@@ -33,7 +33,10 @@ The codebase is proprietary (see `LICENSE`); not open source.
 
 ## Project structure
 
-All apps live inside `apps/`. Never create apps at the root level.
+The Django project is the `api/` component of the okroot monorepo; every
+path in this file under `apps/` and `config/` is relative to `api/`.
+`deploy/` holds what the VPS runs (compose files, nginx, deploy, backup and
+cron scripts). All apps live inside `apps/`. Never create apps at the root level.
 
 ```
 apps/
@@ -132,7 +135,7 @@ UI pages send `API_DOCS_CONTENT_SECURITY_POLICY` (`config/api_docs.py`).
 ### Linting and formatting
 
 - Tool: **Ruff** (replaces black + isort + flake8)
-- Config in `pyproject.toml` (`[tool.ruff]`)
+- Config in `api/pyproject.toml` (`[tool.ruff]`)
 - `make lint` — check
 - `make format` — apply formatting
 - `make lint-fix` — auto-fix what it can
@@ -269,13 +272,13 @@ for checks that need the same runner).
 ## Deploy runner: persistent `[okroot-vps]`, deploy only
 
 The VPS only runs staging and production: it pulls images by digest and never builds or pushes
-anything. `cd-production.yml` → `docker-publish` builds, scans and pushes on `ubuntu-latest`.
-Only `cd-production.yml` → `deploy` and `deploy-on-dispatch.yml` → `deploy` run on OKroot's own
+anything. `cd.yml` → `api-publish` builds, scans and pushes `okroot-api` on `ubuntu-latest`.
+Only `cd.yml` → `deploy` and `deploy-on-dispatch.yml` → `deploy` run on OKroot's own
 persistent runner on the shared VPS (`okroot-vps`, org level, `--no-default-labels`, separate from
 TerraCore's `terracore-vps`). These jobs have `contents: read` and `packages: read` only, log in to
 GHCR with the job's `GITHUB_TOKEN` in a per-job `DOCKER_CONFIG` and log out at the end, so no registry
 credential persists on the VPS. The runner only dials out to github.com and deploys in place
-(`deploy.sh`, `ops/deploy-front.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
+(`deploy/deploy.sh`, `deploy/deploy-front.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
 is root-equivalent on the VPS: keep that label on those push/dispatch jobs only, never on `ci.yml` or
 any job that runs for `pull_request`. Setup: `deploy/DEPLOYMENT.md` → Deploy runner.
 
@@ -289,7 +292,9 @@ any job that runs for `pull_request`. Setup: `deploy/DEPLOYMENT.md` → Deploy r
 
 <!-- shared-git-flow:end -->
 
-**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. Every job builds the `dev` stage of `Dockerfile` (with `PYTHON_VERSION` from `.python-version`) and runs inside it; nothing installs on the runner. `Lint (ruff)` (`ruff check` + `ruff format --check`, plus `ops/tests/backup-pg.test.sh`) runs first; `Check migrations` (`makemigrations --check --dry-run`) and `Tests` (`manage.py test apps/` against a PostgreSQL 16 service) wait for it; `Build production image` builds the `runtime` stage after both. The `gate` job requires all four.
+**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. A `changes` job decides which components the PR touched. When `api/` changed, every api job builds the `dev` stage of `api/Dockerfile` (with `PYTHON_VERSION` from `api/.python-version`) and runs inside it, with `api/` mounted; nothing installs on the runner. `api / lint` (`ruff check` + `ruff format --check`) runs first; `api / migrations` (`makemigrations --check --dry-run`) and `api / tests` (`manage.py test apps/` against a PostgreSQL 16 service) wait for it; `api / production image` builds the `runtime` stage after both. When `deploy/` changed, `deploy / scripts` checks the syntax of the deploy scripts and runs `deploy/tests/`. `gate`, the only required check, needs every job and `gitleaks`, and fails when one failed or was cancelled.
+
+**CD and releases.** `cd.yml` runs on push to `stg` and `main`: it builds and pushes `ghcr.io/lumina-w/okroot-api` only when `api/` changed, and redeploys the VPS stack when `api/` or `deploy/` changed. `release.yml` versions each component on its own (`api-vX.Y.Z-rc.N` on `stg`, `api-vX.Y.Z` on `main`, `api/CHANGELOG.md`, `[project] version` of `api/pyproject.toml`, `docs/versions.json`).
 
 ### Issue labels
 
@@ -319,7 +324,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 - Do NOT use `django-rest-auth` or `dj-rest-auth`
 - Do NOT put frontend code, HTML, or templates anywhere
 - Do NOT use `pip`, `pipenv` or `poetry`, and do not install anything on the host. Declare a
-  dependency in `pyproject.toml` (`[project] dependencies` for runtime, the `dev` dependency
+  dependency in `api/pyproject.toml` (`[project] dependencies` for runtime, the `dev` dependency
   group for tooling), run `make lock` to refresh the hashed `uv.lock`, then `make up` to rebuild
 - Do NOT create migrations manually — always use `makemigrations`
 - Do NOT modify `AUTH_USER_MODEL` after the initial migration
@@ -347,20 +352,20 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Deployment target
 
 - Platform: Hostinger VPS with Docker Compose. CI builds and scans the separate
-  `okroot-front` and `okroot-back` images, pushes immutable digests to GHCR, and
+  `okroot-front` and `okroot-api` images, pushes immutable digests to GHCR, and
   the VPS only pulls them. No application image is built on the VPS.
 - Environment variables live in the untracked VPS `.env` file, never in code.
 - Deploy: pull both application images, back up PostgreSQL, run `migrate
   --noinput` and `createcachetable`, then recreate the Compose services.
 - Health check: `GET /api/health/` (plain Django view, no DB, no DRF auth or
-  throttling). Used by `deploy.sh`, and both Compose files.
+  throttling). Used by `deploy/deploy.sh`, and both Compose files.
 - Production trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`) behind
   Nginx, and uses `DatabaseCache` (the `django_cache` table) so DRF
   throttle counters are shared across Gunicorn workers.
 - Static files: WhiteNoise (`CompressedManifestStaticFilesStorage`).
 - Runbook: `deploy/DEPLOYMENT.md`. Staging and production use isolated Compose
-  projects behind host Nginx. `ops/validate-production.sh` must pass before any
-  deploy; `ops/deploy-front.sh` restores the previous frontend digest if the
+  projects behind host Nginx. `deploy/validate-production.sh` must pass before any
+  deploy; `deploy/deploy-front.sh` restores the previous frontend digest if the
   internal health check fails.
 
 ## Offline-first sync

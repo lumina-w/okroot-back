@@ -77,7 +77,7 @@ git clone https://github.com/lumina-w/okroot-back.git
 cd okroot-back
 ```
 
-Dependencies are declared in `pyproject.toml` and locked with hashes in `uv.lock`. They install only when the `dev` image of `Dockerfile` builds. After changing a dependency, run `make lock` and then `make up`.
+Dependencies are declared in `api/pyproject.toml` and locked with hashes in `api/uv.lock`. They install only when the `dev` image of `api/Dockerfile` builds. After changing a dependency, run `make lock` and then `make up`.
 
 ### 2. Configure environment
 
@@ -104,7 +104,7 @@ This builds the `dev` image and starts the API (Django `runserver` with the sour
 
 Interactive Swagger UI (staff only, log in at `/admin/` first): **http://localhost:8002/api/docs/**
 
-To try the production image behind Nginx instead, use `docker-compose.local.yml` (see its header).
+To try the production image behind Nginx instead, use `deploy/docker-compose.local.yml` (see its header).
 
 Django admin: **http://okroot-back-api-docs.localhost:8008/admin/**
 
@@ -152,7 +152,7 @@ All variables load from a `.env` file in the project root (via `django-environ`)
 | `PRO_PRICE_USD` | Optional | Pro plan price in USD. Default `$4.99`. | `4.99` |
 | `PAYMENTS_SUCCESS_URL` / `PAYMENTS_CANCEL_URL` | Optional | Hosted-checkout return URLs. | `https://app.okroot.co/payments/...` |
 | `SECURE_SSL_REDIRECT` | Optional (prod) | Force HTTPS redirect. Defaults `True`; set `False` only behind a proxy that redirects itself. | `True` |
-| `FRONT_IMAGE_DIGEST` / `BACK_IMAGE_DIGEST` | **Prod** | Immutable GHCR digests consumed by Compose. Tags are not accepted. | `sha256:<64 hex>` |
+| `FRONT_IMAGE_DIGEST` / `API_IMAGE_DIGEST` | **Prod** | Immutable GHCR digests of `okroot-front` and `okroot-api` consumed by Compose. Tags are not accepted. | `sha256:<64 hex>` |
 
 ## API reference
 
@@ -334,42 +334,43 @@ Configuration lives in `pyproject.toml` (`[tool.ruff]`). Migrations are excluded
 
 ```
 okroot-back/
-├── apps/
-│   ├── users/        # Custom email user, JWT auth, profile, onboarding, triggers
-│   ├── scanner/      # Anthropic food-label analysis + verdicts + monthly quota
-│   ├── diary/        # DayLog, MealEntry, DailyHealthLog, week summary
-│   ├── recipes/      # Curated library, favorites, shopping list, availability
-│   ├── insights/     # Weekly summary, streak, glycemic, water
-│   ├── market/       # Weekly market from a base-food catalog
-│   ├── payments/     # Subscriptions, Stripe, webhooks, quota
-│   └── sync/         # Offline-first batch sync + idempotency audit log
-├── config/
-│   ├── settings/
-│   │   ├── base.py         # Shared settings
-│   │   ├── development.py  # DEBUG=True, SQLite fallback, throttles off
-│   │   └── production.py   # Strict: HSTS, proxy SSL header, DB cache, secure cookies
-│   ├── middleware.py       # ContentSecurityPolicyMiddleware
-│   ├── urls.py             # OKroot router (mounts apps + OpenAPI views)
-│   └── wsgi.py
-├── api/docs/
-│   ├── API.md              # Full public endpoint contract
-│   └── roadmap.md          # Pending work on this repository
-├── deploy/
-│   └── DEPLOYMENT.md       # VPS setup, operations and rollback runbook
+├── api/                    # The api component: the Django project
+│   ├── apps/
+│   │   ├── users/        # Custom email user, JWT auth, profile, onboarding, triggers
+│   │   ├── scanner/      # Anthropic food-label analysis + verdicts + monthly quota
+│   │   ├── diary/        # DayLog, MealEntry, DailyHealthLog, week summary
+│   │   ├── recipes/      # Curated library, favorites, shopping list, availability
+│   │   ├── insights/     # Weekly summary, streak, glycemic, water
+│   │   ├── market/       # Weekly market from a base-food catalog
+│   │   ├── payments/     # Subscriptions, Stripe, webhooks, quota
+│   │   └── sync/         # Offline-first batch sync + idempotency audit log
+│   ├── config/
+│   │   ├── settings/     # base.py, development.py, production.py
+│   │   ├── middleware.py # ContentSecurityPolicyMiddleware
+│   │   ├── urls.py       # OKroot router (mounts apps + OpenAPI views)
+│   │   └── wsgi.py
+│   ├── docs/
+│   │   ├── API.md        # Full public endpoint contract
+│   │   └── roadmap.md    # Pending work on this repository
+│   ├── Dockerfile        # Stages deps/dev/build/runtime; built from the repo root
+│   ├── CHANGELOG.md      # api releases, written by the release workflow
+│   ├── manage.py
+│   ├── openapi.yaml      # Generated OpenAPI 3 schema
+│   ├── pyproject.toml    # Dependencies, Ruff and project config; api version
+│   └── uv.lock           # Hashed lockfile; `make lock` refreshes it
+├── deploy/               # Everything the VPS runs
+│   ├── DEPLOYMENT.md     # VPS setup, operations and rollback runbook
+│   ├── deploy.sh         # Pull-only VPS deployment entry point (--dry-run checks only)
+│   ├── docker-compose.prod.yml   # PostgreSQL, API, frontend and reverse proxy
+│   ├── docker-compose.local.yml  # The production images locally, behind nginx
+│   ├── nginx/            # Reverse proxy configuration
+│   ├── *.sh              # Backup, restore, cron, digest and validation scripts
+│   └── tests/            # Tests of the deploy scripts
 ├── .env.example
-├── CLAUDE.md               # Architecture + conventions for AI assistants
-├── AGENTS.md               # Quick reference for AI agents
-├── Dockerfile              # Stages deps/dev/build/runtime; CI publishes runtime
-├── compose.yml             # Local dev: api (dev stage) + PostgreSQL 16
-├── Makefile                # Every local command, run in Docker
-├── docker-compose.prod.yml # PostgreSQL, API, frontend and reverse proxy
-├── deploy.sh               # Pull-only VPS deployment entry point
-├── nginx/                  # TLS reverse proxy configuration
-├── ops/                    # PostgreSQL backup and restore scripts
-├── manage.py
-├── pyproject.toml          # Dependencies, Ruff and project config
-├── uv.lock                 # Hashed lockfile; `make lock` refreshes it
-└── schema.yml              # Generated OpenAPI 3 schema
+├── CLAUDE.md             # Architecture + conventions for AI assistants
+├── AGENTS.md             # Quick reference for AI agents
+├── compose.yml           # Local dev: api (dev stage) + PostgreSQL 16
+└── Makefile              # Every local command, run in Docker
 ```
 
 ### Per-app layout (mandatory)
@@ -400,7 +401,7 @@ See [CLAUDE.md](CLAUDE.md) for the full conventions (response envelope, auth def
 Staging and production run as isolated Compose projects on the same Hostinger
 VPS. Host Nginx terminates TLS for `stg.okroot.co` and `app.okroot.co`, then
 proxies to loopback ports 8081 and 8080. Both application images are built,
-scanned, and published by GitHub Actions. `deploy.sh` only pulls immutable GHCR
+scanned, and published by GitHub Actions. `deploy/deploy.sh` only pulls immutable GHCR
 digests, backs up PostgreSQL, applies migrations, and checks `/api/health/`.
 
 ### Steps
