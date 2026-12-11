@@ -3,8 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "packageManager": "pnpm@11.10.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=24 <25"
   },
   "scripts": {
     "dev": "astro dev",
@@ -23,6 +24,7 @@
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
     "@iconify-json/lucide": "^1.2.135",
-    "astro-icon": "^1.2.0"
+    "astro-icon": "^1.2.0",
+    "sitemap": "^10.0.0"
   }
 }

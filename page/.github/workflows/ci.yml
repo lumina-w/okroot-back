@@ -22,21 +22,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.10.0
+
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          cache: npm
+          node-version: "24"
+          cache: pnpm
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Typecheck (astro check)
-        run: npm run lint
+        run: pnpm run lint
 
       - name: Build
-        run: npm run build
+        run: pnpm run build
 
-  # npm audit (high + critical), informative, not blocking: the repo currently
+  # pnpm audit (high + critical), informative, not blocking: the repo currently
   # has unresolved high/critical advisories. Flip to a hard gate
   # (blocking: true) once those are triaged, or branch protection will require
   # a check that is permanently red. Logic in lumina-w/engineering-standards
@@ -45,8 +49,8 @@ jobs:
     uses: lumina-w/engineering-standards/.github/workflows/shared-security-audit-node.yml@v1.15.8
     with:
       runner-label: ubuntu-latest
-      package-manager: npm
-      node-version: "22"
+      package-manager: pnpm
+      node-version: "24"
       timeout-minutes: 10
 
   # gitleaks-action lists the PR's commits to scan only the diff, which needs

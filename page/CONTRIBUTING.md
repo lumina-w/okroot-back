@@ -116,10 +116,10 @@ The exact commands are in [`CLAUDE.md`, Commands](/CLAUDE.md#commands).
 
 | Check | What it verifies |
 |---|---|
-| CI, `Typecheck & build` | `npm run lint` (`astro check`) and `npm run build` |
+| CI, `Typecheck & build` | `pnpm run lint` (`astro check`) and `pnpm run build` |
 | CI, `ci / gate` | Requires `Typecheck & build` to have passed |
 | CI, `gitleaks` | No secrets in the pull request's commits |
-| CI, `audit` | High and critical npm advisories; reports, never blocks |
+| CI, `audit` | High and critical advisories (`pnpm audit`); reports, never blocks |
 | Commit lint, PR title | Commit messages and the PR title follow the format above |
 | Validate PR base branch | The base and head branches follow the `dev -> stg -> main` flow |
 

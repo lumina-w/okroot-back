@@ -19,15 +19,15 @@ Static **Astro** site, deployed to Vercel at the `okroot.co` domain root.
 ## Commands
 
 ```bash
-npm run dev       # Astro dev server (http://localhost:4321)
-npm run build     # astro build → static HTML in dist/
-npm run preview   # serve the production build locally
-npm run lint      # astro check — TypeScript + .astro type-check; THIS IS THE "lint"
+pnpm run dev      # Astro dev server (http://localhost:4321)
+pnpm run build    # astro build → static HTML in dist/
+pnpm run preview  # serve the production build locally
+pnpm run lint     # astro check: TypeScript + .astro type-check; THIS IS THE "lint"
 ```
 
 There is no ESLint, Prettier, or test runner. "Linting" means `astro check`
-(TypeScript + template type-checking). Verify changes with `npm run lint` or
-`npm run build`. Note: `@tailwindcss/vite` is typed against a different Vite
+(TypeScript + template type-checking). Verify changes with `pnpm run lint` or
+`pnpm run build`. Note: `@tailwindcss/vite` is typed against a different Vite
 version than Astro's bundled one, so its plugin is JSDoc-cast to `any` in
 `astro.config.mjs` to keep `astro check` clean — leave that cast in place.
 
@@ -166,7 +166,7 @@ ID). It's optional: leave it unset and no analytics script ever loads. See
 
 ## Deploy (Vercel)
 
-Vercel builds with the Astro preset (`npm run build` → `dist`, Node from
+Vercel builds with the Astro preset (`pnpm run build` → `dist`, Node from
 `engines` in `package.json`). `vercel.json` is the source of truth for strict
 security headers including a tight CSP, and immutable caching for hashed
 `/_astro/*`. The site
@@ -228,7 +228,7 @@ go through a PR.
 
 ## Commands allowed without confirmation
 
-`npm run dev|build|preview|lint`, read-only git (`status`, `log`, `diff`,
+`pnpm run dev|build|preview|lint`, read-only git (`status`, `log`, `diff`,
 `branch -a`), `ls`, `find`, `grep`, `cat`.
 
 ## Never do
@@ -245,12 +245,13 @@ go through a PR.
 
 ## Done criteria
 
-- `npm run lint` (`astro check`) passes with no errors.
-- `npm run build` completes (this is also the only real content-schema
+- `pnpm run lint` (`astro check`) passes with no errors.
+- `pnpm run build` completes (this is also the only real content-schema
   validator, for `src/content/recetas/*.md`).
-- CI's `Typecheck & build` job (`.github/workflows/ci.yml`) runs `npm ci`,
-  `npm run lint` (`astro check`) and `npm run build`, so both commands above
-  block merge. The separate `audit / npm-audit` job (`npm audit
+- CI's `Typecheck & build` job (`.github/workflows/ci.yml`) runs
+  `pnpm install --frozen-lockfile`, `pnpm run lint` (`astro check`) and
+  `pnpm run build`, so both commands above
+  block merge. The separate `audit / pnpm-audit` job (`pnpm audit
 --audit-level=high`) is `continue-on-error`: it reports but never blocks,
   because the repo has unresolved advisories. CI runs on pull requests only,
   not on push.
