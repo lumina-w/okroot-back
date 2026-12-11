@@ -56,6 +56,13 @@ is not implemented; its placeholder tests were removed.
 
 ## Commands
 
+The monorepo commands of the engineering standard run from the root through
+pnpm (Node 24, `pnpm@11.10.0`): `pnpm run setup` once, `pnpm run help` for the
+full list, `pnpm run check` for the same lint, format and test run as CI. Every
+api script runs in the api container (`scripts/api-container.sh`), so the
+workstation still needs no Python. The `make` targets below remain and do the
+same work.
+
 ```bash
 # Setup
 make build                   # build the dev image (installs deps from uv.lock)

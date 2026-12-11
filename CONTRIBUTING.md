@@ -122,10 +122,11 @@ The exact commands are in [`AGENTS.md`, Commands](/AGENTS.md#commands).
 | `api / tests` | `python manage.py test apps/` against PostgreSQL 16 |
 | `api / production image` | The `runtime` stage of `api/Dockerfile` builds |
 | `deploy / scripts` | Syntax of every `deploy/` script and their tests |
+| `workspace` | The pnpm lockfile matches, every root script is described, Turborepo resolves every task |
 | `gitleaks` | The pull request's commits hold no secret |
 
 The `api` jobs run only when `api/` changed, `deploy / scripts` only when
-`deploy/` changed. `gate`, the only required check, needs all of them and
+`deploy/` changed, `workspace` only when the pnpm workspace changed. `gate`, the only required check, needs all of them and
 fails when one failed or was cancelled; a skipped job passes.
 
 ## Review

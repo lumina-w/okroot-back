@@ -67,7 +67,7 @@
 
 ### Prerequisites
 
-- Docker with the Compose plugin and `make`. Python, PostgreSQL and every dependency run in containers; nothing installs on the workstation.
+- Docker with the Compose plugin, Node 24 with `pnpm@11.10.0` (or `make`). Python, PostgreSQL and every dependency run in containers; nothing installs on the workstation.
 - An [Anthropic API key](https://console.anthropic.com/) (needed for the scanner to function; the endpoint degrades to a graceful `unknown` verdict without one)
 
 ### 1. Clone and install
@@ -78,6 +78,8 @@ cd okroot-back
 ```
 
 Dependencies are declared in `api/pyproject.toml` and locked with hashes in `api/uv.lock`. They install only when the `dev` image of `api/Dockerfile` builds. After changing a dependency, run `make lock` and then `make up`.
+
+With Node and pnpm, `pnpm run setup` installs the workspace tools and git hooks and builds the `dev` image; `pnpm run help` lists every command (`pnpm run dev`, `pnpm run test`, `pnpm run check`, `pnpm run db:migrate`...). They run the api in the same container as `make`.
 
 ### 2. Configure environment
 
@@ -370,7 +372,12 @@ okroot-back/
 ├── CLAUDE.md             # Architecture + conventions for AI assistants
 ├── AGENTS.md             # Quick reference for AI agents
 ├── compose.yml           # Local dev: api (dev stage) + PostgreSQL 16
-└── Makefile              # Every local command, run in Docker
+├── Makefile              # Every local command, run in Docker
+├── package.json          # pnpm workspace root: the standard monorepo commands
+├── pnpm-workspace.yaml   # Workspace packages (api today)
+├── turbo.json            # Turborepo tasks
+├── lefthook.yml          # Git hooks: ruff format and commitlint
+└── scripts/              # help, local-only guard and the api container wrapper
 ```
 
 ### Per-app layout (mandatory)

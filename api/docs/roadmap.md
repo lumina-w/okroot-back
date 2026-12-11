@@ -98,7 +98,7 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 ### 2. Enforcement layers
 
-- [ ] **Layer 1 git hooks**: no root `package.json`; `.devcontainer/` has only `compose.yml` and `devcontainer.json`, no `install-standards.sh` and no `postCreateCommand`. Add `templates/devcontainer/install-standards.sh`.
+- [ ] **Layer 1 git hooks**: the root `package.json` and `lefthook.yml` exist and `pnpm run setup` installs the hooks, but `.devcontainer/` has only `compose.yml` and `devcontainer.json`, no `install-standards.sh` and no `postCreateCommand`. Add `templates/devcontainer/install-standards.sh`.
 - [ ] **Layer 3 required checks on `dev`**: at the audit, the live `dev` contexts lacked `audit / pip-audit`, `audit / bandit` and `analyze / analyze` from `flow.json` `required_checks.dev`, although the callers (`security.yml`, `codeql.yml`) are on `dev`. Run repo-sync for the repository.
 
 ### 3. Path standard
@@ -132,7 +132,7 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 - [ ] **Registry hostnames**: `.env.example` has `ALLOWED_HOSTS=localhost,127.0.0.1` and `DATABASE_URL=...@localhost:5432`; the standard is `api.okroot.localhost` and `db.okroot.localhost:55420`, never bare localhost.
 - [ ] **API under `/api/v1`**: routes are `api/auth/`, `api/scanner/`... (`config/urls.py`); the registry's production URL is `https://app.okroot.co/api/v1`.
-- [ ] **`openapi.yaml` committed, drift check, oasdiff**: the committed file is `api/openapi.yaml`, served at `/api/schema/` (not `/api/v1/schema/`); no CI regeneration and no oasdiff.
+- [ ] **`openapi.yaml` committed, drift check, oasdiff**: the committed file is `api/openapi.yaml` (out of date: `pnpm run api:openapi:check` shows int64 fields now generated as int32, and generation has 59 warnings, so `--fail-on-warn` is off), served at `/api/schema/` (not `/api/v1/schema/`); no CI regeneration and no oasdiff.
 - [ ] **`.env.example` documented**: docs_check reports 9 undocumented keys (`ACCESS_TOKEN_LIFETIME`, `POSTGRES_*`, `OKROOT_EDGE_*`...).
 
 ### Documentation standard
