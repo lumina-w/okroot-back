@@ -37,15 +37,22 @@ All apps live inside `apps/`. Never create apps at the root level.
 
 ```
 apps/
-├── users/      # Auth + profile + onboarding + TDEE + triggers     — implemented
-├── scanner/    # Food label scanning via Anthropic + monthly quota — implemented
-├── diary/      # Daily food log + macros + health log              — implemented
-├── recipes/    # Curated recipe library + favorites + shopping     — implemented
-├── insights/   # Weekly summary, streak, glycemic, water           — implemented
-├── market/     # Weekly market from a base-food catalog            — implemented
-├── payments/   # Subscriptions + Stripe + webhooks                 — implemented
-└── sync/       # Offline-first batch sync + idempotency log         — implemented
+├── users/      # Auth + profile + onboarding + TDEE + triggers    : implemented
+├── scanner/    # Food label scanning via Anthropic + monthly quota: implemented
+├── diary/      # Daily food log + macros + health log             : implemented
+├── recipes/    # Curated recipe library + favorites + shopping    : implemented
+├── insights/   # Weekly summary, streak, glycemic, water          : implemented
+├── market/     # Weekly market from a base-food catalog           : implemented
+├── payments/   # Subscriptions + Stripe + webhooks                : implemented
+├── sync/       # Offline-first batch sync + idempotency log        : implemented
+├── catalog/    # Product catalog: public read + Lúmina OS editing  : implemented
+└── commercial/ # Internal API for Lúmina OS (no billing yet)       : implemented
 ```
+
+`catalog` and `commercial` follow the shared Lúmina W contracts vendored in
+`contract/` (see `contract/README.md`) instead of this repo's envelope, and
+`commercial` owns the opaque account id (`AccountKey`): never expose `User.pk`
+outside OKroot.
 
 ## Settings structure
 
@@ -102,7 +109,10 @@ the Stripe webhook (`POST /api/payments/webhook/stripe/`,
 which authenticates by signature instead of JWT), and the two native app-link
 files (`GET /.well-known/apple-app-site-association`, `GET /.well-known/assetlinks.json`),
 which return the raw JSON Apple and Google expect instead of the envelope.
-`GET /api/health/` is also public (liveness probe).
+`GET /api/health/` is also public (liveness probe), and so is the product
+catalog under `GET /api/v1/public/` (product, features, plans, FAQs,
+parameters). Everything under `/internal/` authenticates Lúmina OS with a
+signed service assertion instead of a user JWT (docs/API.md).
 
 ### API reference (OpenAPI)
 
@@ -127,7 +137,7 @@ UI pages send `API_DOCS_CONTENT_SECURITY_POLICY` (`config/api_docs.py`).
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `make test` (`python manage.py test apps/` in the `dev` image) before any important commit (581 tests today)
+- Run `make test` (`python manage.py test apps/` in the `dev` image) before any important commit (627 tests today)
 
 ### Linting and formatting
 
@@ -308,7 +318,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Task done criteria
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
-- `make test` (`python manage.py test apps/`, 581 tests as of this writing) passing
+- `make test` (`python manage.py test apps/`, 627 tests as of this writing) passing
 - If models changed: a generated, descriptively-named migration committed alongside,
   and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,

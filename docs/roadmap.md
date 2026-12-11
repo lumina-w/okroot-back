@@ -26,7 +26,8 @@ Pending work on this repository. Each item says what is missing and who it depen
 
 Product-wide items: owner decisions and business work that span the OKroot repositories. The founder's decisions are kept in `luminaw-os-back`, `docs/products/okroot/`.
 
-- [ ] **Single Pro price across back, app and landing**: decide currency and an annual plan. Today only USD 4.99 monthly through Stripe exists, in this API and in the app. Touches okroot-back, okroot-front and okroot-page. Depends on: the owner (decision D2, status #2).
+- [ ] **Single Pro price across back, app and landing**: decide currency and an annual plan. Today only USD 4.99 monthly through Stripe exists, in this API and in the app. Touches okroot-back, okroot-front and okroot-page. Depends on: the owner (decision D2, status #2). Once decided, add the price to the catalog's `pro` plan (seeded as a draft, no price) and activate it from Lúmina OS (LW-STD-IPI DR-14).
+- [ ] **Consent for sharing account facts with Lúmina OS**: OKroot records none, so the internal commercial API serves every account pseudonymously (`docs/API.md`, "Consent gap"). Define the consent and filter `apps/commercial/selectors/api.py` by it, as Mikairo does. Depends on: the owner.
 - [ ] **Activate the deploy**: the `okroot-vps` runner, the `DEPLOY_ENABLED_STG`/`DEPLOY_ENABLED_PROD` variables and the other repository variables, secrets and DNS (`.github/workflows/cd-production.yml`, `docs/DEPLOYMENT.md`). Phase 3 is done in code, but the VPS activation is not verified. Also in okroot-front. Depends on: the owner.
 
 ## Product work
@@ -38,6 +39,8 @@ Product-wide items: owner decisions and business work that span the OKroot repos
   - The app filters recipes by the user's conditions (`is_celiaca`, `is_diabetica`, `is_lactosa`); the landing groups them by type only, without filtering by condition.
   - `RecipeAdmin` (`/admin/recipes/recipe/`): a line-by-line editor for `ingredients` and `steps` instead of raw JSON, and an importer from JSON/Markdown.
 - [ ] **Revalidate the scanner prompt** with `claude-sonnet-5-5` and switch it to the informal "tú" form. Source: `docs/AUDIT-2026-05-24.md`, status #10.
+- [ ] **Turn on the internal APIs for Lúmina OS**: deploy the private edge listener that sets `X-OKroot-Internal-Hop` (or Cloudflare Access), publish the Lúmina OS keys in `INTERNAL_COMMERCIAL_PUBLIC_KEYS`, set the `INTERNAL_*_ENABLED` flags, run `seed_catalog` and install the `commercial-daily` cron (`ops/install-cron.sh`). Also in luminaw-os-back. Depends on: the owner.
+- [ ] **Billing capability of the internal API** (`plans`, `subscriptions`, `payments` answer `capability_not_supported`): needs local payment records from the Stripe webhooks and the price decision above. Source: LW-STD-IPI roadmap 7.4.
 - [ ] **Optional: Redis throttling and cache** if traffic grows. Source: `docs/AUDIT-2026-05-24.md`.
 
 ## Deploy runner
