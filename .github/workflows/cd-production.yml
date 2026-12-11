@@ -35,7 +35,7 @@ jobs:
       DATABASE_URL: postgres://okroot:okroot@localhost:5432/okroot
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v3
       - name: Read the Python version
         run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
@@ -77,7 +77,7 @@ jobs:
       digest: ${{ steps.push.outputs.digest }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # BuildKit with the GitHub Actions cache: a push that leaves the lockfile
       # alone reuses the dependency layers instead of reinstalling them.
