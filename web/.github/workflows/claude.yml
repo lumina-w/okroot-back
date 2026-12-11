@@ -31,7 +31,7 @@ jobs:
       runner-label: ubuntu-latest
       docs_repo: okroot-docs
       toolchain: pnpm
-      node_version: "20"
+      node_version: "24"
       install_command: pnpm install --frozen-lockfile
       verify_commands: |
         pnpm typecheck

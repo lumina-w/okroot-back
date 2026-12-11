@@ -1,0 +1,7 @@
+# pnpm 11 blocks dependency build scripts unless they are listed here.
+# esbuild's postinstall verifies its platform binary; msw's only copies the
+# service worker when package.json sets msw.workerDirectory, which this repo
+# does not, so it stays off.
+allowBuilds:
+  esbuild: true
+  msw: false
