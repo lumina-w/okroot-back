@@ -90,7 +90,7 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 - [ ] **Four stages `deps/dev/build/runtime`**: `Dockerfile` has `build` and `final` only.
 - [ ] **Non-root runtime**: no `USER` in `Dockerfile`.
 - [ ] **`.dockerignore` excludes `.env*`**: it lists `.env`, `.env.local` and `.env.*.local` only; `.env.production` would enter the context.
-- [ ] **`.nvmrc` single source**: none; Node `20` is hard-coded in `ci.yml`, `cd-production.yml` and `Dockerfile`.
+- [ ] **`.nvmrc` single source**: `.nvmrc` pins `24`, but Node `24` is still repeated in `ci.yml`, `cd-production.yml` and `Dockerfile` instead of read from it.
 - [ ] **CI tests in the `dev` image**: `ci.yml` installs on the host.
 - [ ] **Devcontainer**: no `.devcontainer/`.
 

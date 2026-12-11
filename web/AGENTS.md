@@ -20,7 +20,7 @@ this repo and win where they overlap.
 
 ## Commands
 
-This repo uses **pnpm** (Node ≥ 20). Docker and CI pin pnpm 9.12.0.
+This repo uses **pnpm** on Node 24 (`.nvmrc`, `engines`). Docker and CI pin pnpm 11.10.0 (`packageManager`). pnpm 11 only runs the dependency build scripts allowed in `pnpm-workspace.yaml` (`allowBuilds`).
 
 | Command            | Purpose                                             |
 | ------------------ | --------------------------------------------------- |

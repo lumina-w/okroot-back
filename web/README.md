@@ -67,7 +67,7 @@ cp .env.example .env.local       # point VITE_API_BASE_URL at your backend
 pnpm dev                         # http://localhost:5173/
 ```
 
-Node ≥ 20, pnpm ≥ 9. `vite.config.ts` pins `base: "/"`, so every app route lives directly under `app.okroot.co`.
+Node 24 (`.nvmrc`), pnpm 11.10.0 (`packageManager`). `vite.config.ts` pins `base: "/"`, so every app route lives directly under `app.okroot.co`.
 
 The backend must be running and CORS-permissive to the dev origin.
 
