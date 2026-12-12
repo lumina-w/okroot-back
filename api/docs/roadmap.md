@@ -9,9 +9,11 @@ Pending work on this repository. Each item says what is missing and who it depen
 - [Product work](#product-work)
 - [Deploy runner](#deploy-runner)
 - [Monorepo migration](#monorepo-migration)
-  - [Preconditions](#preconditions)
+  - [Status (2026-12-12 00:30 COT)](#status-2026-12-12-0030-cot)
+  - [Next](#next)
+  - [Waiting on the owner](#waiting-on-the-owner)
   - [Inventory (2026-12-11)](#inventory-2026-12-11)
-  - [Steps](#steps)
+  - [Retirement](#retirement)
 - [Engineering standards adoption (audit 2026-12-07)](#engineering-standards-adoption-audit-2026-12-07)
   - [Repo settings and metadata](#repo-settings-and-metadata)
   - [1. Agent and git flow text](#1-agent-and-git-flow-text)
@@ -53,10 +55,44 @@ Product-wide items: owner decisions and business work that span the OKroot repos
 
 OKroot is the pilot of the product monorepo ([monorepo standard](https://github.com/lumina-w/engineering-standards/blob/main/docs/engineering-standard/monorepo-standard.md), engineering-standards v3.1.0). This repository becomes `lumina-w/okroot`: the Django project moves to `api/`, the deploy files to `deploy/`, and okroot-front, okroot-page and okroot-docs are imported as `web/`, `page/` and `docs/`, with a new `ui/` library.
 
-### Preconditions
+### Status (2026-12-12 00:30 COT)
 
-- [ ] **Promote everything to production** in okroot-back, okroot-front, okroot-page and okroot-docs: `dev == stg == main` and no open pull request in each, verified in production. On 2026-12-11 `stg` was ahead of `main` in all four and there were 17, 13, 7 and 5 open pull requests. Depends on: the owner.
-- [ ] **Merge or drop local work** of the four repositories (worktrees, branches, stashes). Today this repository has the `feature/internal-commercial-api` worktree (pull request #219 open).
+Everything below lives on the migration branch `chore/monorepo-prep`, pushed, with no pull request yet: the owner wants a single pull request per repository at the end of the migration.
+
+| Phase | State | Commits |
+| --- | --- | --- |
+| Restructure (`api/`, `deploy/`, `ci.yml` with `gate`, unified `cd.yml`, `release.yml`) | Done | before `759016b` |
+| Workspace root (pnpm 11, Turborepo, lefthook, command catalog) | Done | `759016b` |
+| OpenAPI contract refreshed, JWT scheme documented | Done | `a412f62` |
+| Promote all four repositories to production | Done: `dev == stg == main` in the four on 2026-12-11; okroot-back production did not redeploy (see below) | PRs back #224, front #240, page #180, docs #126 |
+| Import `web/` (okroot-front `main` 9253841 plus its Node 24 and pnpm 11 branch) | Done | `629379b`, `e2e4ec2`, `80f11e2`, `f7df8c1` |
+| Create `ui/` (`@okroot/ui` 1.0.0-rc.0) | Done | `cad83d5` (moves only), `f410abd` (wiring) |
+| Import `page/` (okroot-page `main` 8ace7c6 plus its toolchain branch) | Done | `4d2ec8d`, `e66d475` |
+| Import `docs/` (okroot-docs `main` 2c5b6f2; no site yet) | Done | `b8f2531`, `f779d31` |
+
+Each import keeps the last month of history (cut at 2026-11-09), rewritten under its folder, and the imported tree is identical to the source. gitleaks found nothing in any imported history apart from four test fixtures in web, listed in `.gitleaksignore`.
+
+Verified locally: frozen `pnpm install`; web lint, typecheck, 332 tests and build; ui lint, typecheck and 5 tests; page `astro check` (0 errors) and build (26 pages); the web image builds from the root with `ui/`. The api suite (583 tests) last ran on `a412f62`; api code has not changed since.
+
+`cad83d5` only records the file moves of `ui/` (a hook blocked the `git add` of that commit), so web does not build at that commit; `f410abd` completes it. Rewriting it needs a force push of the branch, left to the owner.
+
+### Next
+
+- [ ] **Bring `dev` into the branch**: two commits are missing, among them #225 (libc upgrade in the api runtime image for CVE-2026-136270, HIGH). When #219 (`feature/internal-commercial-api`, open and red) merges into `dev`, merge `dev` again and move `apps/catalog/` under `api/`.
+- [ ] **Open the single pull request** `chore/monorepo-prep` into `dev` and wait for `gate`.
+- [ ] **Production of okroot-back**: the `main` CD of 2026-12-11 failed on Trivy (libc, fixed by #225 on `dev`), so production still runs the previous api image. The owner decided not to block the migration on it (no users yet); it ships with the next `stg -> main` promotion.
+- [ ] **ui follow-ups**: Storybook (port 6016); `ui/src` still uses `../` imports, since an `@/` alias would collide with web's (option: package `imports` with `#` subpaths).
+- [ ] **docs site**: see `docs/roadmap.md`.
+
+### Waiting on the owner
+
+- [ ] Close the open pull requests of okroot-page (7) and okroot-docs (5), and disable Renovate or archive okroot-front, okroot-page and okroot-docs: Renovate merged two lockfile bumps into okroot-front `dev` after the freeze (they do not enter the monorepo; Renovate proposes them again here).
+- [ ] Check that `VITE_API_BASE_URL_STG/PROD` and `VITE_GOOGLE_CLIENT_ID_STG/PROD` exist in this repository (copied by the owner; the agent token cannot read variables).
+- [ ] Grant Actions write access to the `okroot-web` GHCR package once the first CD run creates it.
+- [ ] Switch the required check `ci / gate` to `gate` on `dev`, `stg` and `main` right before the pull request merges, then run the per-stack checklist of `deploy/DEPLOYMENT.md`, Moving to the monorepo layout.
+- [ ] Relink the Vercel project of page (Root Directory `page`, Ignored Build Step `npx turbo-ignore`) when the pull request reaches `main`.
+- [ ] Rename the repository to `lumina-w/okroot`, then update the references listed below.
+- [ ] Local work in okroot-front not in the import: pushed branches without a pull request `fix/bottom-nav-visibility`, `chore/refresh-brand-icons`, `docs/roadmap-android-icons`, and uncommitted changes in its main clone. The same pattern in okroot-page (`chore/refresh-brand-icons`, `docs/roadmap-brand-icons`). Port them to the monorepo or drop them.
 
 ### Inventory (2026-12-11)
 
@@ -71,12 +107,9 @@ Read from the workflows on `dev`; secret values, variables and branch protection
 - **Toolchain**: this repository is on `uv` with `[project] version` `0.0.0`; okroot-front is on pnpm 9.12.0 and Node 20, okroot-page on npm and Node 22; okroot-docs is Markdown only.
 - **References to the repository names** outside OKroot: lumina-w/agents (`README.md`, `AGENTS.md`, `ROADMAP.md`), engineering-standards (`rules/environments.json`, `rules/repo-metadata.json`, `.github/repo-sync.config.yml`, `docs/claude-git-flow.md`, `docs/shared-workflows.md`, the internal product integration docs, two shared workflows and the contract tests), lumina-w/.github `AGENTS.md`, and the `.claude/shared-git-flow.md` copies. They are updated once, after the rename.
 
-### Steps
+### Retirement
 
-- [ ] **Toolchain of the repositories to import**: Node 24 and pnpm 11 in okroot-front and okroot-page.
-- [ ] **Land the restructure**: the move to `api/` and `deploy/`, `ci.yml` with `gate`, the unified `cd.yml` and `release.yml` with `api-v*` tags are on the migration branch `chore/monorepo-prep`. Left: the owner switches the required check `ci / gate` to `gate` on `dev`, `stg` and `main` right before the merge, then runs the per-stack checklist of `deploy/DEPLOYMENT.md`, Moving to the monorepo layout. Depends on: the preconditions and the owner.
-- [ ] **Rename** to `lumina-w/okroot`, then update the references above. Depends on: the owner.
-- [ ] **Workspace root**, **import `web/`**, **create `ui/`**, **import `page/` and `docs/`**, **retire** the imported repositories, as the standard describes.
+- [ ] After the cutover: imported repositories read-only for two weeks, encrypted bundle to R2, then deleted by the owner (Phase 8 of the plan).
 
 ## Engineering standards adoption (audit 2026-12-07)
 
