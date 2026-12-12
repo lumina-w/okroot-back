@@ -19,3 +19,11 @@ allowBuilds:
   msw: false
   # Astro optimizes page images at build time with sharp's native binary.
   sharp: true
+
+# @hookform/resolvers imports `zod` without declaring it, so it resolved the
+# copy pnpm hoists into its virtual store: zod 4 from page's @astrojs/sitemap,
+# whose types break web's zod 3 schemas. As a peer it takes web's own zod.
+packageExtensions:
+  '@hookform/resolvers@3':
+    peerDependencies:
+      zod: '*'
