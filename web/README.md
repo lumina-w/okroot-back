@@ -9,7 +9,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-app.okroot.co-407bff?style=for-the-badge&logo=docker&logoColor=white)](https://app.okroot.co/login)
 [![API Docs](https://img.shields.io/badge/API_Docs-app.okroot.co-407bff?style=for-the-badge&logo=swagger&logoColor=white)](https://app.okroot.co/api/schema/swagger/)
-[![Backend Repo](https://img.shields.io/badge/Backend_Repo-okroot--back-407bff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/lumina-w/okroot-back)
+[![Backend Repo](https://img.shields.io/badge/Repository-okroot-407bff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/lumina-w/okroot)
 
 ## Table of contents
 
@@ -231,7 +231,7 @@ and the VPS runbook live in [`deploy/DEPLOYMENT.md`](/deploy/DEPLOYMENT.md).
 
 ### CSP
 
-The public Nginx proxy in `okroot-back` sets a strict `Content-Security-Policy`. Fonts are self-hosted;
+The public Nginx proxy in `deploy/` sets a strict `Content-Security-Policy`. Fonts are self-hosted;
 Google Identity is allowed only on its required script, style, connection,
 frame, and image origins. The API is same-origin under `/api` in staging and
 production.

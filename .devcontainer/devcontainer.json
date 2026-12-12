@@ -1,5 +1,5 @@
 {
-  "name": "okroot-back",
+  "name": "okroot",
   "initializeCommand": "printf 'PYTHON_VERSION=%s\\n' \"$(cat api/.python-version)\" > .devcontainer/.env",
   "dockerComposeFile": ["compose.yml"],
   "service": "api",

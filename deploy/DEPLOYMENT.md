@@ -105,8 +105,8 @@ sudo install -d -o "$USER" -g "$USER" \
   /opt/backups/okroot/okroot-staging/postgres \
   /opt/backups/okroot/okroot-production/postgres
 
-git clone --branch stg git@github.com:lumina-w/okroot-back.git /opt/okroot/staging/app
-git clone --branch main git@github.com:lumina-w/okroot-back.git /opt/okroot/production/app
+git clone --branch stg git@github.com:lumina-w/okroot.git /opt/okroot/staging/app
+git clone --branch main git@github.com:lumina-w/okroot.git /opt/okroot/production/app
 
 cp /opt/okroot/staging/app/.env.example /opt/okroot/staging/app/.env
 cp /opt/okroot/production/app/.env.example /opt/okroot/production/app/.env
@@ -296,12 +296,12 @@ github.com and runs everything in place.
 
 Jobs on it:
 
-- `okroot-back` `cd.yml` → `deploy`.
+- `okroot` `cd.yml` → `deploy`.
 
 Image builds (`api-publish` and `web-publish`) never run here: they run on
 `ubuntu-latest`. The runner is registered with `--no-default-labels`, so its
 jobs use `runs-on: [okroot-vps]`, and it belongs to an `okroot` runner group
-that only admits `okroot-back`.
+that only admits `okroot`.
 
 The runner user is in the `docker` group, which is root-equivalent on the VPS.
 Use the `okroot-vps` label only on that push job, never on
@@ -346,7 +346,7 @@ What the runner user needs:
    `DOCKER_CONFIG` and log out at the end: no registry credential stays in
    the runner user's home. Each package (`okroot-api`, `okroot-web`, and
    `okroot-back` and `okroot-front` while a rollback to them is possible) must
-   grant read access to the `okroot-back` repository's Actions
+   grant read access to the `okroot` repository's Actions
    (Package settings → Manage Actions access). The image push uses the
    `api-publish` and `web-publish` jobs' `GITHUB_TOKEN` (`packages: write`) on
    `ubuntu-latest`, never on the VPS.

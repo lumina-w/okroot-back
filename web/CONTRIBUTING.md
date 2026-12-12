@@ -25,7 +25,7 @@ adds what is specific here.
 
 Nothing beyond the README's [Local setup](/README.md#local-setup): copy
 `.env.example` to `.env.local` and point `VITE_API_BASE_URL` at a running
-`okroot-back` API. The app holds no secrets (see [`CLAUDE.md`, Security](/CLAUDE.md#security)).
+API in `api/`. The app holds no secrets (see [`CLAUDE.md`, Security](/CLAUDE.md#security)).
 
 ## Branches and commits
 

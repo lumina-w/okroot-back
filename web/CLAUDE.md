@@ -67,9 +67,9 @@ Deploy). All changes go through a PR.
   build env label — none of them are credentials.
 - Auth is JWT with silent refresh (see AGENTS.md → Backend); the token lives
   client-side via the auth store, not in a cookie set by this app.
-- The public Nginx proxy in `okroot-back` sets CSP headers. The staging and
+- The public Nginx proxy in `deploy/` sets CSP headers. The staging and
   production setup, verification, and rollback runbook is
-  `okroot-back/docs/DEPLOYMENT.md`. The VPS pulls immutable GHCR digests and
+  `deploy/DEPLOYMENT.md`. The VPS pulls immutable GHCR digests and
   never builds this repository.
 
 ## Allowed without confirmation

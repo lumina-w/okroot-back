@@ -134,12 +134,12 @@ publish immutable images to GHCR. When enabled, the workflow dispatches the
 digest to the matching isolated backend stack. Host Nginx terminates TLS for
 `stg.okroot.co` and `app.okroot.co`; Compose routes `/api` and the frontend on
 separate loopback ports. The VPS runbook lives in
-`okroot-back/docs/DEPLOYMENT.md`.
+`deploy/DEPLOYMENT.md` at the repository root.
 
 ## Backend
 
 Django API at `stg.okroot.co/api` or `app.okroot.co/api` (repo:
-`github.com/lumina-w/okroot-back`).
+`api/` in this repository).
 Key contracts: JWT auth with silent refresh, Google ID-token exchange at
 `POST /auth/google/`, monthly scan quota at
 `GET /payments/subscription/`, scan history at `/scanner/history/`. When a backend

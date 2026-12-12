@@ -1,4 +1,4 @@
-# Contributing to okroot-back
+# Contributing to okroot
 
 ## Contents
 

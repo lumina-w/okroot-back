@@ -73,8 +73,8 @@
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/lumina-w/okroot-back.git
-cd okroot-back
+git clone https://github.com/lumina-w/okroot.git
+cd okroot
 ```
 
 Dependencies are declared in `api/pyproject.toml` and locked with hashes in `api/uv.lock`. They install only when the `dev` image of `api/Dockerfile` builds. After changing a dependency, run `make lock` and then `make up`.
@@ -335,7 +335,7 @@ Configuration lives in `pyproject.toml` (`[tool.ruff]`). Migrations are excluded
 ### Project structure
 
 ```
-okroot-back/
+okroot/
 ├── api/                    # The api component: the Django project
 │   ├── apps/
 │   │   ├── users/        # Custom email user, JWT auth, profile, onboarding, triggers

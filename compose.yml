@@ -1,4 +1,4 @@
-# okroot-back in `local` and `dev` (container dependencies and environment
+# okroot's api in `local` and `dev` (container dependencies and environment
 # standards, engineering-standards). Start it with `make up`, which passes
 # PYTHON_VERSION from api/.python-version and runs
 # `docker compose --env-file .env.local up --build`.
