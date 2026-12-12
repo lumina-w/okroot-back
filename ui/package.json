@@ -12,13 +12,14 @@
     "#ui/atoms/*": "./src/atoms/*.tsx",
     "#ui/molecules/*": "./src/molecules/*.tsx",
     "#ui/organisms/*": "./src/organisms/*.tsx",
-    "#ui/lib/*": "./src/lib/*.ts"
+    "#ui/lib/*": "./src/lib/*.ts",
+    "#ui/styles/*": "./src/styles/*"
   },
   "sideEffects": [
     "*.css"
   ],
   "scripts": {
-    "dev": "echo 'ui dev: not applicable yet (Storybook is a follow-up)'",
+    "dev": "storybook dev --port 6016 --no-open",
     "build": "tsc --noEmit -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src --report-unused-disable-directives --max-warnings 0",
@@ -31,9 +32,9 @@
     "test:coverage": "vitest run --coverage",
     "test:integration": "echo 'ui test:integration: not applicable'",
     "test:e2e": "echo 'ui test:e2e: not applicable'",
-    "storybook:build": "echo 'ui storybook:build: not applicable yet (Storybook is a follow-up)'",
+    "storybook:build": "storybook build --output-dir storybook-static",
     "types": "echo 'ui types: not applicable'",
-    "clean": "rm -rf coverage"
+    "clean": "rm -rf coverage storybook-static"
   },
   "peerDependencies": {
     "react": "^18.3.1",
@@ -47,6 +48,10 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@storybook/addon-a11y": "10.6.6",
+    "@storybook/addon-docs": "10.6.6",
+    "@storybook/react-vite": "10.6.6",
+    "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
@@ -59,10 +64,14 @@
     "eslint": "^9.12.0",
     "eslint-plugin-react-hooks": "^5.0.0",
     "eslint-plugin-react-refresh": "^0.4.12",
+    "eslint-plugin-storybook": "10.6.6",
     "happy-dom": "^20.9.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "storybook": "10.6.6",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.6.3",
+    "vite": "^5.4.21",
     "vitest": "^2.1.9"
   }
 }

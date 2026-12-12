@@ -251,6 +251,7 @@ jobs:
       - run: pnpm --filter @okroot/ui run lint
       - run: pnpm --filter @okroot/ui run typecheck
       - run: pnpm --filter @okroot/ui run test
+      - run: pnpm --filter @okroot/ui run storybook:build
 
   page-verify:
     name: page / verify

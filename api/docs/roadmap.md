@@ -83,7 +83,8 @@ Verified locally: frozen `pnpm install`; web lint, typecheck, 332 tests and buil
 - [ ] **Open the single pull request** `chore/monorepo-prep` into `dev` only when every migration item is done (owner rule: commits and pushes only until then; #222 and #227 were opened early and closed). Merging it needs the owner to switch the required check of `dev` to `gate`.
 - [ ] **Production of okroot-back**: the `main` CD of 2026-12-11 failed on Trivy (libc, fixed by #225 on `dev`), so production still runs the previous api image. The owner decided not to block the migration on it (no users yet); it ships with the next `stg -> main` promotion.
 - [x] **ui imports**: `ui/src` imports through `#ui/*` (package.json `imports`, one entry per folder with its extension so TypeScript resolves it from ui and from web) and ESLint rejects relative imports. `@/` would collide with web's alias.
-- [ ] **ui Storybook** (port 6016).
+- [x] **ui Storybook**: Storybook 10 on port 6016 (`pnpm dev --filter=@okroot/ui`), a story per exported component, built in `ui / verify`.
+- [ ] **ui Storybook a11y audit and release**: the design-system standard also asks for a Playwright + axe audit of the built Storybook (WCAG 2.2 AA) and the built Storybook attached to each `ui-v*` release; neither exists yet.
 - [ ] **docs site**: see `docs/roadmap.md`.
 
 ### Waiting on the owner

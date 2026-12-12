@@ -33,5 +33,9 @@ Run from the repository root:
 | `pnpm --filter @okroot/ui run lint` | ESLint over `src/` |
 | `pnpm --filter @okroot/ui run typecheck` | TypeScript, no emit |
 | `pnpm --filter @okroot/ui run test` | Vitest (happy-dom) |
+| `pnpm dev --filter=@okroot/ui` | Storybook at http://localhost:6016 |
+| `pnpm --filter @okroot/ui run storybook:build` | Static Storybook in `ui/storybook-static/` |
 
-Storybook is not set up yet (planned follow-up).
+Every exported component has a story next to it (`*.stories.tsx`), with the a11y
+addon on. Storybook loads Tailwind and the theme through `src/styles/storybook.css`;
+the app fonts are not loaded, so text falls back to the system font.

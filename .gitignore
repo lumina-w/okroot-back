@@ -55,3 +55,4 @@ node_modules/
 .backups/
 .openapi.check.yaml
 .agents/worktrees/
+storybook-static/
