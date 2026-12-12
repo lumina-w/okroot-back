@@ -147,7 +147,7 @@ All variables load from a `.env` file in the project root (via `django-environ`)
 | `ACCOUNT_DELETION_GRACE_DAYS` | Account deletion | Days between a deletion request and the purge. | `30` |
 | `NATIVE_APP_ID` / `APPLE_TEAM_ID` / `ANDROID_SHA256_CERT_FINGERPRINTS` | App links | Values for `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`; each answers 404 until set. | `co.okroot.app` / `ABCDE12345` / `AA:BB:...` |
 | `EMAIL_BACKEND` / `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` / `DEFAULT_FROM_EMAIL` | Prod email | SMTP config for password-reset / email-confirmation mail. Defaults to the console backend in dev. | SendGrid SMTP |
-| `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. Development defaults to `http://localhost:5173/...`; configure the production app URLs in `.env`. | `https://app.okroot.co/reset-password` |
+| `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. Development defaults to `http://app.okroot.localhost:5175/...`; configure the production app URLs in `.env`. | `https://app.okroot.co/reset-password` |
 | `EMAIL_CONFIRMATION_TIMEOUT` | Optional | Email-confirmation link lifetime, seconds (default 24h). | `86400` |
 | `CONTENT_SECURITY_POLICY` | Optional | CSP header value (must allow Cloudinary `img-src`). Empty disables the header. | see `.env.example` |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Payments | Stripe secret key + webhook signing secret. | `sk_live_...` / `whsec_...` |
@@ -432,7 +432,7 @@ The complete first-deploy, verification, rollback and maintenance runbook is in
 ```bash
 DJANGO_SETTINGS_MODULE=config.settings.production \
   SECRET_KEY=... ALLOWED_HOSTS=localhost DATABASE_URL=... \
-  CORS_ALLOWED_ORIGINS=http://localhost:5173 \
+  CORS_ALLOWED_ORIGINS=http://app.okroot.localhost:5175 \
   python manage.py check --deploy
 ```
 

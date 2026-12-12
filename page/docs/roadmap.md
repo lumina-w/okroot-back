@@ -97,7 +97,6 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 ### 10. Environment
 
-- [ ] **Port 4322 and `page.okroot.localhost`**: `astro.config.mjs` sets no `server.port` (Astro default 4321).
 - [ ] **`.env.example` documented**: docs_check reports 4 undocumented `PUBLIC_*` keys.
 
 ### Documentation standard

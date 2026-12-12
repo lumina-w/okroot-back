@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 // Static marketing site served at the okroot.co domain root.
 export default defineConfig({
   site: "https://okroot.co",
+  // Local port from the environment standard (page.okroot.localhost:4322).
+  server: { port: 4322 },
   // astro-icon inlines Iconify SVGs at build time (no runtime JS) — compatible
   // with the strict `script-src 'self'` CSP. Icons live in @iconify-json/lucide.
   // @astrojs/sitemap auto-generates sitemap-index.xml from every prerendered

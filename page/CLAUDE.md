@@ -15,7 +15,7 @@ Static **Astro** site, deployed to Vercel at the `okroot.co` domain root.
 ## Commands
 
 ```bash
-pnpm --filter page run dev      # Astro dev server (http://localhost:4321)
+pnpm --filter page run dev      # Astro dev server (http://page.okroot.localhost:4322)
 pnpm --filter page run build    # astro build → static HTML in page/dist/
 pnpm --filter page run preview  # serve the production build locally
 pnpm --filter page run lint     # astro check: TypeScript + .astro type-check; THIS IS THE "lint"

@@ -17,7 +17,7 @@ published: `docs.okroot.co` and its Vercel project are pending, see
 
 | Command                           | What it does                                                    |
 | --------------------------------- | --------------------------------------------------------------- |
-| `pnpm --filter docs run dev`      | Local site on `http://okroot-docs.localhost:4403`               |
+| `pnpm --filter docs run dev`      | Local site on `http://docs.okroot.localhost:4403`               |
 | `pnpm --filter docs run lint`     | `astro check` (also the typecheck)                              |
 | `pnpm --filter docs run build`    | Static build in `dist/`, with the sitemap                       |
 | `pnpm --filter docs run test:a11y`| WCAG 2.2 AA audit (axe) of every page in the sitemap, on a build |

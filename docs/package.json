@@ -5,7 +5,7 @@
   "type": "module",
   "description": "OKroot public customer docs (docs.okroot.co), built with Astro from @okroot/ui",
   "scripts": {
-    "dev": "astro dev --host okroot-docs.localhost --port 4403",
+    "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview --host 127.0.0.1 --port 4403",
     "lint": "astro check",

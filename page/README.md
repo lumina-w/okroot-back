@@ -23,7 +23,7 @@ Desde la raíz del monorepo (un solo lockfile para todo el workspace):
 
 ```bash
 pnpm run setup
-pnpm --filter page run dev      # http://localhost:4321
+pnpm --filter page run dev      # http://page.okroot.localhost:4322
 pnpm --filter page run build    # build estático a page/dist/
 pnpm --filter page run preview  # sirve el build de producción
 pnpm --filter page run lint     # astro check (type-check)

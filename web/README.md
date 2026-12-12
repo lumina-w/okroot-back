@@ -63,7 +63,7 @@ Grotesque (display) and Plus Jakarta Sans (body), self-hosted from
 # from the repository root (web/ is a workspace package)
 pnpm install --frozen-lockfile
 cp web/.env.example web/.env.local   # point VITE_API_BASE_URL at your backend
-pnpm --filter web run dev            # http://localhost:5173/
+pnpm --filter web run dev            # http://app.okroot.localhost:5175/
 ```
 
 Node 24 (root `.nvmrc`), pnpm 11.10.0 (root `packageManager`). `vite.config.ts` pins `base: "/"`, so every app route lives directly under `app.okroot.co`.
@@ -89,12 +89,12 @@ The backend must be running and CORS-permissive to the dev origin.
 
 ## Environment variables
 
-All client-exposed vars must be `VITE_`-prefixed (Vite-enforced). `VITE_API_BASE_URL` already includes the `/api` suffix; the API client appends paths like `/auth/login/` and `/scanner/analyze/` directly to it. In dev it falls back to `http://localhost:8000/api`; in production it is passed to the Docker build by GitHub Actions.
+All client-exposed vars must be `VITE_`-prefixed (Vite-enforced). `VITE_API_BASE_URL` already includes the `/api` suffix; the API client appends paths like `/auth/login/` and `/scanner/analyze/` directly to it. In dev it falls back to `http://api.okroot.localhost:8002/api`; in production it is passed to the Docker build by GitHub Actions.
 
 | Variable                        | Required | Example                              | Notes                                                          |
 | ------------------------------- | -------- | ------------------------------------ | -------------------------------------------------------------- |
 | `VITE_API_BASE_URL`             | Prod     | `https://app.okroot.co/api`   | Backend base URL (with `/api`). Dev falls back to localhost.   |
-| `VITE_GOOGLE_CLIENT_ID`         | Google auth | Google Web client ID              | Public OAuth client ID shared with the backend. Authorize `http://localhost:5173` locally and the production app origin before deployment. |
+| `VITE_GOOGLE_CLIENT_ID`         | Google auth | Google Web client ID              | Public OAuth client ID shared with the backend. Authorize `http://app.okroot.localhost:5175` locally and the production app origin before deployment. |
 | `VITE_GOOGLE_IOS_CLIENT_ID`     | iOS app  | Google iOS client ID                 | Native iOS build only (`.env.native`). Also listed in the backend `GOOGLE_NATIVE_CLIENT_IDS`. |
 | `VITE_AUTH_STORAGE_KEY`         | No       | `root.auth`                          | Storage namespace for the persisted session. Default baked in. |
 | `VITE_TOKEN_REFRESH_BUFFER_SEC` | No       | `300`                                | Seconds before token expiry to trigger a silent refresh.       |

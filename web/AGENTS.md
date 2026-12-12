@@ -24,7 +24,7 @@ This repo uses **pnpm** on Node 24 (`.nvmrc`, `engines`). Docker and CI pin pnpm
 
 | Command            | Purpose                                             |
 | ------------------ | --------------------------------------------------- |
-| `pnpm dev`         | Vite dev server (http://localhost:5173/)            |
+| `pnpm dev`         | Vite dev server (http://app.okroot.localhost:5175/)      |
 | `pnpm build`       | `tsc --noEmit -p tsconfig.app.json && vite build`   |
 | `pnpm typecheck`   | `tsc --noEmit -p tsconfig.app.json`                 |
 | `pnpm lint`        | ESLint (`--max-warnings 0`, `--report-unused-disable-directives`) |
