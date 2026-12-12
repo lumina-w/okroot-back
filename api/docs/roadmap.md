@@ -9,7 +9,7 @@ Pending work on this repository. Each item says what is missing and who it depen
 - [Product work](#product-work)
 - [Deploy runner](#deploy-runner)
 - [Monorepo migration](#monorepo-migration)
-  - [Status (2026-12-12 00:30 COT)](#status-2026-12-12-0030-cot)
+  - [Status (2026-12-12 10:30 COT)](#status-2026-12-12-1030-cot)
   - [Next](#next)
   - [Waiting on the owner](#waiting-on-the-owner)
   - [Inventory (2026-12-11)](#inventory-2026-12-11)
@@ -55,7 +55,7 @@ Product-wide items: owner decisions and business work that span the OKroot repos
 
 OKroot is the pilot of the product monorepo ([monorepo standard](https://github.com/lumina-w/engineering-standards/blob/main/docs/engineering-standard/monorepo-standard.md), engineering-standards v3.1.0). This repository becomes `lumina-w/okroot`: the Django project moves to `api/`, the deploy files to `deploy/`, and okroot-front, okroot-page and okroot-docs are imported as `web/`, `page/` and `docs/`, with a new `ui/` library.
 
-### Status (2026-12-12 00:30 COT)
+### Status (2026-12-12 10:30 COT)
 
 Everything below lives on the migration branch `chore/monorepo-prep`, pushed, with no pull request yet: the owner wants a single pull request per repository at the end of the migration.
 
@@ -72,14 +72,15 @@ Everything below lives on the migration branch `chore/monorepo-prep`, pushed, wi
 
 Each import keeps the last month of history (cut at 2026-11-09), rewritten under its folder, and the imported tree is identical to the source. gitleaks found nothing in any imported history apart from four test fixtures in web, listed in `.gitleaksignore`.
 
-Verified locally: frozen `pnpm install`; web lint, typecheck, 332 tests and build; ui lint, typecheck and 5 tests; page `astro check` (0 errors) and build (26 pages); the web image builds from the root with `ui/`. The api suite (583 tests) last ran on `a412f62`; api code has not changed since.
+Verified locally: frozen `pnpm install`; web lint, typecheck, 332 tests and build; ui lint, typecheck and 5 tests; page `astro check` (0 errors) and build (26 pages); the web image builds from the root with `ui/`. After merging `dev` (which brings #225) the api lint, format check, migration check, OpenAPI drift check and 583 tests passed, and the api runtime image builds with libc6 2.41-12+deb13u6.
 
 `cad83d5` only records the file moves of `ui/` (a hook blocked the `git add` of that commit), so web does not build at that commit; `f410abd` completes it. Rewriting it needs a force push of the branch, left to the owner.
 
 ### Next
 
-- [ ] **Bring `dev` into the branch**: two commits are missing, among them #225 (libc upgrade in the api runtime image for CVE-2026-136270, HIGH). When #219 (`feature/internal-commercial-api`, open and red) merges into `dev`, merge `dev` again and move `apps/catalog/` under `api/`.
-- [ ] **Open the single pull request** `chore/monorepo-prep` into `dev` and wait for `gate`.
+- [x] **Bring `dev` into the branch**: merged on 2026-12-12 with #225 (libc upgrade, applied to `api/Dockerfile`).
+- [ ] **#219** (`feature/internal-commercial-api`, open and red) adds `apps/catalog/` at the old root: when it merges into `dev`, merge `dev` again and move `apps/catalog/` under `api/`.
+- [x] **Open the single pull request** `chore/monorepo-prep` into `dev` (2026-12-12); merging it needs the owner to switch the required check of `dev` to `gate`.
 - [ ] **Production of okroot-back**: the `main` CD of 2026-12-11 failed on Trivy (libc, fixed by #225 on `dev`), so production still runs the previous api image. The owner decided not to block the migration on it (no users yet); it ships with the next `stg -> main` promotion.
 - [ ] **ui follow-ups**: Storybook (port 6016); `ui/src` still uses `../` imports, since an `@/` alias would collide with web's (option: package `imports` with `#` subpaths).
 - [ ] **docs site**: see `docs/roadmap.md`.
