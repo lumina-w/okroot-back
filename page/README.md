@@ -19,12 +19,14 @@ celíacos, diabéticos e intolerantes a la lactosa.
 
 ## Desarrollo
 
+Desde la raíz del monorepo (un solo lockfile para todo el workspace):
+
 ```bash
-pnpm install
-pnpm run dev      # http://localhost:4321
-pnpm run build    # build estático a dist/
-pnpm run preview  # sirve el build de producción
-pnpm run lint     # astro check (type-check)
+pnpm run setup
+pnpm --filter page run dev      # http://localhost:4321
+pnpm --filter page run build    # build estático a page/dist/
+pnpm --filter page run preview  # sirve el build de producción
+pnpm --filter page run lint     # astro check (type-check)
 ```
 
 ## Variables de entorno
@@ -65,7 +67,9 @@ Vercel usa el preset de Astro y `vercel.json` ya está configurado:
 - `api/lead.ts` se despliega como Vercel Function junto al build estático; no
   corre con `pnpm run dev` (usa `npx vercel dev`).
 
-Importa el repo en Vercel (Add New → Project). **Define `SUPABASE_URL` y
+En Vercel, el proyecto apunta al monorepo con **Root Directory `page`** y
+**Ignored Build Step `npx turbo-ignore`**, para no construir cuando el commit
+no toca `page/`; Vercel instala desde el lockfile de la raíz. **Define `SUPABASE_URL` y
 `SUPABASE_SERVICE_ROLE_KEY` en los env vars de Vercel, solo para Production**,
 antes del deploy. No las definas en Preview: stg no tiene base de datos.
 

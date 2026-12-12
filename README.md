@@ -362,6 +362,7 @@ okroot-back/
 │   └── uv.lock           # Hashed lockfile; `make lock` refreshes it
 ├── web/                  # The web component: React + Vite PWA and Capacitor app (see web/README.md)
 ├── ui/                   # @okroot/ui: components and Tailwind theme used by web (see ui/README.md)
+├── page/                 # The landing page (Astro), deployed by Vercel (see page/README.md)
 ├── deploy/               # Everything the VPS runs
 │   ├── DEPLOYMENT.md     # VPS setup, operations and rollback runbook
 │   ├── deploy.sh         # Pull-only VPS deployment entry point (--dry-run checks only)
@@ -376,7 +377,7 @@ okroot-back/
 ├── compose.yml           # Local dev: api (dev stage) + PostgreSQL 16
 ├── Makefile              # Every local command, run in Docker
 ├── package.json          # pnpm workspace root: the standard monorepo commands
-├── pnpm-workspace.yaml   # Workspace packages: api, web and ui
+├── pnpm-workspace.yaml   # Workspace packages: api, web, ui and page
 ├── turbo.json            # Turborepo tasks
 ├── lefthook.yml          # Git hooks: ruff format and commitlint
 └── scripts/              # help, local-only guard and the api container wrapper

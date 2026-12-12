@@ -4,6 +4,7 @@ packages:
   - api
   - web
   - ui
+  - page
 
 minimumReleaseAge: 1440
 
@@ -16,3 +17,5 @@ allowBuilds:
   # not, so it stays off.
   esbuild: true
   msw: false
+  # Astro optimizes page images at build time with sharp's native binary.
+  sharp: true

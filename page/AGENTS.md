@@ -1,17 +1,9 @@
-# AGENTS.md: okroot-page
+# AGENTS.md: okroot page/
 
 Instructions for any AI coding agent working in this repository.
 
-## Lúmina W agent standard (mandatory)
-
-Every agent (Claude Code, Codex, Cursor, Copilot or any other), on anyone's
-machine or in CI, follows [`.agents/agent-standard.md`](.agents/agent-standard.md):
-the Lúmina W agent standard (branches, commits, verification, collision
-checks, PRs, merge limits, docs, developing inside the container). It is a
-byte-for-byte copy of `docs/agent-standard.md` in
-`lumina-w/engineering-standards` (`v1.11.1`): never edit it here; change it
-there and recopy it. This file and `CLAUDE.md` add only what is specific to
-this repo and win where they overlap.
+This is the `page/` component of the okroot monorepo: the root `AGENTS.md`
+(and the agent standard it points to) applies here in full.
 
 ## This repository
 

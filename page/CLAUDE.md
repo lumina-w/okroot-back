@@ -2,13 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Lúmina W agent standard
-
-@.agents/agent-standard.md
-
-Byte-for-byte copy of `docs/agent-standard.md` in
-`lumina-w/engineering-standards` (`v1.11.1`). Not edited here. The rest of
-this file is specific to this repo and wins where they overlap.
+This is the `page/` component of the okroot monorepo. The repository-wide
+rules (agent standard, git flow, CI and deploy) are in the root `CLAUDE.md`;
+this file only adds what is specific to the landing page.
 
 ## What this is
 
@@ -19,11 +15,14 @@ Static **Astro** site, deployed to Vercel at the `okroot.co` domain root.
 ## Commands
 
 ```bash
-pnpm run dev      # Astro dev server (http://localhost:4321)
-pnpm run build    # astro build → static HTML in dist/
-pnpm run preview  # serve the production build locally
-pnpm run lint     # astro check: TypeScript + .astro type-check; THIS IS THE "lint"
+pnpm --filter page run dev      # Astro dev server (http://localhost:4321)
+pnpm --filter page run build    # astro build → static HTML in page/dist/
+pnpm --filter page run preview  # serve the production build locally
+pnpm --filter page run lint     # astro check: TypeScript + .astro type-check; THIS IS THE "lint"
 ```
+
+Run them from the repository root after `pnpm run setup` (one lockfile for
+the whole workspace).
 
 There is no ESLint, Prettier, or test runner. "Linting" means `astro check`
 (TypeScript + template type-checking). Verify changes with `pnpm run lint` or
@@ -195,36 +194,11 @@ CLI-managed history to keep in sync. RLS is on with no policy and no grants to
 write, and nobody can read it through the public API. There is no staging
 database.
 
-## CI runner: GitHub-hosted `ubuntu-latest`
+## Git and CI
 
-Every job runs on `ubuntu-latest`, passed to the shared workflows of `lumina-w/engineering-standards` as
-`runner-label: ubuntu-latest`. While this repo is public it must not use a self-hosted
-runner: the organization's build runners do not accept public repositories, so such a job
-queues forever, and a fork pull request could run code on the VPS. When the repo becomes
-private its CI moves to the product's build runner. Rules: `docs/runner-standard.md` in
-`lumina-w/engineering-standards`.
-
-## Git
-
-<!-- shared-git-flow:start -->
-
-### Shared git flow
-
-@.claude/shared-git-flow.md
-
-<!-- shared-git-flow:end -->
-
-**Never push or merge directly to `dev`, `stg` or `main`.** Vercel deploys to
-production (`okroot.co`) on every push to `main`. All changes
-go through a PR.
-
-### Issue labels
-
-- `dev-ft-ready`: triggers the dev agent (GitHub Actions)
-- `testing-qa-ready`: triggers QA E2E (OpenClaw)
-- `testing-sec-ready`: triggers security SAST/DAST
-- `priority:critical` / `priority:high` / `priority:medium` / `priority:low`
-- `feature`, `bug`
+The monorepo's flow, commit rules and CI apply (root `CLAUDE.md`). Vercel
+deploys this folder to production (`okroot.co`) on every push to `main`, so
+nothing reaches `main` except through the owner's promotion.
 
 ## Commands allowed without confirmation
 
@@ -248,10 +222,6 @@ go through a PR.
 - `pnpm run lint` (`astro check`) passes with no errors.
 - `pnpm run build` completes (this is also the only real content-schema
   validator, for `src/content/recetas/*.md`).
-- CI's `Typecheck & build` job (`.github/workflows/ci.yml`) runs
-  `pnpm install --frozen-lockfile`, `pnpm run lint` (`astro check`) and
-  `pnpm run build`, so both commands above
-  block merge. The separate `audit / pnpm-audit` job (`pnpm audit
---audit-level=high`) is `continue-on-error`: it reports but never blocks,
-  because the repo has unresolved advisories. CI runs on pull requests only,
-  not on push.
+- CI's `page / verify` job (root `.github/workflows/ci.yml`) runs
+  `pnpm install --frozen-lockfile --filter page`, `astro check` and the build
+  whenever `page/` changes, so both commands above block merge.
