@@ -5,6 +5,7 @@ packages:
   - web
   - ui
   - page
+  - docs
 
 minimumReleaseAge: 1440
 

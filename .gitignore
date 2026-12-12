@@ -58,3 +58,6 @@ node_modules/
 storybook-static/
 test-results/
 playwright-report/
+
+# Astro type cache (page, docs)
+.astro/

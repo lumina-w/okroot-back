@@ -87,7 +87,7 @@ Verified locally: frozen `pnpm install`; web lint, typecheck, 332 tests and buil
 - [x] **ui Storybook a11y audit**: `test:a11y` runs axe (WCAG 2.2 AA) over every story of the built Storybook, open states included, in `ui / verify`. It found and fixed: BarChart bar labels on elements without a role, the DatePickerModal trigger name missing its visible text (2.5.3) and its calendar's `grid` role without rows.
 - [x] **Per-component releases**: `release.yml` versions `api`, `web`, `ui` and `page`; each `ui-v*` release gets its Storybook as a tarball asset. No component has a tag yet, so the first release of each is 1.0.0. web, ui and page are touched only by the migration pull request, so its title must be versionable (`feat(core): ...`) or they get no release at cutover. docs joins once its site exists.
 - [ ] **Title the single pull request `feat(core): ...`** so web, ui and page get their first release (see above).
-- [ ] **docs site**: see `docs/roadmap.md`.
+- [x] **docs site code**: `docs/` is an Astro workspace package rendering `@okroot/ui`, with `docs / verify` (astro check, build, axe audit of every page) and `docs-v*` releases. Publishing it (Vercel, domain, DNS) and its first guides: see `docs/roadmap.md`.
 
 ### Waiting on the owner
 

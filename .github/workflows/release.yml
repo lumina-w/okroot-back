@@ -1,7 +1,7 @@
 # Releases each component that changed, on the dev -> stg -> main flow: a
 # pre-release on stg, the final version on main. A manual run is always a dry
 # run, so it can never publish. Components join the list as they are imported
-# into this repository; docs joins once its site exists.
+# into this repository.
 
 name: Release
 
@@ -27,7 +27,8 @@ jobs:
           {"name": "api", "paths": ["api/"], "version-file": "api/pyproject.toml", "changelog": "api/CHANGELOG.md", "images": ["ghcr.io/lumina-w/okroot-api"]},
           {"name": "web", "paths": ["web/"], "version-file": "web/package.json", "changelog": "web/CHANGELOG.md", "images": ["ghcr.io/lumina-w/okroot-web"]},
           {"name": "ui", "paths": ["ui/"], "version-file": "ui/package.json", "changelog": "ui/CHANGELOG.md"},
-          {"name": "page", "paths": ["page/"], "version-file": "page/package.json", "changelog": "page/CHANGELOG.md"}
+          {"name": "page", "paths": ["page/"], "version-file": "page/package.json", "changelog": "page/CHANGELOG.md"},
+          {"name": "docs", "paths": ["docs/"], "version-file": "docs/package.json", "changelog": "docs/CHANGELOG.md"}
         ]
     secrets:
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

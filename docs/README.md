@@ -9,7 +9,19 @@ commercial, financial, product roadmap, status, data model, decisions or
 operations). That lives in the Lúmina OS backend, `lumina-w/luminaw-os-back`,
 under `docs/products/okroot/`.
 
-There is no public guide yet: the site (`docs.okroot.co`, deployed by Vercel
-from this folder) is pending, see [roadmap.md](roadmap.md). Until it exists this
-folder is not a workspace package. `http://okroot-docs.localhost:4403` is
-reserved for its local site.
+The site is a static Astro project and the `docs` workspace package. It builds
+its pages from `@okroot/ui` components rendered to HTML, with no JavaScript
+shipped to the reader. It has no guide yet, only the home page, and is not
+published: `docs.okroot.co` and its Vercel project are pending, see
+[roadmap.md](roadmap.md).
+
+| Command                           | What it does                                                    |
+| --------------------------------- | --------------------------------------------------------------- |
+| `pnpm --filter docs run dev`      | Local site on `http://okroot-docs.localhost:4403`               |
+| `pnpm --filter docs run lint`     | `astro check` (also the typecheck)                              |
+| `pnpm --filter docs run build`    | Static build in `dist/`, with the sitemap                       |
+| `pnpm --filter docs run test:a11y`| WCAG 2.2 AA audit (axe) of every page in the sitemap, on a build |
+
+Vercel deploys it with Root Directory `docs` and Ignored Build Step
+`npx turbo-ignore`; `vercel.json` sets the security headers and a CSP with no
+outside origin.

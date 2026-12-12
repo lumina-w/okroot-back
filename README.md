@@ -363,7 +363,7 @@ okroot-back/
 ├── web/                  # The web component: React + Vite PWA and Capacitor app (see web/README.md)
 ├── ui/                   # @okroot/ui: components and Tailwind theme used by web (see ui/README.md)
 ├── page/                 # The landing page (Astro), deployed by Vercel (see page/README.md)
-├── docs/                 # Public customer docs site (pending, see docs/roadmap.md)
+├── docs/                 # Public customer docs site, Astro (publication pending, see docs/roadmap.md)
 ├── deploy/               # Everything the VPS runs
 │   ├── DEPLOYMENT.md     # VPS setup, operations and rollback runbook
 │   ├── deploy.sh         # Pull-only VPS deployment entry point (--dry-run checks only)
