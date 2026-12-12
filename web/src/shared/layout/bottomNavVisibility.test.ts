@@ -10,6 +10,7 @@ describe("shouldShowBottomNav", () => {
     "/insights",
     "/market",
     "/upgrade",
+    "/payments/success",
   ])("shows the nav on Level-1 tab %s when signed in", (path) => {
     expect(shouldShowBottomNav(path, true)).toBe(true);
   });
@@ -24,7 +25,6 @@ describe("shouldShowBottomNav", () => {
     "/recipes/shopping-list",
     "/shopping-list",
     "/shopping-list/upload",
-    "/payments/success",
     "/payments/error",
     "/terms",
     "/privacy",

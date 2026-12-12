@@ -302,7 +302,7 @@ Barras de radio 10: en meta `#9433EA`, sobre la meta `#B8863A`, hoy `violet-mist
 | Insights | `/insights` | `features/insights/pages/InsightsPage.tsx` + widgets |
 | Mercado (Pro) | `/market` | `features/market/pages/MercadoPage.tsx` |
 | Pro / Upgrade | `/upgrade` | `features/payments/pages/Upgrade.tsx`, `components/PricingCards.tsx` |
-| Pago exitoso | `/payments/success` | `features/payments/pages/PaymentSuccess.tsx` |
+| Pago exitoso | `/payments/success` | `features/payments/pages/PaymentSuccess.tsx`; muestra la navegación inferior con sesión iniciada |
 | Pago fallido | `/payments/error` | `features/payments/pages/PaymentError.tsx` |
 | 404 | `*` | `shared/pages/NotFoundPage.tsx` |
 
