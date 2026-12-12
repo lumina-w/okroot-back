@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => ({
         "images/logo.png",
         "images/logo-192.png",
         "images/logo-512.png",
+        "images/logo-maskable-512.png",
         "favicon.ico",
         "favicon-32.png",
         "robots.txt",
@@ -46,7 +47,7 @@ export default defineConfig(({ mode }) => ({
             type: "image/png",
           },
           {
-            src: "/images/logo-512.png",
+            src: "/images/logo-maskable-512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",
