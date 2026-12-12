@@ -50,18 +50,18 @@ export function UploadForm({ onSubmit, submitting = false }: UploadFormProps) {
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        className="flex flex-col items-center gap-2.5 rounded-card border-2 border-dashed border-violet-line bg-violet-soft px-5 py-8 transition-[background-color,border-color] duration-200 hover:border-primary hover:bg-violet-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex flex-col items-center gap-2.5 rounded-surface border-2 border-dashed border-border-accent bg-accent-subtle px-5 py-8 transition-[background-color,border-color] duration-200 hover:border-action hover:bg-accent-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         <span
-          className="grid h-[52px] w-[52px] place-items-center rounded-input bg-white text-primary"
+          className="grid h-[52px] w-[52px] place-items-center rounded-control bg-surface text-action"
           aria-hidden="true"
         >
           <Upload size={24} strokeWidth={1.8} />
         </span>
-        <span className="font-display text-card font-bold text-ink">
+        <span className="font-display text-heading-md font-bold text-fg">
           {fileName ? "Elegir otro archivo" : "Subir archivo CSV"}
         </span>
-        <span className="font-sans text-label text-muted">
+        <span className="font-body text-label-md text-fg-muted">
           Columnas: name, quantity, unit, category
         </span>
       </button>
@@ -69,12 +69,12 @@ export function UploadForm({ onSubmit, submitting = false }: UploadFormProps) {
       {result && (
         <div className="flex animate-sheet-in flex-col gap-2.5">
           {fileName && (
-            <span className="truncate font-sans text-body-sm font-semibold text-ink">
+            <span className="truncate font-body text-body-sm font-semibold text-fg">
               {fileName}
             </span>
           )}
           {result.rows.length > 0 && (
-            <span className="font-sans text-body-sm font-semibold text-ok">
+            <span className="font-body text-body-sm font-semibold text-success">
               {result.rows.length} ítem{result.rows.length !== 1 ? "s" : ""}{" "}
               válido{result.rows.length !== 1 ? "s" : ""} listo
               {result.rows.length !== 1 ? "s" : ""} para agregar.
@@ -82,14 +82,14 @@ export function UploadForm({ onSubmit, submitting = false }: UploadFormProps) {
           )}
 
           {result.errors.length > 0 && (
-            <div className="flex flex-col gap-1 rounded-input bg-caution-bg px-4 py-3.5">
-              <span className="font-sans text-body-sm font-bold text-caution">
+            <div className="flex flex-col gap-1 rounded-control bg-warning-subtle px-4 py-3.5">
+              <span className="font-body text-body-sm font-bold text-warning">
                 {result.errors.length} problema
                 {result.errors.length !== 1 ? "s" : ""}
               </span>
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {result.errors.map((err, i) => (
-                  <li key={i} className="font-sans text-label text-faint">
+                  <li key={i} className="font-body text-label-md text-fg-subtle">
                     {err}
                   </li>
                 ))}

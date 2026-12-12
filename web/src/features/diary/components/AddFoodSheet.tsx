@@ -114,18 +114,18 @@ export function AddFoodSheet({
         className="flex max-h-[55vh] flex-col gap-3 overflow-y-auto"
       >
         {history.length === 0 ? (
-          <p className="m-0 py-10 text-center font-sans text-body-sm text-muted">
+          <p className="m-0 py-10 text-center font-body text-body-sm text-fg-muted">
             Todavía no escaneas nada con macros nutricionales.{" "}
-            <span className="font-semibold text-primary">
+            <span className="font-semibold text-action">
               Usa el escáner primero →
             </span>
           </p>
         ) : (
           <>
-            <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted">
+            <span className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-fg-muted">
               Aptos para ti · recientes
             </span>
-            <ul className="m-0 list-none overflow-hidden rounded-card border border-line bg-white p-0">
+            <ul className="m-0 list-none overflow-hidden rounded-surface border border-border bg-surface p-0">
               {history
                 .filter((s) => s.name && s.macros)
                 .map((item, i, arr) => (
@@ -134,22 +134,22 @@ export function AddFoodSheet({
                       type="button"
                       disabled={isAddingMeal}
                       onClick={() => handleAddFromHistory(item)}
-                      className={`flex w-full items-center gap-3 bg-white px-4 py-3.5 text-left transition-colors duration-150 hover:bg-violet-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:opacity-50 ${
-                        i < arr.length - 1 ? "border-b border-cream-deep" : ""
+                      className={`flex w-full items-center gap-3 bg-surface px-4 py-3.5 text-left transition-colors duration-150 hover:bg-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus disabled:opacity-50 ${
+                        i < arr.length - 1 ? "border-b border-subtle" : ""
                       }`}
                     >
                       <span className="flex min-w-0 flex-1 flex-col gap-px">
-                        <span className="truncate font-sans text-body font-semibold text-ink">
+                        <span className="truncate font-body text-body-md font-semibold text-fg">
                           {item.name}
                         </span>
-                        <span className="font-sans text-[12.5px] text-muted">
+                        <span className="font-body text-[12.5px] text-fg-muted">
                           {item.macros?.kcal} kcal · P {item.macros?.protein} g
                           · C {item.macros?.carbs} g
                         </span>
                       </span>
                       <span
                         aria-label="Agregar"
-                        className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-primary text-white"
+                        className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-action text-on-action"
                       >
                         <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
                       </span>

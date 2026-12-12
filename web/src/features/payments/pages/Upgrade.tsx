@@ -43,13 +43,13 @@ export default function Upgrade() {
         eyebrow="Plan premium"
         title={
           <>
-            Escanea sin <span className="text-gradient">límite.</span>
+            Escanea sin <span className="text-gradient-action">límite.</span>
           </>
         }
       />
 
       <div className="flex flex-col gap-4 px-5 pb-6 pt-4">
-        <p className="m-0 font-sans text-body text-muted">
+        <p className="m-0 font-body text-body-md text-fg-muted">
           La versión gratuita es tuya para siempre. Mejora cuando quieras.
         </p>
 

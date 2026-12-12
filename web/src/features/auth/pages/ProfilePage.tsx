@@ -157,7 +157,7 @@ function UnitToggle({
     <div
       role="group"
       aria-label={label}
-      className="flex h-[46px] shrink-0 items-center rounded-input border border-line bg-white p-1"
+      className="flex h-[46px] shrink-0 items-center rounded-control border border-border bg-surface p-1"
     >
       {options.map((o) => (
         <button
@@ -166,11 +166,11 @@ function UnitToggle({
           aria-pressed={value === o}
           onClick={() => onChange(o)}
           className={[
-            "h-full rounded-input px-2.5 font-sans text-label font-semibold transition-colors duration-150",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+            "h-full rounded-control px-2.5 font-body text-label-md font-semibold transition-colors duration-150",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
             value === o
-              ? "bg-primary text-white"
-              : "bg-transparent text-ink hover:text-primary",
+              ? "bg-action text-on-action"
+              : "bg-transparent text-fg hover:text-action",
           ].join(" ")}
         >
           {o}
@@ -181,11 +181,11 @@ function UnitToggle({
 }
 
 const CHIP_BASE =
-  "rounded-input border-2 px-4 font-sans text-body-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-const CHIP_ON = "border-primary bg-violet-soft text-accent";
-const CHIP_OFF = "border-line bg-white text-ink";
-const CARD = "flex flex-col gap-3 rounded-card border border-line bg-white p-5";
-const CARD_TITLE = "m-0 font-display text-card font-bold text-ink";
+  "rounded-control border-2 px-4 font-body text-body-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const CHIP_ON = "border-action bg-accent-subtle text-accent";
+const CHIP_OFF = "border-border bg-surface text-fg";
+const CARD = "flex flex-col gap-3 rounded-surface border border-border bg-surface p-5";
+const CARD_TITLE = "m-0 font-display text-heading-md font-bold text-fg";
 
 type ProfileTab = "personal" | "okroot" | "app";
 
@@ -426,13 +426,13 @@ export default function ProfilePage() {
     <div className="screen flex min-h-dvh flex-col pb-3">
       <StickyBar left={<BackButton label="Volver" />} />
       <div className="flex flex-1 flex-col gap-[18px] px-5 pt-3 pb-5">
-        <div className="flex items-center gap-4 rounded-input border border-line bg-gradient-to-br from-violet-soft via-white to-violet-mist/60 p-4 shadow-card">
+        <div className="flex items-center gap-4 rounded-control border border-border bg-gradient-to-br from-accent-subtle via-surface to-accent-muted/60 p-4 shadow-raised">
           <div className="relative shrink-0">
             <button
               type="button"
               onClick={() => avatarInputRef.current?.click()}
               aria-label="Cambiar foto de perfil"
-              className="relative grid h-[74px] w-[74px] place-items-center overflow-hidden rounded-full bg-feature font-display text-[26px] font-extrabold tracking-[-0.03em] text-white ring-2 ring-primary/25 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              className="relative grid h-[74px] w-[74px] place-items-center overflow-hidden rounded-full bg-gradient-featured font-display text-[26px] font-extrabold tracking-[-0.03em] text-on-action ring-2 ring-focus/25 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
             >
               {avatarUrl ? (
                 <img
@@ -446,7 +446,7 @@ export default function ProfilePage() {
             </button>
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full border-2 border-white bg-primary text-white shadow-sm"
+              className="pointer-events-none absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-action text-on-action shadow-sm"
             >
               <Camera size={13} strokeWidth={2} />
             </span>
@@ -461,15 +461,15 @@ export default function ProfilePage() {
 
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="m-0 truncate font-display text-[24px] font-extrabold tracking-[-0.03em] text-ink">
+              <h1 className="m-0 truncate font-display text-[24px] font-extrabold tracking-[-0.03em] text-fg">
                 {name || user?.name || "Ana"}
               </h1>
               <span
                 className={[
-                  "inline-flex shrink-0 items-center gap-1 rounded-input px-2.5 py-0.5 font-sans text-micro font-bold",
+                  "inline-flex shrink-0 items-center gap-1 rounded-control px-2.5 py-0.5 font-body text-eyebrow font-bold",
                   user?.isPro
-                    ? "bg-primary text-white shadow-sm"
-                    : "bg-violet-soft text-accent",
+                    ? "bg-action text-on-action shadow-sm"
+                    : "bg-accent-subtle text-accent",
                 ].join(" ")}
               >
                 {user?.isPro && (
@@ -478,10 +478,10 @@ export default function ProfilePage() {
                 {user?.isPro ? "Plan Pro" : "Plan gratuito"}
               </span>
             </div>
-            <span className="truncate font-sans text-body-sm font-medium text-ink-2">
+            <span className="truncate font-body text-body-sm font-medium text-fg-soft">
               {email || user?.email}
             </span>
-            <span className="font-sans text-label text-muted">
+            <span className="font-body text-label-md text-fg-muted">
               Foto: JPG, PNG o WebP · Máx. 5 MB
             </span>
             {avatarUrl && (
@@ -492,7 +492,7 @@ export default function ProfilePage() {
                   setAvatarError(null);
                   setSaved(false);
                 }}
-                className="mt-0.5 inline-flex w-fit items-center gap-1 font-sans text-label font-semibold text-muted transition-colors hover:text-no focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="mt-0.5 inline-flex w-fit items-center gap-1 font-body text-label-md font-semibold text-fg-muted transition-colors hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
                 <Trash2 size={13} strokeWidth={1.8} aria-hidden="true" />
                 Quitar foto
@@ -506,7 +506,7 @@ export default function ProfilePage() {
         <div
           role="tablist"
           aria-label="Categorías del perfil"
-          className="grid grid-cols-3 gap-1 rounded-input border border-line bg-white p-1"
+          className="grid grid-cols-3 gap-1 rounded-control border border-border bg-surface p-1"
         >
           {PROFILE_TABS.map(({ id, label }) => {
             const selected = activeTab === id;
@@ -518,11 +518,11 @@ export default function ProfilePage() {
                 aria-selected={selected}
                 onClick={() => setActiveTab(id)}
                 className={[
-                  "rounded-input px-2 py-2 text-center font-sans text-label font-semibold transition-colors duration-150",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  "rounded-control px-2 py-2 text-center font-body text-label-md font-semibold transition-colors duration-150",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                   selected
-                    ? "bg-primary text-white shadow-sm"
-                    : "bg-transparent text-muted hover:text-ink",
+                    ? "bg-action text-on-action shadow-sm"
+                    : "bg-transparent text-fg-muted hover:text-fg",
                 ].join(" ")}
               >
                 {label}
@@ -598,7 +598,7 @@ export default function ProfilePage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1.5">
                   <label
-                    className="font-sans text-label font-semibold text-ink-2"
+                    className="font-body text-label-md font-semibold text-fg-soft"
                     htmlFor="profile-weight"
                   >
                     Peso
@@ -630,7 +630,7 @@ export default function ProfilePage() {
 
                 <div className="flex flex-col gap-1.5">
                   <label
-                    className="font-sans text-label font-semibold text-ink-2"
+                    className="font-body text-label-md font-semibold text-fg-soft"
                     htmlFor="profile-height"
                   >
                     Altura
@@ -690,7 +690,7 @@ export default function ProfilePage() {
               );
             })}
           </div>
-          <span className="font-sans text-label text-muted">
+          <span className="font-body text-label-md text-fg-muted">
             Cada escaneo cruza las que tengas activas.
           </span>
         </section>
@@ -716,7 +716,7 @@ export default function ProfilePage() {
                 <li
                   key={t.id}
                   title={triggerConditionLabel(t.condition)}
-                  className="inline-flex h-[38px] items-center gap-1.5 rounded-full bg-violet-soft pl-3.5 pr-2 font-sans text-body-sm font-semibold text-accent"
+                  className="inline-flex h-[38px] items-center gap-1.5 rounded-full bg-accent-subtle pl-3.5 pr-2 font-body text-body-sm font-semibold text-accent"
                 >
                   {t.ingredientName}
                   <button
@@ -729,7 +729,7 @@ export default function ProfilePage() {
                     }
                     disabled={isRemovingTrigger}
                     aria-label={`Eliminar ${t.ingredientName}`}
-                    className="grid h-[26px] w-[26px] place-items-center rounded-full bg-white text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+                    className="grid h-[26px] w-[26px] place-items-center rounded-full bg-surface text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50"
                   >
                     <X size={14} strokeWidth={2} aria-hidden="true" />
                   </button>
@@ -737,7 +737,7 @@ export default function ProfilePage() {
               ))}
             </ul>
           ) : (
-            <p className="m-0 font-sans text-label text-muted">
+            <p className="m-0 font-body text-label-md text-fg-muted">
               Sin ingredientes registrados.
             </p>
           )}
@@ -822,7 +822,7 @@ export default function ProfilePage() {
         {activeTab === "app" && <AppInstallSection />}
       </div>
 
-      <div className="sticky bottom-3 z-20 mx-3 mt-auto flex flex-col gap-2 rounded-input bg-cream/90 p-3 shadow-nav backdrop-blur-[12px]">
+      <div className="sticky bottom-3 z-20 mx-3 mt-auto flex flex-col gap-2 rounded-control bg-canvas/90 p-3 shadow-navigation backdrop-blur-[12px]">
         {activeTab !== "app" ? (
           <>
             {saved && (

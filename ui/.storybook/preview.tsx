@@ -8,7 +8,7 @@ const preview: Preview = {
   },
   decorators: [
     (Story) => (
-      <div className="bg-cream p-4 text-ink">
+      <div className="bg-canvas p-4 text-fg">
         <Story />
       </div>
     ),

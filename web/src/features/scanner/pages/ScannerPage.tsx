@@ -115,7 +115,7 @@ export default function ScannerPage() {
           conditionNames.length > 0 ? conditionNames.join(" + ") : undefined
         }
         subtitle={
-          <p className="m-0 font-sans text-body-sm text-muted">
+          <p className="m-0 font-body text-body-sm text-fg-muted">
             Escanea etiquetas y registra tus comidas hoy para comer sin
             adivinar.
           </p>
@@ -166,7 +166,7 @@ export default function ScannerPage() {
           <img
             src={previewUrl}
             alt="Vista previa de la etiqueta"
-            className="max-h-60 rounded-select border border-line bg-white object-contain"
+            className="max-h-60 rounded-control border border-border bg-surface object-contain"
           />
         )}
 

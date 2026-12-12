@@ -33,7 +33,7 @@ export function NavigationProgress() {
     <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] mx-auto h-[2px] max-w-md">
       <div
         ref={bar}
-        className="h-full w-full origin-left scale-x-0 bg-violet opacity-0"
+        className="h-full w-full origin-left scale-x-0 bg-action opacity-0"
       />
     </div>
   );

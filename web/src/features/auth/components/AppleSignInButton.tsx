@@ -48,7 +48,7 @@ export function AppleSignInButton({
         type="button"
         disabled={disabled || busy}
         onClick={() => void handleClick()}
-        className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-input bg-black px-6 font-sans text-body-lg font-semibold text-white transition-[transform,opacity] duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40"
+        className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-control bg-inverse px-6 font-body text-body-lg font-semibold text-on-action transition-[transform,opacity] duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40"
       >
         <svg
           width="16"
@@ -62,7 +62,7 @@ export function AppleSignInButton({
         Continuar con Apple
       </button>
       {error ? (
-        <p role="alert" className="m-0 text-center text-caption text-no">
+        <p role="alert" className="m-0 text-center text-caption text-danger">
           {error}
         </p>
       ) : null}

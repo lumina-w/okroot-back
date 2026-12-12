@@ -27,17 +27,17 @@ export function MacrosGrid({ macros, tone = "cream" }: MacrosGridProps) {
         return (
           <div
             key={key}
-            className={`flex flex-col items-center gap-0.5 rounded-input px-1 ${
+            className={`flex flex-col items-center gap-0.5 rounded-control px-1 ${
               tone === "white"
-                ? "border border-line bg-white py-3"
-                : "bg-cream py-2.5"
+                ? "border border-border bg-surface py-3"
+                : "bg-canvas py-2.5"
             }`}
           >
-            <p className="m-0 font-display text-card font-bold text-ink">
+            <p className="m-0 font-display text-heading-md font-bold text-fg">
               {v}
               {unit}
             </p>
-            <p className="m-0 font-sans text-nav font-semibold uppercase tracking-[0.06em] text-muted">
+            <p className="m-0 font-body text-label-sm font-semibold uppercase tracking-[0.06em] text-fg-muted">
               {label}
             </p>
           </div>

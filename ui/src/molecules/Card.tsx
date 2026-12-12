@@ -28,7 +28,7 @@ export function Card({
       aria-labelledby={ariaLabelledBy}
       role={role}
       className={cn(
-        "bg-white rounded-card border border-line",
+        "bg-surface rounded-surface border border-border",
         padding,
         onClick &&
           "cursor-pointer active:scale-[0.99] transition-transform duration-[150ms]",

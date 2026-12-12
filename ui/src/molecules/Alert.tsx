@@ -6,10 +6,10 @@ export type AlertVariant = "destructive" | "error" | "info" | "success";
 export type AlertPlacement = "inline" | "floating";
 
 const VARIANT_CLASSES: Record<AlertVariant, string> = {
-  destructive: "bg-no-bg text-no",
-  error: "bg-no-bg text-no",
-  info: "bg-violet-soft text-accent",
-  success: "bg-ok-bg text-ok",
+  destructive: "bg-danger-subtle text-danger",
+  error: "bg-danger-subtle text-danger",
+  info: "bg-accent-subtle text-accent",
+  success: "bg-success-subtle text-success",
 };
 
 function VariantIcon({ variant }: { variant: AlertVariant }) {
@@ -57,10 +57,10 @@ export function Alert({
       role={role}
       aria-live="polite"
       className={cn(
-        "flex items-center gap-2.5 rounded-input px-4 py-3",
-        "font-sans text-body-sm font-medium leading-snug",
+        "flex items-center gap-2.5 rounded-control px-4 py-3",
+        "font-body text-body-sm font-medium leading-snug",
         VARIANT_CLASSES[variant],
-        placement === "floating" && "shadow-nav animate-fade-in",
+        placement === "floating" && "shadow-navigation animate-fade-in",
         className,
       )}
     >
@@ -71,7 +71,7 @@ export function Alert({
           type="button"
           onClick={onDismiss}
           aria-label="Cerrar mensaje"
-          className="grid h-6 w-6 shrink-0 place-items-center rounded-input opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="grid h-6 w-6 shrink-0 place-items-center rounded-control opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           <X size={14} strokeWidth={2} aria-hidden="true" />
         </button>

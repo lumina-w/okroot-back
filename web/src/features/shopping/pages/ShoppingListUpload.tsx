@@ -44,10 +44,10 @@ export default function ShoppingListUpload() {
       <div className="flex flex-col gap-[18px] px-5 pt-3">
 
         <div className="flex flex-col gap-2">
-          <h1 className="m-0 font-display text-title-detail font-extrabold text-ink">
+          <h1 className="m-0 font-display text-display-sm font-extrabold text-fg">
             Sube tu lista
           </h1>
-          <p className="m-0 font-sans text-body text-muted">
+          <p className="m-0 font-body text-body-md text-fg-muted">
             Un CSV con tus ítems. Validamos formato, cantidades y categorías
             antes de agregarlos.
           </p>
@@ -55,20 +55,20 @@ export default function ShoppingListUpload() {
 
         <UploadForm onSubmit={handleSubmit} submitting={submitting} />
 
-        <div className="flex flex-col gap-2 rounded-card border border-line bg-white px-[18px] py-4">
+        <div className="flex flex-col gap-2 rounded-surface border border-border bg-surface px-[18px] py-4">
           <div className="flex items-center justify-between">
-            <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted">
+            <span className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-fg-muted">
               Formato de ejemplo
             </span>
             <button
               type="button"
               onClick={downloadShoppingTemplate}
-              className="rounded-full font-sans text-label font-semibold text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="rounded-full font-body text-label-md font-semibold text-action hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               Descargar plantilla
             </button>
           </div>
-          <pre className="m-0 whitespace-pre-wrap font-mono text-micro font-normal normal-case leading-[1.6] tracking-normal text-muted">
+          <pre className="m-0 whitespace-pre-wrap font-mono text-eyebrow font-normal normal-case leading-[1.6] tracking-normal text-fg-muted">
             {`name, quantity, unit, category
 "arroz blanco", 2, kg, granos
 "huevo", 12, unidad, proteinas`}

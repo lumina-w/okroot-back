@@ -20,7 +20,7 @@ export function PhoneFrame() {
   const showNav = shouldShowBottomNav(pathname, isAuthenticated);
 
   return (
-    <div className="w-full max-w-md mx-auto min-h-dvh relative bg-cream">
+    <div className="w-full max-w-md mx-auto min-h-dvh relative bg-canvas">
       <NavigationProgress />
       <RouteTransition>
         <Outlet />

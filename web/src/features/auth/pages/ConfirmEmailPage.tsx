@@ -36,29 +36,29 @@ export default function ConfirmEmailPage() {
       <span
         className={`grid h-20 w-20 place-items-center rounded-full ${
           loading
-            ? "bg-violet-mist"
+            ? "bg-accent-muted"
             : success
-              ? "bg-feature text-white shadow-feature"
-              : "bg-no-bg text-no"
+              ? "bg-gradient-featured text-on-action shadow-featured"
+              : "bg-danger-subtle text-danger"
         }`}
         aria-hidden="true"
       >
         {loading ? (
-          <span className="h-9 w-9 animate-spin rounded-full border-4 border-white border-t-primary" />
+          <span className="h-9 w-9 animate-spin rounded-full border-4 border-surface border-t-action" />
         ) : success ? (
           <Check size={36} strokeWidth={2.2} />
         ) : (
           <X size={34} strokeWidth={2.2} />
         )}
       </span>
-      <h1 className="m-0 font-display text-title font-extrabold text-ink">
+      <h1 className="m-0 font-display text-display-md font-extrabold text-fg">
         {loading
           ? "Confirmando tu correo…"
           : success
             ? "Correo confirmado."
             : "No pudimos confirmar tu correo."}
       </h1>
-      <p className="m-0 max-w-[30ch] font-sans text-body text-muted">
+      <p className="m-0 max-w-[30ch] font-body text-body-md text-fg-muted">
         {loading
           ? "Estamos validando tu enlace."
           : success

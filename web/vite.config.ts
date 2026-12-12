@@ -2,11 +2,31 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "node:path";
+import type { Plugin } from "vite";
+
+// The fonts come from @lumina-w/okroot-ui and get hashed names at build time, so the
+// preload links are injected from the bundle instead of written in index.html.
+function preloadFonts(): Plugin {
+  return {
+    name: "okroot:preload-fonts",
+    apply: "build",
+    transformIndexHtml(_html, ctx) {
+      return Object.keys(ctx.bundle ?? {})
+        .filter((file) => file.endsWith(".woff2"))
+        .map((file) => ({
+          tag: "link",
+          attrs: { rel: "preload", href: `/${file}`, as: "font", type: "font/woff2", crossorigin: "" },
+          injectTo: "head" as const,
+        }));
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => ({
   base: "/",
   plugins: [
     react(),
+    preloadFonts(),
     VitePWA({
       // `pnpm build:native` (mode "native") ships the bundle inside the
       // Capacitor app: assets are already local and updates come through the
@@ -55,7 +75,7 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,webp}"],
+        globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff2}"],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/app\.okroot\.co\/api\/.*/i,

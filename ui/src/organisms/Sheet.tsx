@@ -30,7 +30,7 @@ export function Sheet({
           className={cn(
             "fixed bottom-0 inset-x-0 z-50 mx-auto w-full max-w-md",
             "max-h-[90dvh] overflow-y-auto overscroll-contain",
-            "bg-cream rounded-t-input outline-none",
+            "bg-canvas rounded-t-control outline-none",
             "flex flex-col gap-4 px-5 pt-3 pb-[34px]",
             "animate-sheet-in",
             "data-[state=closed]:animate-sheet-out",
@@ -40,22 +40,22 @@ export function Sheet({
         >
           {/* Handle */}
           <div className="flex justify-center" aria-hidden="true">
-            <div className="w-10 h-[5px] rounded-full bg-line" />
+            <div className="w-10 h-[5px] rounded-full bg-border" />
           </div>
 
           {/* Header */}
           <div className="flex items-center justify-between">
-            <Dialog.Title className="font-display font-extrabold text-[24px] tracking-[-0.035em] text-ink m-0">
+            <Dialog.Title className="font-display font-extrabold text-[24px] tracking-[-0.035em] text-fg m-0">
               {title}
             </Dialog.Title>
             <Dialog.Close
-              className="w-10 h-10 rounded-input bg-white border border-line grid place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="w-10 h-10 rounded-control bg-surface border border-border grid place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               aria-label="Cerrar"
             >
               <X
                 size={16}
                 strokeWidth={2}
-                color="var(--color-ink)"
+                color="var(--okroot-color-text-primary)"
                 aria-hidden="true"
               />
             </Dialog.Close>
@@ -64,7 +64,7 @@ export function Sheet({
           {description && (
             <p
               id="sheet-desc"
-              className="font-sans text-body-sm text-muted m-0"
+              className="font-body text-body-sm text-fg-muted m-0"
             >
               {description}
             </p>

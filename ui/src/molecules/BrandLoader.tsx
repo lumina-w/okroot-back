@@ -30,7 +30,7 @@ export function BrandLoader({
       aria-hidden="true"
       className="inline-flex items-baseline select-none"
       style={{
-        fontFamily: "var(--font-display)",
+        fontFamily: "var(--okroot-font-family-display)",
         fontSize: 44,
         lineHeight: 1,
         letterSpacing: "-0.04em",
@@ -41,7 +41,7 @@ export function BrandLoader({
           key={`${char}-${index}`}
           className="okroot-write-letter inline-block"
           style={{
-            color: isBrandPrefix ? "var(--color-primary)" : "var(--color-ink)",
+            color: isBrandPrefix ? "var(--okroot-color-action-primary)" : "var(--okroot-color-text-primary)",
             fontWeight: isBrandPrefix ? 800 : 500,
             animationDelay: `${index * 45}ms`,
           }}
@@ -50,7 +50,7 @@ export function BrandLoader({
         </span>
       ))}
       <span
-        className="okroot-write-cursor ml-0.5 inline-block h-[0.82em] w-[2.5px] translate-y-[0.04em] rounded-full bg-primary"
+        className="okroot-write-cursor ml-0.5 inline-block h-[0.82em] w-[2.5px] translate-y-[0.04em] rounded-full bg-action"
       />
     </span>
   );
@@ -74,7 +74,7 @@ export function BrandLoader({
       aria-label={label}
       aria-live="polite"
       className={cn(
-        "fixed inset-0 z-[85] flex items-center justify-center bg-cream/85 backdrop-blur-sm",
+        "fixed inset-0 z-[85] flex items-center justify-center bg-canvas/85 backdrop-blur-sm",
         className,
       )}
     >
