@@ -17,7 +17,9 @@ app in `web/` (imported from `lumina-w/okroot-front`; its own guide is `web/CLAU
 the design system `@okroot/ui` in `ui/` (components and Tailwind theme, consumed
 by web as `workspace:^`, versioned but never published) and the Astro landing page
 in `page/` (imported from `lumina-w/okroot-page`, deployed by Vercel with Root
-Directory `page`; its own guide is `page/CLAUDE.md`).
+Directory `page`; its own guide is `page/CLAUDE.md`). `docs/` (imported from
+`lumina-w/okroot-docs`) is reserved for the public customer docs site, which does
+not exist yet (`docs/roadmap.md`).
 
 ## Owner
 

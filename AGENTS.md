@@ -22,7 +22,8 @@ with celiac disease, diabetes, and/or lactose intolerance. This repo is the
 okroot monorepo: the API in `api/`, the web app in `web/` (imported from
 `lumina-w/okroot-front`, which has its own `web/AGENTS.md`) and the design
 system `@okroot/ui` in `ui/` and the landing page in `page/` (imported from
-`lumina-w/okroot-page`). The codebase is
+`lumina-w/okroot-page`). `docs/` is reserved for the public customer docs
+site (pending, see `docs/roadmap.md`). The codebase is
 proprietary (see `LICENSE`) — not open source.
 
 ## Stack

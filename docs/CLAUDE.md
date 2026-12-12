@@ -1,5 +1,6 @@
-# CLAUDE.md: okroot-docs
+# CLAUDE.md: okroot docs/
 
 @AGENTS.md
 
-@.agents/agent-standard.md
+The repository-wide rules (agent standard, git flow, CI and deploy) are in the
+root `CLAUDE.md`.
