@@ -80,7 +80,7 @@ Verified locally: frozen `pnpm install`; web lint, typecheck, 332 tests and buil
 
 - [x] **Bring `dev` into the branch**: merged on 2026-12-12 with #225 (libc upgrade, applied to `api/Dockerfile`).
 - [ ] **#219** (`feature/internal-commercial-api`, open and red) adds `apps/catalog/` at the old root: when it merges into `dev`, merge `dev` again and move `apps/catalog/` under `api/`.
-- [x] **Open the single pull request** `chore/monorepo-prep` into `dev` (2026-12-12); merging it needs the owner to switch the required check of `dev` to `gate`.
+- [ ] **Open the single pull request** `chore/monorepo-prep` into `dev` only when every migration item is done (owner rule: commits and pushes only until then; #222 and #227 were opened early and closed). Merging it needs the owner to switch the required check of `dev` to `gate`.
 - [ ] **Production of okroot-back**: the `main` CD of 2026-12-11 failed on Trivy (libc, fixed by #225 on `dev`), so production still runs the previous api image. The owner decided not to block the migration on it (no users yet); it ships with the next `stg -> main` promotion.
 - [ ] **ui follow-ups**: Storybook (port 6016); `ui/src` still uses `../` imports, since an `@/` alias would collide with web's (option: package `imports` with `#` subpaths).
 - [ ] **docs site**: see `docs/roadmap.md`.
