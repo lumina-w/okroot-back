@@ -115,6 +115,10 @@ The exact commands are in [`AGENTS.md`, Commands](/AGENTS.md#commands).
 
 ## Checks a pull request needs
 
+Every CI job is reported as `ci / <name>` (the jobs live in `product-ci.yml`,
+called from `ci.yml`). Only `ci / gate`, `gitleaks / Secret scan (gitleaks)` and
+the flow checks are required.
+
 | Check | What it verifies |
 |---|---|
 | `api / lint` | `ruff check .` and `ruff format . --check` in `api/` |
@@ -126,7 +130,7 @@ The exact commands are in [`AGENTS.md`, Commands](/AGENTS.md#commands).
 | `gitleaks` | The pull request's commits hold no secret |
 
 The `api` jobs run only when `api/` changed, `deploy / scripts` only when
-`deploy/` changed, `workspace` only when the pnpm workspace changed. `gate`, the only required check, needs all of them and
+`deploy/` changed, `workspace` only when the pnpm workspace changed. `ci / gate` needs all of them and
 fails when one failed or was cancelled; a skipped job passes.
 
 ## Review

@@ -95,7 +95,7 @@ Verified locally: frozen `pnpm install`; web lint, typecheck, 332 tests and buil
 - [ ] Close the open pull requests of okroot-page (7) and okroot-docs (5), and disable Renovate or archive okroot-front, okroot-page and okroot-docs: Renovate merged two lockfile bumps into okroot-front `dev` after the freeze (they do not enter the monorepo; Renovate proposes them again here).
 - [ ] Check that `VITE_API_BASE_URL_STG/PROD` and `VITE_GOOGLE_CLIENT_ID_STG/PROD` exist in this repository (copied by the owner; the agent token cannot read variables).
 - [ ] Grant Actions write access to the `okroot-web` GHCR package once the first CD run creates it.
-- [ ] Switch the required check `ci / gate` to `gate` on `dev`, `stg` and `main` right before the pull request merges, then run the per-stack checklist of `deploy/DEPLOYMENT.md`, Moving to the monorepo layout.
+- [ ] Run the per-stack checklist of `deploy/DEPLOYMENT.md`, Moving to the monorepo layout.
 - [ ] Relink the Vercel project of page (Root Directory `page`, Ignored Build Step `npx turbo-ignore`) when the pull request reaches `main`.
 - [x] Repository renamed to `lumina-w/okroot` by the owner (2026-12-12); references updated. Historical mentions (old image `okroot-back`, dated audit notes) keep the old name. okroot-docs is private and archived.
 - [x] Local work in okroot-front and okroot-page not in the import: the brand icons, the bottom navigation fix and the standard local ports are ported (c02c0ee, 9446f32, cdc1db2); their roadmap notes are folded into `web/docs/roadmap.md`, and the uncommitted changes of okroot-page were already in the import. The old clones stay as they are until the retirement.
