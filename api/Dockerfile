@@ -54,9 +54,12 @@ RUN SECRET_KEY=collectstatic-build-only \
     /opt/venv/bin/python manage.py collectstatic --noinput
 
 FROM python:${PYTHON_VERSION}-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
-# wget backs the health checks (this image's and the Compose files').
+# wget backs the health checks (this image's and the Compose files'). The
+# only-upgrade line pulls Debian security fixes the pinned base image does not
+# carry yet (libc6 for CVE-2026-136270); drop it once the base digest has them.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends wget \
+    && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin \
     && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --home-dir /app --shell /usr/sbin/nologin app
