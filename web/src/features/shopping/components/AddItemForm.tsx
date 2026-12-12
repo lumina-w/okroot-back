@@ -32,8 +32,8 @@ const UNITS = [
 ] as const;
 
 const SELECT_CLASS =
-  "h-12 w-full rounded-input border-2 border-line-strong bg-white px-3 font-sans text-body capitalize text-ink outline-none transition-[border-color] duration-150 focus:border-primary";
-const FIELD_LABEL = "font-sans text-label font-semibold text-ink-2";
+  "h-12 w-full rounded-control border-2 border-border-strong bg-surface px-3 font-body text-body-md capitalize text-fg outline-none transition-[border-color] duration-150 focus:border-action";
+const FIELD_LABEL = "font-body text-label-md font-semibold text-fg-soft";
 
 /**
  * Add a single item to the shopping list (online-first via recipesApi,
@@ -69,7 +69,7 @@ export function AddItemForm({ onAdded }: { onAdded?: () => void }) {
   };
 
   return (
-    <div className="flex animate-sheet-in flex-col gap-2.5 rounded-card border border-line bg-white p-4">
+    <div className="flex animate-sheet-in flex-col gap-2.5 rounded-surface border border-border bg-surface p-4">
       <Input
         label="Alimento"
         value={name}

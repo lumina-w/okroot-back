@@ -69,17 +69,17 @@ export function ChangePasswordCard() {
   return (
     <section
       aria-labelledby="profile-password"
-      className="flex flex-col gap-3 rounded-card border border-line bg-white p-5"
+      className="flex flex-col gap-3 rounded-surface border border-border bg-surface p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2
             id="profile-password"
-            className="m-0 font-display text-card font-bold text-ink"
+            className="m-0 font-display text-heading-md font-bold text-fg"
           >
             Contraseña
           </h2>
-          <p className="m-0 mt-0.5 font-sans text-body-sm text-muted">
+          <p className="m-0 mt-0.5 font-body text-body-sm text-fg-muted">
             {user?.hasPassword === false
               ? "Aún no tienes contraseña local configurada."
               : "Actualiza tu contraseña cuando lo necesites."}

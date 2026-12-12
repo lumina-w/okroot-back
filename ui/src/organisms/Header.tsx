@@ -23,7 +23,7 @@ export function Header({
   return (
     <header className="flex flex-col items-start gap-2.5 px-5 pt-7">
       {greeting && (
-        <p className="m-0 font-display text-[24px] font-extrabold leading-tight tracking-[-0.03em] text-ink">
+        <p className="m-0 font-display text-[24px] font-extrabold leading-tight tracking-[-0.03em] text-fg">
           {greeting}
         </p>
       )}
@@ -31,24 +31,24 @@ export function Header({
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           {eyebrow && (
             <p
-              className={`m-0 rounded-input border px-3 py-1.5 font-sans text-micro font-semibold leading-none tracking-normal ${
+              className={`m-0 rounded-control border px-3 py-1.5 font-body text-eyebrow font-semibold leading-none tracking-normal ${
                 eyebrowTone === "primary"
-                  ? "border-primary bg-primary text-white"
-                  : "border-line bg-white text-violet-deep"
+                  ? "border-action bg-action text-on-action"
+                  : "border-border bg-surface text-accent-emphasis"
               }`}
             >
               {eyebrow}
             </p>
           )}
           {secondaryEyebrow && (
-            <p className="m-0 rounded-input border border-primary bg-primary px-3 py-1.5 font-sans text-micro font-semibold leading-none tracking-normal text-white shadow-sm">
+            <p className="m-0 rounded-control border border-action bg-action px-3 py-1.5 font-body text-eyebrow font-semibold leading-none tracking-normal text-on-action shadow-sm">
               {secondaryEyebrow}
             </p>
           )}
         </div>
       )}
       {subtitle && <div className="flex flex-col gap-0.5">{subtitle}</div>}
-      <h1 className="m-0 font-display text-title font-extrabold text-ink">
+      <h1 className="m-0 font-display text-display-md font-extrabold text-fg">
         {title}
       </h1>
     </header>

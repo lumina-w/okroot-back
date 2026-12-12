@@ -64,24 +64,24 @@ export function SyncStatusBadge() {
   }
 
   const STATUS =
-    "inline-flex items-center gap-1 font-sans text-label leading-[1.4] text-[#f2f2f2]";
+    "inline-flex items-center gap-1 font-body text-label-md leading-[1.4] text-fg-inverse";
   const PILL =
-    "inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-[3px] font-sans text-micro font-semibold leading-none tracking-normal text-[#f2f2f2]";
+    "inline-flex items-center gap-1 rounded-full bg-on-action/15 px-2 py-[3px] font-body text-eyebrow font-semibold leading-none tracking-normal text-fg-inverse";
 
   return (
     <div
-      className="mx-5 mt-3.5 flex items-center gap-2.5 rounded-input bg-accent px-3.5 py-2.5"
+      className="mx-5 mt-3.5 flex items-center gap-2.5 rounded-control bg-accent px-3.5 py-2.5"
       role="status"
       aria-live="polite"
     >
       {!online && (
         <>
           <span
-            className="h-2 w-2 shrink-0 rounded-full bg-caution-bar"
+            className="h-2 w-2 shrink-0 rounded-full bg-warning-fill"
             aria-hidden="true"
           />
           <span
-            className="flex-1 font-sans text-label leading-[1.4] text-[#f2f2f2]"
+            className="flex-1 font-body text-label-md leading-[1.4] text-fg-inverse"
             aria-label="Sin conexión"
           >
             Sin conexión. Todo se guarda aquí y se sincroniza solo.
@@ -115,7 +115,7 @@ export function SyncStatusBadge() {
         <button
           type="button"
           onClick={() => void syncManager.syncAll()}
-          className={`${PILL} cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-on`}
+          className={`${PILL} cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-accent`}
           aria-label={`${failed} operaciones fallidas. Toca para reintentar.`}
         >
           <AlertCircle size={12} strokeWidth={1.8} aria-hidden="true" />

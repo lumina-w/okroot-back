@@ -84,11 +84,11 @@ export default function ResetPasswordPage() {
     }
   };
 
-  const H1 = "m-0 font-display text-title-auth font-extrabold text-ink";
-  const LEAD = "m-0 font-sans text-body-lg text-muted";
+  const H1 = "m-0 font-display text-display-lg font-extrabold text-fg";
+  const LEAD = "m-0 font-body text-body-lg text-fg-muted";
   const OkCircle = (
     <span
-      className="grid h-[72px] w-[72px] place-items-center rounded-full bg-ok-bg text-ok"
+      className="grid h-[72px] w-[72px] place-items-center rounded-full bg-success-subtle text-success"
       aria-hidden="true"
     >
       <Check size={34} strokeWidth={2} />
@@ -225,7 +225,7 @@ export default function ResetPasswordPage() {
             <h1 className={H1}>Revisa tu correo.</h1>
             <p className={LEAD}>
               Enviamos un enlace a{" "}
-              <strong className="font-semibold text-ink">{sentEmail}</strong>.
+              <strong className="font-semibold text-fg">{sentEmail}</strong>.
               Si no lo ves, revisa la carpeta de spam.
             </p>
           </div>

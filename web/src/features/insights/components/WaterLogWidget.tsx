@@ -24,10 +24,10 @@ export function WaterLogWidget({
   };
 
   return (
-    <div className="flex flex-col gap-3.5 rounded-card border border-line bg-white p-5">
+    <div className="flex flex-col gap-3.5 rounded-surface border border-border bg-surface p-5">
       <div className="flex items-baseline justify-between">
-        <h3 className="m-0 font-display text-card font-bold text-ink">Agua</h3>
-        <span className="font-sans text-body-sm font-semibold text-ink">
+        <h3 className="m-0 font-display text-heading-md font-bold text-fg">Agua</h3>
+        <span className="font-body text-body-sm font-semibold text-fg">
           {glasses}/{TOTAL_GLASSES} vasos
         </span>
       </div>
@@ -47,10 +47,10 @@ export function WaterLogWidget({
               disabled={isUpdating}
               aria-label={`Vaso ${i + 1}: ${filled ? "lleno" : "vacío"}`}
               aria-pressed={filled}
-              className={`grid aspect-square place-items-center rounded-tile border p-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
+              className={`grid aspect-square place-items-center rounded-surface border p-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 ${
                 filled
-                  ? "border-primary bg-violet-soft text-primary"
-                  : "border-line bg-white text-line-strong"
+                  ? "border-action bg-accent-subtle text-action"
+                  : "border-border bg-surface text-border-strong"
               }`}
             >
               <Droplet

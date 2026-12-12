@@ -43,7 +43,7 @@ function formatDate(iso?: string): string {
 }
 
 const MICRO_LABEL =
-  "font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted";
+  "font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-fg-muted";
 
 export default function ScanDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -64,7 +64,7 @@ export default function ScanDetailPage() {
   if (isError || !scan) {
     return (
       <div className="screen flex min-h-dvh flex-col items-center justify-center gap-4 px-6">
-        <p className="m-0 text-center font-display text-section font-extrabold text-ink">
+        <p className="m-0 text-center font-display text-heading-lg font-extrabold text-fg">
           No pudimos cargar este escaneo
         </p>
         <BackButton to="/scanner/history" label="Historial" />
@@ -90,12 +90,12 @@ export default function ScanDetailPage() {
         <div className="flex flex-col gap-2">
           <h1
             id="scan-title"
-            className="m-0 font-display text-title-detail font-extrabold text-ink"
+            className="m-0 font-display text-display-sm font-extrabold text-fg"
           >
             {scan.productName?.trim() || "Producto sin nombre"}
           </h1>
           {scan.brand && (
-            <p className="m-0 font-sans text-label text-muted">{scan.brand}</p>
+            <p className="m-0 font-body text-label-md text-fg-muted">{scan.brand}</p>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <VerdictBadge verdict={scan.verdict} />
@@ -103,7 +103,7 @@ export default function ScanDetailPage() {
               {formatScanRiskSummary(scan)}
             </Pill>
           </div>
-          <span className="font-sans text-body-sm text-muted">
+          <span className="font-body text-body-sm text-fg-muted">
             {formatDate(scan.createdAt ?? scan.scannedAt)}
           </span>
         </div>
@@ -113,14 +113,14 @@ export default function ScanDetailPage() {
             type="button"
             onClick={() => setPhotoOpen(true)}
             aria-label="Ampliar foto del escaneo"
-            className="group relative overflow-hidden rounded-card border border-line bg-white text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="group relative overflow-hidden rounded-surface border border-border bg-surface text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <img
               src={scan.thumbnailUrl}
               alt={`Foto de ${scan.productName?.trim() || "producto escaneado"}`}
               className="block h-[210px] w-full object-cover"
             />
-            <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-input bg-accent/85 px-3 py-1 font-sans text-micro font-semibold text-white backdrop-blur-xs">
+            <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-control bg-accent/85 px-3 py-1 font-body text-eyebrow font-semibold text-on-action backdrop-blur-xs">
               <Maximize2 size={12} aria-hidden="true" />
               Ver foto
             </span>
@@ -128,15 +128,15 @@ export default function ScanDetailPage() {
         ) : (
           <div
             aria-label="Vista previa de etiqueta sin foto"
-            className="flex flex-col items-center justify-center gap-2 rounded-card border border-dashed border-line bg-cream-deep/60 px-5 py-7 text-center"
+            className="flex flex-col items-center justify-center gap-2 rounded-surface border border-dashed border-border bg-subtle/60 px-5 py-7 text-center"
           >
-            <div className="grid h-11 w-11 place-items-center rounded-full bg-white text-muted shadow-card">
+            <div className="grid h-11 w-11 place-items-center rounded-full bg-surface text-fg-muted shadow-raised">
               <Camera size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <p className="m-0 font-sans text-body-sm font-semibold text-ink-2">
+            <p className="m-0 font-body text-body-sm font-semibold text-fg-soft">
               Vista previa de etiqueta (mockup)
             </p>
-            <p className="m-0 max-w-[260px] font-sans text-label text-muted">
+            <p className="m-0 max-w-[260px] font-body text-label-md text-fg-muted">
               La foto real tomada con la cámara se mostrará aquí en tus próximos escaneos.
             </p>
           </div>
@@ -144,7 +144,7 @@ export default function ScanDetailPage() {
 
         {scan.analysisText?.trim() && (
           <Card padding="px-[18px] py-4">
-            <p className="m-0 whitespace-pre-line font-sans text-body leading-[1.6] text-ink-2">
+            <p className="m-0 whitespace-pre-line font-body text-body-md leading-[1.6] text-fg-soft">
               {scan.analysisText}
             </p>
           </Card>
@@ -162,20 +162,20 @@ export default function ScanDetailPage() {
               return (
                 <li
                   key={row.key}
-                  className="flex items-center gap-3 border-b border-cream-deep py-3 last:border-b-0"
+                  className="flex items-center gap-3 border-b border-subtle py-3 last:border-b-0"
                 >
                   <span
                     aria-hidden="true"
-                    className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full font-sans text-body-sm font-extrabold"
+                    className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full font-body text-body-sm font-extrabold"
                     style={{ background: m.bg, color: m.fg }}
                   >
                     {m.mark}
                   </span>
                   <span className="flex flex-1 flex-col gap-px">
-                    <span className="font-sans text-body font-semibold text-ink">
+                    <span className="font-body text-body-md font-semibold text-fg">
                       {row.label}
                     </span>
-                    <span className="font-sans text-label text-muted">
+                    <span className="font-body text-label-md text-fg-muted">
                       {row.detail}
                     </span>
                   </span>
@@ -225,7 +225,7 @@ export default function ScanDetailPage() {
           <img
             src={scan.thumbnailUrl}
             alt={`Foto completa de ${scan.productName?.trim() || "producto escaneado"}`}
-            className="max-h-[70dvh] w-full rounded-input object-contain bg-cream-deep"
+            className="max-h-[70dvh] w-full rounded-control object-contain bg-subtle"
           />
         </Sheet>
       )}

@@ -9,7 +9,7 @@ interface IngredientExplanationListProps {
 
 /**
  * Unified ingredient breakdown using OKroot brand surfaces (`Card`, `Pill`,
- * `bg-violet-soft`, `text-primary`, `text-accent`). Renders each flagged
+ * `bg-accent-subtle`, `text-action`, `text-accent`). Renders each flagged
  * ingredient once with its condition pill, why it isn't suitable (`why`),
  * and how it was discovered on the label (`detectedAs`).
  */
@@ -21,7 +21,7 @@ export function IngredientExplanationList({
 
   return (
     <section className="flex flex-col gap-2.5" aria-label={title}>
-      <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted">
+      <span className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-fg-muted">
         {title}
       </span>
 
@@ -31,10 +31,10 @@ export function IngredientExplanationList({
             key={item.ingredient}
             as="li"
             padding="p-3.5"
-            className="flex flex-col gap-2.5 bg-violet-soft/45 border-violet-line/60"
+            className="flex flex-col gap-2.5 bg-accent-subtle/45 border-border-accent/60"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-display text-[16px] font-bold text-ink">
+              <span className="font-display text-[16px] font-bold text-fg">
                 {item.ingredient}
               </span>
               {item.condition && (
@@ -42,12 +42,12 @@ export function IngredientExplanationList({
               )}
             </div>
 
-            <div className="flex items-start gap-2 font-sans text-body-sm text-ink-2">
+            <div className="flex items-start gap-2 font-body text-body-sm text-fg-soft">
               <ShieldAlert
                 size={15}
                 strokeWidth={2}
                 aria-hidden="true"
-                className="mt-0.5 shrink-0 text-primary"
+                className="mt-0.5 shrink-0 text-action"
               />
               <p className="m-0 leading-snug">
                 <strong className="font-semibold text-accent">
@@ -57,15 +57,15 @@ export function IngredientExplanationList({
               </p>
             </div>
 
-            <div className="flex items-start gap-2 font-sans text-label text-muted">
+            <div className="flex items-start gap-2 font-body text-label-md text-fg-muted">
               <Search
                 size={14}
                 strokeWidth={2}
                 aria-hidden="true"
-                className="mt-0.5 shrink-0 text-primary"
+                className="mt-0.5 shrink-0 text-action"
               />
               <p className="m-0 leading-snug">
-                <strong className="font-semibold text-ink-2">
+                <strong className="font-semibold text-fg-soft">
                   Cómo se descubrió:{" "}
                 </strong>
                 {item.detectedAs}

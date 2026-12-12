@@ -203,7 +203,7 @@ export default function DiarioPage() {
   ];
 
   const CHIP =
-    "rounded-full font-sans font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    "rounded-full font-body font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
   return (
     <MainLayout>
@@ -237,16 +237,16 @@ export default function DiarioPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedDate(day.date)}
-                    className={`flex h-[60px] w-full flex-col items-center justify-center gap-0.5 rounded-input border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`flex h-[60px] w-full flex-col items-center justify-center gap-0.5 rounded-control border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
                       isSelected
-                        ? "border-primary bg-primary text-white"
-                        : "border-line bg-white text-ink"
+                        ? "border-action bg-action text-on-action"
+                        : "border-border bg-surface text-fg"
                     }`}
                     aria-label={`${dayLabel} ${dayNum}, ${day.entriesCount} comidas`}
                     aria-current={isSelected ? "date" : undefined}
                   >
                     <span
-                      className="font-sans text-nav font-semibold opacity-75"
+                      className="font-body text-label-sm font-semibold opacity-75"
                       aria-hidden="true"
                     >
                       {dayLabel}
@@ -278,7 +278,7 @@ export default function DiarioPage() {
         {errorMsg && <Alert variant="destructive">{errorMsg}</Alert>}
 
         {/* Calorie overview */}
-        <div className="flex flex-col gap-4 rounded-hero bg-feature p-[22px] text-white">
+        <div className="flex flex-col gap-4 rounded-surface bg-gradient-featured p-[22px] text-on-action">
           {isDayLoading ? (
             <div className="flex justify-center py-6">
               <Spinner size={28} />
@@ -287,19 +287,19 @@ export default function DiarioPage() {
             <>
               <div className="flex items-end justify-between">
                 <div className="flex flex-col gap-1">
-                  <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-violet-on">
+                  <span className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-on-accent">
                     Consumidas
                   </span>
                   <span className="whitespace-nowrap font-display text-[44px] font-extrabold leading-[0.95] tracking-[-0.045em]">
                     {totalsNum.kcal}
-                    <span className="text-[16px] font-medium tracking-normal text-violet-on">
+                    <span className="text-[16px] font-medium tracking-normal text-on-accent">
                       {" "}
                       / {KCAL_GOAL_TOTAL} kcal
                     </span>
                   </span>
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-violet-on">
+                  <span className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-on-accent">
                     Restan
                   </span>
                   <span className="font-display text-[24px] font-bold">
@@ -314,10 +314,10 @@ export default function DiarioPage() {
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-label={`${totalsNum.kcal} de ${KCAL_GOAL_TOTAL} kcal consumidas`}
-                className="h-2 overflow-hidden rounded-full bg-white/20"
+                className="h-2 overflow-hidden rounded-full bg-on-action/20"
               >
                 <div
-                  className="h-full rounded-full bg-white transition-[width] duration-300"
+                  className="h-full rounded-full bg-surface transition-[width] duration-300"
                   style={{ width: `${kcalPct}%` }}
                 />
               </div>
@@ -329,12 +329,12 @@ export default function DiarioPage() {
                 {macroBars.map(({ label, val, goal, unit }) => (
                   <div key={label} className="flex flex-col gap-1.5">
                     <div className="flex items-baseline justify-between">
-                      <span className="font-sans text-micro font-normal normal-case tracking-normal text-violet-on">
+                      <span className="font-body text-eyebrow font-normal normal-case tracking-normal text-on-accent">
                         {label}
                       </span>
                       <span className="font-display text-[15px] font-bold">
                         {val}
-                        <span className="font-sans text-nav font-medium text-violet-on">
+                        <span className="font-body text-label-sm font-medium text-on-accent">
                           /{goal}
                         </span>
                       </span>
@@ -347,10 +347,10 @@ export default function DiarioPage() {
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-label={`${label}: ${val} de ${goal} ${unit}`}
-                      className="h-1 overflow-hidden rounded-full bg-white/20"
+                      className="h-1 overflow-hidden rounded-full bg-on-action/20"
                     >
                       <div
-                        className="h-full rounded-full bg-violet-on"
+                        className="h-full rounded-full bg-on-accent"
                         style={{
                           width: `${Math.min((val / goal) * 100, 100)}%`,
                         }}
@@ -382,7 +382,7 @@ export default function DiarioPage() {
         <Card aria-labelledby="health-title" className="flex flex-col gap-3.5">
           <h2
             id="health-title"
-            className="m-0 font-display text-[20px] font-extrabold tracking-[-0.03em] text-ink"
+            className="m-0 font-display text-[20px] font-extrabold tracking-[-0.03em] text-fg"
           >
             ¿Cómo te sentiste hoy?
           </h2>
@@ -390,7 +390,7 @@ export default function DiarioPage() {
           {healthErrMsg && <Alert variant="destructive">{healthErrMsg}</Alert>}
 
           <fieldset className="m-0 flex flex-col gap-2 border-none p-0">
-            <legend className="mb-2 font-sans text-label font-semibold text-ink-2">
+            <legend className="mb-2 font-body text-label-md font-semibold text-fg-soft">
               Energía
             </legend>
             <div
@@ -407,10 +407,10 @@ export default function DiarioPage() {
                     role="radio"
                     aria-checked={active}
                     onClick={() => setEnergy(n as EnergyLevel)}
-                    className={`h-11 border text-body ${CHIP} ${
+                    className={`h-11 border text-body-md ${CHIP} ${
                       active
-                        ? "border-primary bg-primary text-white"
-                        : "border-line bg-white text-ink"
+                        ? "border-action bg-action text-on-action"
+                        : "border-border bg-surface text-fg"
                     }`}
                   >
                     {n}
@@ -421,7 +421,7 @@ export default function DiarioPage() {
           </fieldset>
 
           <fieldset className="m-0 flex flex-col gap-2 border-none p-0">
-            <legend className="mb-2 font-sans text-label font-semibold text-ink-2">
+            <legend className="mb-2 font-body text-label-md font-semibold text-fg-soft">
               Piel
             </legend>
             <div
@@ -447,8 +447,8 @@ export default function DiarioPage() {
                       onClick={() => setSkin(sk)}
                       className={`h-11 border px-2 text-body-sm ${CHIP} ${
                         active
-                          ? "border-primary bg-primary text-white"
-                          : "border-line bg-white text-ink"
+                          ? "border-action bg-action text-on-action"
+                          : "border-border bg-surface text-fg"
                       }`}
                     >
                       {skinLabel}
@@ -478,7 +478,7 @@ export default function DiarioPage() {
 
           {healthLog && (
             <p
-              className="m-0 font-sans text-label text-muted"
+              className="m-0 font-body text-label-md text-fg-muted"
               id="glucose-help"
             >
               Último registro: energía {healthLog.energyLevel ?? "—"}, glucosa{" "}
@@ -486,12 +486,12 @@ export default function DiarioPage() {
             </p>
           )}
           {avgGlucose != null && (
-            <p className="m-0 font-sans text-label text-muted">
+            <p className="m-0 font-body text-label-md text-fg-muted">
               Glucosa promedio de la semana: <strong>{avgGlucose}</strong> mg/dl
             </p>
           )}
           {healthWeek.length > 0 && (
-            <p className="m-0 font-sans text-label text-muted">
+            <p className="m-0 font-body text-label-md text-fg-muted">
               {healthWeek.length} día{healthWeek.length === 1 ? "" : "s"} con
               registro de salud esta semana
             </p>

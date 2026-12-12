@@ -170,8 +170,8 @@ export default function OnboardingPage() {
     .map((c) => (c.id === "diabetica" ? "Diabetes" : c.title))
     .join(" + ");
 
-  const H1 = "m-0 font-display text-title-detail font-extrabold text-ink";
-  const LEAD = "m-0 font-sans text-body text-muted";
+  const H1 = "m-0 font-display text-display-sm font-extrabold text-fg";
+  const LEAD = "m-0 font-body text-body-md text-fg-muted";
 
   return (
     <div className="screen flex min-h-dvh flex-col gap-7 px-6 pb-8">
@@ -187,7 +187,7 @@ export default function OnboardingPage() {
           }
           right={
             <p
-              className="m-0 font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted"
+              className="m-0 font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-fg-muted"
               aria-live="polite"
               aria-atomic="true"
             >
@@ -201,10 +201,10 @@ export default function OnboardingPage() {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label={`Progreso: paso ${step + 1} de ${TOTAL_STEPS}`}
-          className="h-1.5 overflow-hidden rounded-full bg-violet-mist"
+          className="h-1.5 overflow-hidden rounded-full bg-accent-muted"
         >
           <div
-            className="h-full rounded-full bg-feature transition-[width] duration-300"
+            className="h-full rounded-full bg-gradient-featured transition-[width] duration-300"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -240,8 +240,8 @@ export default function OnboardingPage() {
               />
             ))}
             {conditions.length > 1 && (
-              <div className="flex flex-col gap-1 rounded-select bg-feature px-[18px] py-4 text-white">
-                <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-violet-on">
+              <div className="flex flex-col gap-1 rounded-control bg-gradient-featured px-[18px] py-4 text-on-action">
+                <span className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-on-accent">
                   Perfil combinado
                 </span>
                 <span className="font-display text-[19px] font-bold tracking-[-0.02em]">
@@ -333,7 +333,7 @@ export default function OnboardingPage() {
           </div>
 
           <fieldset className="m-0 flex flex-col gap-2 border-none p-0">
-            <legend className="mb-2 font-sans text-label font-semibold text-ink-2">
+            <legend className="mb-2 font-body text-label-md font-semibold text-fg-soft">
               Nivel de actividad
             </legend>
             <div
@@ -350,10 +350,10 @@ export default function OnboardingPage() {
                     role="radio"
                     aria-checked={active}
                     onClick={() => setActivityLevel(code)}
-                    className={`rounded-input border-2 px-4 py-2.5 font-sans text-[14.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`rounded-control border-2 px-4 py-2.5 font-body text-[14.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
                       active
-                        ? "border-primary bg-violet-soft text-accent"
-                        : "border-line bg-white text-ink"
+                        ? "border-action bg-accent-subtle text-accent"
+                        : "border-border bg-surface text-fg"
                     }`}
                   >
                     {ACTIVITY_LEVEL_MAP[code] ?? code}
@@ -411,7 +411,7 @@ export default function OnboardingPage() {
               {triggers.map((t) => (
                 <li
                   key={t.id}
-                  className="inline-flex h-[38px] items-center gap-1.5 rounded-full bg-violet-soft pl-3.5 pr-2 font-sans text-body-sm font-semibold text-accent"
+                  className="inline-flex h-[38px] items-center gap-1.5 rounded-full bg-accent-subtle pl-3.5 pr-2 font-body text-body-sm font-semibold text-accent"
                 >
                   {t.ingredientName}
                   <button
@@ -423,7 +423,7 @@ export default function OnboardingPage() {
                       })
                     }
                     aria-label={`Eliminar ${t.ingredientName}`}
-                    className="grid h-[26px] w-[26px] place-items-center rounded-full bg-white text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="grid h-[26px] w-[26px] place-items-center rounded-full bg-surface text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
                     <X size={14} strokeWidth={2} aria-hidden="true" />
                   </button>

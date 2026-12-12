@@ -26,13 +26,13 @@ export const ROW_MARK: Record<
   RowState,
   { mark: string; bg: string; fg: string }
 > = {
-  ok: { mark: "✓", bg: "var(--color-ok-bg)", fg: "var(--color-ok)" },
+  ok: { mark: "✓", bg: "var(--okroot-color-status-success-subtle)", fg: "var(--okroot-color-status-success)" },
   caution: {
     mark: "!",
-    bg: "var(--color-caution-bg)",
-    fg: "var(--color-caution)",
+    bg: "var(--okroot-color-status-warning-subtle)",
+    fg: "var(--okroot-color-status-warning)",
   },
-  no: { mark: "✕", bg: "var(--color-no-bg)", fg: "var(--color-no)" },
+  no: { mark: "✕", bg: "var(--okroot-color-status-danger-subtle)", fg: "var(--okroot-color-status-danger)" },
 };
 
 function fallbackRowDetail(

@@ -44,17 +44,17 @@ export function ProBanner() {
   };
 
   return (
-    <div className="mx-5 mt-3.5 flex h-11 items-center gap-2 rounded-input bg-accent pl-4 pr-1.5">
+    <div className="mx-5 mt-3.5 flex h-11 items-center gap-2 rounded-control bg-accent pl-4 pr-1.5">
       <Link
         to="/upgrade"
-        className="flex-1 font-sans text-label leading-[1.25] text-[#f2f2f2]"
+        className="flex-1 font-body text-label-md leading-[1.25] text-fg-inverse"
       >
         Pásate a <strong className="font-bold">OKroot Pro</strong> · escaneos
         ilimitados
       </Link>
       <Link
         to="/upgrade"
-        className="inline-flex h-[30px] items-center rounded-full bg-primary px-3 font-sans text-micro font-semibold leading-none tracking-normal text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-on"
+        className="inline-flex h-[30px] items-center rounded-full bg-action px-3 font-body text-eyebrow font-semibold leading-none tracking-normal text-on-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-accent"
       >
         Ver
       </Link>
@@ -62,7 +62,7 @@ export function ProBanner() {
         type="button"
         onClick={dismiss}
         aria-label="Cerrar aviso"
-        className="grid h-8 w-8 place-items-center rounded-full text-[rgb(242_242_242_/_0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-on"
+        className="grid h-8 w-8 place-items-center rounded-full text-fg-inverse/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-accent"
       >
         <X size={14} strokeWidth={2} aria-hidden="true" />
       </button>

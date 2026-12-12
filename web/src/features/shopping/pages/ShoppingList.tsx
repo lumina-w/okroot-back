@@ -55,7 +55,7 @@ export default function ShoppingList() {
       <StickyBar left={<BackButton label="Volver" />} />
       <div className="flex flex-col gap-4 px-5 pt-3">
 
-        <h1 className="m-0 font-display text-title-detail font-extrabold text-ink">
+        <h1 className="m-0 font-display text-display-sm font-extrabold text-fg">
           Mi lista
         </h1>
 
@@ -65,14 +65,14 @@ export default function ShoppingList() {
             type="button"
             onClick={() => setAddOpen((o) => !o)}
             aria-expanded={addOpen}
-            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary font-sans text-body font-semibold text-white transition-colors duration-200 hover:bg-primary-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-action font-body text-body-md font-semibold text-on-action transition-colors duration-200 hover:bg-action-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
           >
             <Plus size={16} strokeWidth={2} aria-hidden="true" />
             Agregar ítem
           </button>
           <Link
             to="/shopping-list/upload"
-            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full border border-line bg-white font-sans text-body font-semibold text-primary transition-[border-color,transform] duration-200 hover:border-primary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full border border-border bg-surface font-body text-body-md font-semibold text-action transition-[border-color,transform] duration-200 hover:border-action active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <Upload size={16} strokeWidth={1.8} aria-hidden="true" />
             Subir CSV
@@ -82,7 +82,7 @@ export default function ShoppingList() {
         {addOpen && <AddItemForm onAdded={() => setAddOpen(false)} />}
 
         <div className="flex items-center justify-between">
-          <span className="font-sans text-body-sm text-muted">
+          <span className="font-body text-body-sm text-fg-muted">
             {!loading && visible.length > 0
               ? `${checkedCount} de ${visible.length} comprados · Semana ${weekNumber}`
               : ""}
@@ -90,7 +90,7 @@ export default function ShoppingList() {
           <button
             type="button"
             onClick={downloadShoppingTemplate}
-            className="rounded-full font-sans text-label font-semibold text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded-full font-body text-label-md font-semibold text-action hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             Descargar plantilla
           </button>
@@ -105,15 +105,15 @@ export default function ShoppingList() {
         {!loading && errMsg && <Alert variant="destructive">{errMsg}</Alert>}
 
         {!loading && !errMsg && visible.length === 0 && (
-          <div className="rounded-card border border-line bg-white">
-            <p className="m-0 p-6 text-center font-sans text-body-sm text-muted">
+          <div className="rounded-surface border border-border bg-surface">
+            <p className="m-0 p-6 text-center font-body text-body-sm text-fg-muted">
               Todavía no tienes ítems. Agrega uno o sube un CSV.
             </p>
           </div>
         )}
 
         {!loading && visible.length > 0 && (
-          <ul className="m-0 list-none overflow-hidden rounded-card border border-line bg-white p-0">
+          <ul className="m-0 list-none overflow-hidden rounded-surface border border-border bg-surface p-0">
             {visible.map((item) => (
               <ShoppingListItem
                 key={item.id}

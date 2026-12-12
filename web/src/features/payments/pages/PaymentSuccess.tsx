@@ -73,8 +73,8 @@ export default function PaymentSuccess() {
     };
   }, [setSubscription]);
 
-  const TITLE = "m-0 font-display text-title font-extrabold text-ink";
-  const TEXT = "m-0 max-w-[30ch] font-sans text-body text-muted";
+  const TITLE = "m-0 font-display text-display-md font-extrabold text-fg";
+  const TEXT = "m-0 max-w-[30ch] font-body text-body-md text-fg-muted";
 
   return (
     <MainLayout>
@@ -82,7 +82,7 @@ export default function PaymentSuccess() {
         {phase === "verifying" && (
           <>
             <div
-              className="h-16 w-16 animate-spin rounded-full border-4 border-violet-mist border-t-primary"
+              className="h-16 w-16 animate-spin rounded-full border-4 border-accent-muted border-t-action"
               aria-hidden="true"
             />
             <div
@@ -90,7 +90,7 @@ export default function PaymentSuccess() {
               aria-live="polite"
               className="flex flex-col items-center gap-5"
             >
-              <h1 className="m-0 font-display text-title-detail font-extrabold text-ink">
+              <h1 className="m-0 font-display text-display-sm font-extrabold text-fg">
                 Procesando tu pago…
               </h1>
               <p className={TEXT}>
@@ -103,7 +103,7 @@ export default function PaymentSuccess() {
         {phase === "pro" && (
           <>
             <span
-              className="grid h-20 w-20 animate-verdict-in place-items-center rounded-full bg-feature text-white shadow-feature"
+              className="grid h-20 w-20 animate-verdict-in place-items-center rounded-full bg-gradient-featured text-on-action shadow-featured"
               aria-hidden="true"
             >
               <Check size={36} strokeWidth={2.2} />
@@ -142,7 +142,7 @@ export default function PaymentSuccess() {
         {phase === "timeout" && (
           <>
             <div
-              className="h-16 w-16 rounded-full border-4 border-violet-mist"
+              className="h-16 w-16 rounded-full border-4 border-accent-muted"
               aria-hidden="true"
             />
             <div
@@ -150,7 +150,7 @@ export default function PaymentSuccess() {
               aria-live="polite"
               className="flex flex-col items-center gap-5"
             >
-              <h1 className="m-0 font-display text-title-detail font-extrabold text-ink">
+              <h1 className="m-0 font-display text-display-sm font-extrabold text-fg">
                 Tu pago se está procesando
               </h1>
               <p className={TEXT}>
@@ -161,7 +161,7 @@ export default function PaymentSuccess() {
             </div>
             <Link
               to="/diary"
-              className="font-sans text-body font-semibold text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full px-2"
+              className="font-body text-body-md font-semibold text-action hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded-full px-2"
             >
               Volver al diario
             </Link>
@@ -169,7 +169,7 @@ export default function PaymentSuccess() {
         )}
 
         {reference && (
-          <p className="m-0 font-mono text-micro font-normal normal-case tracking-normal text-faint">
+          <p className="m-0 font-mono text-eyebrow font-normal normal-case tracking-normal text-fg-subtle">
             Ref: {reference}
           </p>
         )}

@@ -28,7 +28,7 @@ export function BarChart({
   dashedLinePct,
   role = "img",
   labelsInsideColumn = false,
-  labelClassName = "text-center font-sans text-micro font-semibold leading-none tracking-normal text-muted",
+  labelClassName = "text-center font-body text-eyebrow font-semibold leading-none tracking-normal text-fg-muted",
   columnClassName = "flex h-full flex-col items-center justify-end",
 }: BarChartProps) {
   const gridStyle: React.CSSProperties = {
@@ -46,7 +46,7 @@ export function BarChart({
         {dashedLinePct !== undefined && (
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 border-t-[1.5px] border-dashed border-violet-line"
+            className="absolute inset-x-0 border-t-[1.5px] border-dashed border-border-accent"
             style={{ bottom: `${dashedLinePct}%` }}
           />
         )}

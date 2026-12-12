@@ -4,13 +4,13 @@ import { usePageTitle } from "@/shared/lib/usePageTitle";
 export default function TermsPage() {
   usePageTitle("Términos y condiciones");
   return (
-    <div className="screen min-h-dvh bg-cream banner-pt pb-[120px]">
+    <div className="screen min-h-dvh bg-canvas banner-pt pb-[120px]">
       <StickyBar
         className="banner-top px-4 py-2.5"
         left={
           <>
             <BackButton label="Volver" />
-            <h1 className="font-display font-semibold text-display-sm text-ink m-0">
+            <h1 className="font-display font-semibold text-heading-sm text-fg m-0">
               Términos y condiciones
             </h1>
           </>
@@ -18,17 +18,17 @@ export default function TermsPage() {
       />
 
       <article
-        className="px-6 py-6 flex flex-col gap-5 font-sans text-body-md text-ink leading-[1.65]"
+        className="px-6 py-6 flex flex-col gap-5 font-body text-body-md text-fg leading-[1.65]"
         aria-labelledby="terms-title"
       >
-        <p id="terms-title" className="t-micro m-0">
+        <p id="terms-title" className="okroot-text--eyebrow text-fg-muted m-0">
           Última actualización: enero 2025
         </p>
 
         <section aria-labelledby="terms-s1">
           <h2
             id="terms-s1"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             1. Aceptación
           </h2>
@@ -41,7 +41,7 @@ export default function TermsPage() {
         <section aria-labelledby="terms-s2">
           <h2
             id="terms-s2"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             2. Descripción del servicio
           </h2>
@@ -56,7 +56,7 @@ export default function TermsPage() {
         <section aria-labelledby="terms-s3">
           <h2
             id="terms-s3"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             3. Uso permitido
           </h2>
@@ -71,7 +71,7 @@ export default function TermsPage() {
         <section aria-labelledby="terms-s4">
           <h2
             id="terms-s4"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             4. Cuenta de usuario
           </h2>
@@ -85,7 +85,7 @@ export default function TermsPage() {
         <section aria-labelledby="terms-s5">
           <h2
             id="terms-s5"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             5. Propiedad intelectual
           </h2>
@@ -99,7 +99,7 @@ export default function TermsPage() {
         <section aria-labelledby="terms-s6">
           <h2
             id="terms-s6"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             6. Limitación de responsabilidad
           </h2>
@@ -113,7 +113,7 @@ export default function TermsPage() {
         <section aria-labelledby="terms-s7">
           <h2
             id="terms-s7"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             7. Modificaciones
           </h2>
@@ -127,7 +127,7 @@ export default function TermsPage() {
         <section aria-labelledby="terms-s8">
           <h2
             id="terms-s8"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             8. Contacto
           </h2>
@@ -135,7 +135,7 @@ export default function TermsPage() {
             Consultas:{" "}
             <a
               href="mailto:hola@luminaw.app"
-              className="text-violet underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet rounded"
+              className="text-action underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded"
             >
               hola@luminaw.app
             </a>

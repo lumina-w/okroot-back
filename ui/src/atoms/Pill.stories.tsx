@@ -18,7 +18,7 @@ export const AllVariants: Story = {
     <div className="flex flex-wrap gap-2">
       {VARIANTS.map((variant) =>
         variant === "onDeep" ? (
-          <span key={variant} className="rounded-full bg-violet-deep p-1">
+          <span key={variant} className="rounded-full bg-accent-emphasis p-1">
             <Pill variant={variant}>{variant}</Pill>
           </span>
         ) : (

@@ -10,7 +10,7 @@ interface FavoritesShoppingListWidgetProps {
 }
 
 const SHELL =
-  "flex flex-col gap-3 rounded-card border border-line bg-white p-5";
+  "flex flex-col gap-3 rounded-surface border border-border bg-surface p-5";
 
 export function FavoritesShoppingListWidget({
   list,
@@ -45,24 +45,24 @@ export function FavoritesShoppingListWidget({
   return (
     <div className={SHELL}>
       <div className="flex items-baseline justify-between">
-        <h3 className="m-0 font-display text-card font-bold text-ink">
+        <h3 className="m-0 font-display text-heading-md font-bold text-fg">
           Lista de compras
         </h3>
         <Link
           to="/recipes/shopping-list"
-          className="rounded-full font-sans text-label font-semibold text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="rounded-full font-body text-label-md font-semibold text-action hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           Ver lista
         </Link>
       </div>
 
       {ingredients.length === 0 ? (
-        <p className="m-0 font-sans text-label text-muted">
+        <p className="m-0 font-body text-label-md text-fg-muted">
           Todavía no tienes recetas favoritas con ingredientes pendientes.
         </p>
       ) : (
         <>
-          <p className="m-0 font-sans text-label text-muted">
+          <p className="m-0 font-body text-label-md text-fg-muted">
             De tus {recipesCount} receta{recipesCount === 1 ? "" : "s"} favorita
             {recipesCount === 1 ? "" : "s"}
           </p>
@@ -73,7 +73,7 @@ export function FavoritesShoppingListWidget({
             {ingredients.map((ing) => (
               <li
                 key={ing}
-                className="rounded-full bg-violet-soft px-2.5 py-[5px] font-sans text-micro font-semibold leading-none tracking-normal text-accent"
+                className="rounded-full bg-accent-subtle px-2.5 py-[5px] font-body text-eyebrow font-semibold leading-none tracking-normal text-accent"
               >
                 {ing}
               </li>

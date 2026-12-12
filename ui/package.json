@@ -1,19 +1,29 @@
 {
-  "name": "@okroot/ui",
+  "name": "@lumina-w/okroot-ui",
   "version": "1.0.0-rc.0",
   "private": true,
   "type": "module",
-  "description": "okroot design system: React components and Tailwind v4 theme, consumed inside the monorepo",
+  "description": "OKroot design system: foundation tokens, brand assets, fonts, Tailwind v4 theme and React components, consumed inside the monorepo",
   "exports": {
     ".": "./src/index.ts",
-    "./theme.css": "./src/styles/theme.css"
+    "./tokens.css": "./src/styles/tokens.css",
+    "./typography.css": "./src/styles/typography.css",
+    "./theme.css": "./src/styles/theme.css",
+    "./fonts.css": "./src/styles/fonts.css",
+    "./fonts/*": "./src/assets/fonts/*",
+    "./tokens.json": "./src/tokens/tokens.json",
+    "./brands/*": "./src/assets/brands/*"
   },
   "imports": {
     "#ui/atoms/*": "./src/atoms/*.tsx",
     "#ui/molecules/*": "./src/molecules/*.tsx",
     "#ui/organisms/*": "./src/organisms/*.tsx",
     "#ui/lib/*": "./src/lib/*.ts",
-    "#ui/styles/*": "./src/styles/*"
+    "#ui/styles/*": "./src/styles/*",
+    "#ui/tokens/usage": "./src/tokens/usage.ts",
+    "#ui/tokens/*": "./src/tokens/*",
+    "#ui/scripts/*": "./scripts/*",
+    "#ui/brands": "./src/brands.ts"
   },
   "sideEffects": [
     "*.css"
@@ -35,7 +45,11 @@
     "storybook:build": "storybook build --output-dir storybook-static",
     "types": "echo 'ui types: not applicable'",
     "clean": "rm -rf coverage storybook-static test-results playwright-report",
-    "test:a11y": "playwright test"
+    "test:a11y": "playwright test",
+    "tokens:build": "node scripts/generate-tokens.mjs",
+    "tokens:check": "node scripts/generate-tokens.mjs && git diff --exit-code -- src/styles/tokens.css src/styles/typography.css",
+    "brand:sync": "node scripts/sync-brand-assets.mjs",
+    "brand:check": "node scripts/sync-brand-assets.mjs --check"
   },
   "peerDependencies": {
     "react": "^18.3.1",
