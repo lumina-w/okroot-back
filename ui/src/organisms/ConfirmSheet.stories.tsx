@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, within } from "storybook/test";
 import { useState } from "react";
 import { Button } from "#ui/atoms/Button";
 import { ConfirmSheet } from "#ui/organisms/ConfirmSheet";
@@ -28,5 +29,13 @@ export const Default: Story = {
         <ConfirmSheet {...args} open={open} onOpenChange={setOpen} onConfirm={() => setOpen(false)} />
       </>
     );
+  },
+};
+
+export const Open: Story = {
+  ...Default,
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getAllByRole("button")[0]);
+    await expect(await within(document.body).findByRole("dialog")).toBeVisible();
   },
 };

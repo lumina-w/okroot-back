@@ -84,7 +84,8 @@ Verified locally: frozen `pnpm install`; web lint, typecheck, 332 tests and buil
 - [ ] **Production of okroot-back**: the `main` CD of 2026-12-11 failed on Trivy (libc, fixed by #225 on `dev`), so production still runs the previous api image. The owner decided not to block the migration on it (no users yet); it ships with the next `stg -> main` promotion.
 - [x] **ui imports**: `ui/src` imports through `#ui/*` (package.json `imports`, one entry per folder with its extension so TypeScript resolves it from ui and from web) and ESLint rejects relative imports. `@/` would collide with web's alias.
 - [x] **ui Storybook**: Storybook 10 on port 6016 (`pnpm dev --filter=@okroot/ui`), a story per exported component, built in `ui / verify`.
-- [ ] **ui Storybook a11y audit and release**: the design-system standard also asks for a Playwright + axe audit of the built Storybook (WCAG 2.2 AA) and the built Storybook attached to each `ui-v*` release; neither exists yet.
+- [x] **ui Storybook a11y audit**: `test:a11y` runs axe (WCAG 2.2 AA) over every story of the built Storybook, open states included, in `ui / verify`. It found and fixed: BarChart bar labels on elements without a role, the DatePickerModal trigger name missing its visible text (2.5.3) and its calendar's `grid` role without rows.
+- [ ] **Storybook attached to each `ui-v*` release** (design-system standard).
 - [ ] **docs site**: see `docs/roadmap.md`.
 
 ### Waiting on the owner

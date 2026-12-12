@@ -34,7 +34,8 @@
     "test:e2e": "echo 'ui test:e2e: not applicable'",
     "storybook:build": "storybook build --output-dir storybook-static",
     "types": "echo 'ui types: not applicable'",
-    "clean": "rm -rf coverage storybook-static"
+    "clean": "rm -rf coverage storybook-static test-results playwright-report",
+    "test:a11y": "playwright test"
   },
   "peerDependencies": {
     "react": "^18.3.1",
@@ -47,7 +48,9 @@
     "tailwind-merge": "^2.5.4"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "1.63.0",
     "@storybook/addon-a11y": "10.6.6",
     "@storybook/addon-docs": "10.6.6",
     "@storybook/react-vite": "10.6.6",

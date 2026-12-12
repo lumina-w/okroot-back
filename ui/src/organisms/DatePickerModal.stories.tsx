@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, within } from "storybook/test";
 import { useState } from "react";
 import { DatePickerModal } from "#ui/organisms/DatePickerModal";
 
@@ -17,3 +18,11 @@ export const Default: Story = {
   },
 };
 export const WithError: Story = { args: { error: "Elige una fecha" } };
+
+export const Open: Story = {
+  ...Default,
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getAllByRole("button")[0]);
+    await expect(await within(document.body).findByRole("dialog")).toBeVisible();
+  },
+};

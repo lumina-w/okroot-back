@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, within } from "storybook/test";
 import { useState } from "react";
 import { Select } from "#ui/atoms/Select";
 
@@ -25,3 +26,11 @@ export const Default: Story = {
 };
 export const WithError: Story = { args: { error: "Elige un nivel" } };
 export const Disabled: Story = { args: { disabled: true } };
+
+export const Open: Story = {
+  ...Default,
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getByRole("combobox"));
+    await expect(await within(document.body).findByRole("listbox")).toBeVisible();
+  },
+};

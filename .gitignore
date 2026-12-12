@@ -56,3 +56,5 @@ node_modules/
 .openapi.check.yaml
 .agents/worktrees/
 storybook-static/
+test-results/
+playwright-report/
