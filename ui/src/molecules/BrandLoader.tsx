@@ -1,4 +1,4 @@
-import { cn } from "../lib/cn";
+import { cn } from "#ui/lib/cn";
 
 interface BrandLoaderProps {
   /** Renders as a full-viewport backdrop overlay (default) or inline block. */

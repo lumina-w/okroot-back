@@ -1,6 +1,6 @@
 import { Check, Trash2, X } from "lucide-react";
-import { Button } from "../atoms/Button";
-import { Sheet } from "./Sheet";
+import { Button } from "#ui/atoms/Button";
+import { Sheet } from "#ui/organisms/Sheet";
 
 interface ConfirmSheetProps {
   open: boolean;

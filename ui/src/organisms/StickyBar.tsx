@@ -1,4 +1,4 @@
-import { cn } from "../lib/cn";
+import { cn } from "#ui/lib/cn";
 
 interface StickyBarProps {
   left?: React.ReactNode;

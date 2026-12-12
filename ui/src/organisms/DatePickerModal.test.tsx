@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { DatePickerModal } from "./DatePickerModal";
+import { DatePickerModal } from "#ui/organisms/DatePickerModal";
 
 describe("DatePickerModal", () => {
   it("renders trigger with label and formatted date", () => {

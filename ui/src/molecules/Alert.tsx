@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
-import { cn } from "../lib/cn";
+import { cn } from "#ui/lib/cn";
 
 export type AlertVariant = "destructive" | "error" | "info" | "success";
 export type AlertPlacement = "inline" | "floating";

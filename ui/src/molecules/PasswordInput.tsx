@@ -1,6 +1,6 @@
 import { forwardRef, useState, useId } from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { cn } from "../lib/cn";
+import { cn } from "#ui/lib/cn";
 
 interface PasswordInputProps extends Omit<
   React.InputHTMLAttributes<HTMLInputElement>,

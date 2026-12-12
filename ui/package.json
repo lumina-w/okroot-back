@@ -8,6 +8,12 @@
     ".": "./src/index.ts",
     "./theme.css": "./src/styles/theme.css"
   },
+  "imports": {
+    "#ui/atoms/*": "./src/atoms/*.tsx",
+    "#ui/molecules/*": "./src/molecules/*.tsx",
+    "#ui/organisms/*": "./src/organisms/*.tsx",
+    "#ui/lib/*": "./src/lib/*.ts"
+  },
   "sideEffects": [
     "*.css"
   ],

@@ -2,7 +2,7 @@
 @import "@okroot/ui/theme.css";
 
 /* Tailwind scans the design system package for the classes it uses. */
-@source "../../../ui/src";
+@source "../../../ui/src"; /* allow-parent-path: Tailwind @source only takes a path relative to this file */
 
 @font-face {
   font-family: "Bricolage Grotesque";

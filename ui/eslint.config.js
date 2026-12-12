@@ -86,6 +86,12 @@ export default [
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       '@typescript-eslint/no-explicit-any': 'off',
       'no-empty': ['error', { allowEmptyCatch: true }],
+      // Path standard: `#ui/*` (package.json `imports`) replaces `@/`, which
+      // web's bundler would resolve to web/src when it compiles this source.
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: '^\\.{1,2}/', message: 'Import through #ui/* instead of a relative path.' }] },
+      ],
     },
   },
   {

@@ -17,7 +17,7 @@ import { Button, Sheet } from "@okroot/ui";
 ```css
 @import "tailwindcss";
 @import "@okroot/ui/theme.css";
-@source "../../../ui/src"; /* path from the importing CSS file to ui/src */
+@source "../../../ui/src"; /* allow-parent-path: Tailwind @source only takes a path relative to the importing CSS file */
 ```
 
 The theme does not declare `@font-face`: the app that imports it serves the

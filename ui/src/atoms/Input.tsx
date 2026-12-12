@@ -1,5 +1,5 @@
 import { forwardRef, useId } from "react";
-import { cn } from "../lib/cn";
+import { cn } from "#ui/lib/cn";
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;

@@ -1,4 +1,4 @@
-import { Alert } from "./Alert";
+import { Alert } from "#ui/molecules/Alert";
 
 export type ToastVariant = "success" | "error" | "info";
 
