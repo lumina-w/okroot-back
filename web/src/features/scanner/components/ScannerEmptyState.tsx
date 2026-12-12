@@ -17,7 +17,7 @@ interface ScannerEmptyStateProps {
   quota?: ScannerQuota;
 }
 
-const CORNER = "absolute h-[26px] w-[26px] border-primary";
+const CORNER = "absolute h-[26px] w-[26px] border-action";
 
 /** Idle call-to-action shown before the first scan of the session. */
 export function ScannerEmptyState({
@@ -28,13 +28,13 @@ export function ScannerEmptyState({
   quota,
 }: ScannerEmptyStateProps) {
   return (
-    <div className="flex flex-col gap-[18px] rounded-hero border border-line bg-white p-5">
+    <div className="flex flex-col gap-[18px] rounded-surface border border-border bg-surface p-5">
       <button
         type="button"
         onClick={onOpenCamera}
         disabled={atFreeLimit}
         aria-label="Fotografiar la etiqueta"
-        className="relative flex h-[220px] flex-col items-center justify-center gap-3 rounded-select border-2 border-dashed border-violet-line bg-violet-soft text-accent transition-[background-color,border-color,transform] duration-200 hover:border-primary hover:bg-violet-mist active:scale-[0.99] disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="relative flex h-[220px] flex-col items-center justify-center gap-3 rounded-control border-2 border-dashed border-border-accent bg-accent-subtle text-accent transition-[background-color,border-color,transform] duration-200 hover:border-action hover:bg-accent-muted active:scale-[0.99] disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         <span
           aria-hidden="true"
@@ -54,14 +54,14 @@ export function ScannerEmptyState({
         />
         <span
           aria-hidden="true"
-          className="grid h-16 w-16 place-items-center rounded-full bg-primary text-white shadow-cta"
+          className="grid h-16 w-16 place-items-center rounded-full bg-action text-on-action shadow-action"
         >
           <Camera size={28} strokeWidth={1.8} />
         </span>
-        <span className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink">
+        <span className="font-display text-[20px] font-bold tracking-[-0.02em] text-fg">
           Fotografía la etiqueta
         </span>
-        <span className="font-sans text-label text-muted">
+        <span className="font-body text-label-md text-fg-muted">
           La lista de ingredientes, bien enfocada
         </span>
       </button>
@@ -87,7 +87,7 @@ export function ScannerEmptyState({
         </Button>
       </div>
 
-      <p className="m-0 text-center font-sans text-micro font-normal normal-case tracking-normal text-faint">
+      <p className="m-0 text-center font-body text-eyebrow font-normal normal-case tracking-normal text-fg-subtle">
         .jpg, .png o .webp · máx. 5MB
       </p>
 
@@ -106,11 +106,11 @@ export function ScannerEmptyState({
           className="flex flex-col gap-1.5"
           aria-label="Escaneos usados este mes"
         >
-          <div className="flex justify-between font-sans text-label">
-            <span className="text-muted">
+          <div className="flex justify-between font-body text-label-md">
+            <span className="text-fg-muted">
               {quota.isPro ? "Plan Pro" : "Plan gratuito"}
             </span>
-            <span className="font-semibold text-ink">
+            <span className="font-semibold text-fg">
               {quota.isPro
                 ? "Escaneos ilimitados"
                 : `${quota.used} de ${quota.limit} escaneos este mes`}

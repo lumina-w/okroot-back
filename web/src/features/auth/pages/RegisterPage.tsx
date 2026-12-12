@@ -107,10 +107,10 @@ export default function RegisterPage() {
       <StickyBar className="mx-0" left={<BackButton />} />
 
       <div className="flex flex-col gap-2.5">
-        <h1 className="m-0 font-display text-title-auth font-extrabold text-ink">
+        <h1 className="m-0 font-display text-display-lg font-extrabold text-fg">
           Crea tu cuenta.
         </h1>
-        <p className="m-0 font-sans text-body-lg text-muted">
+        <p className="m-0 font-body text-body-lg text-fg-muted">
           Gratis. Sin tarjeta. Sin excusas.
         </p>
       </div>
@@ -166,11 +166,11 @@ export default function RegisterPage() {
         </Button>
 
         <div className="my-1 flex items-center gap-3" aria-hidden="true">
-          <div className="h-px flex-1 bg-line" />
-          <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted">
+          <div className="h-px flex-1 bg-border" />
+          <span className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-fg-muted">
             o
           </span>
-          <div className="h-px flex-1 bg-line" />
+          <div className="h-px flex-1 bg-border" />
         </div>
 
         <AppleSignInButton
@@ -185,7 +185,7 @@ export default function RegisterPage() {
 
       <div className="flex-1" aria-hidden="true" />
       <div className="flex flex-col items-center gap-2">
-        <p className="m-0 text-center font-sans text-label text-muted">
+        <p className="m-0 text-center font-body text-label-md text-fg-muted">
           Al crear tu cuenta aceptas nuestros documentos legales:
         </p>
         <LegalLinks />

@@ -138,7 +138,7 @@ export default function MercadoPage() {
 
       <div className="flex flex-col gap-4 px-5 pb-6 pt-4">
         <div className="flex items-center justify-between">
-          <p className="m-0 font-sans text-body-sm text-muted">
+          <p className="m-0 font-body text-body-sm text-fg-muted">
             {unbought > 0
               ? `${unbought} ítem${unbought === 1 ? "" : "s"} por comprar`
               : "Todo comprado"}
@@ -147,7 +147,7 @@ export default function MercadoPage() {
             type="button"
             onClick={handleRegenerate}
             disabled={regenerating}
-            className="flex h-10 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 font-sans text-body-sm font-semibold text-ink transition-colors duration-150 hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+            className="flex h-10 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 font-body text-body-sm font-semibold text-fg transition-colors duration-150 hover:border-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50"
           >
             <RefreshCw
               size={16}
@@ -160,21 +160,21 @@ export default function MercadoPage() {
         </div>
 
         {items.length === 0 ? (
-          <div className="flex flex-col items-center gap-1.5 rounded-card border border-dashed border-line px-5 py-7 text-center">
-            <p className="m-0 font-display text-card font-bold text-ink">
+          <div className="flex flex-col items-center gap-1.5 rounded-surface border border-dashed border-border px-5 py-7 text-center">
+            <p className="m-0 font-display text-heading-md font-bold text-fg">
               No tienes mercado esta semana.
             </p>
-            <p className="m-0 font-sans text-body-sm text-muted">
+            <p className="m-0 font-body text-body-sm text-fg-muted">
               Regenéralo o agrega ítems manualmente.
             </p>
           </div>
         ) : (
           Object.entries(groups).map(([category, categoryItems]) => (
             <section key={category} className="flex flex-col gap-2">
-              <h3 className="m-0 font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted">
+              <h3 className="m-0 font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-fg-muted">
                 {category.charAt(0).toUpperCase() + category.slice(1)}
               </h3>
-              <div className="overflow-hidden rounded-card border border-line bg-white">
+              <div className="overflow-hidden rounded-surface border border-border bg-surface">
                 {categoryItems.map((item) => (
                   <MarketItemCard
                     key={item.id}

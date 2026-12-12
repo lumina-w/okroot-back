@@ -60,7 +60,7 @@ src/
 │   ├── types/      shared types (MealType, MealSlot, User, …)
 │   ├── pages/      TermsPage, PrivacyPage, NotFoundPage
 │   └── routes.tsx
-├── styles/         globals.css (design tokens + fonts)
+├── styles/         globals.css (imports the okroot-ui theme and fonts)
 └── test/           Vitest setup + MSW server/handlers
 ```
 

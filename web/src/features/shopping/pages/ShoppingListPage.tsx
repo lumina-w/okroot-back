@@ -79,11 +79,11 @@ export default function ShoppingListPage() {
       <div className="flex flex-col gap-[18px] px-5 pt-3">
 
         <div className="flex flex-col gap-2">
-          <h1 className="m-0 font-display text-title-detail font-extrabold text-ink">
+          <h1 className="m-0 font-display text-display-sm font-extrabold text-fg">
             Lista de compras
           </h1>
           {shoppingList && (
-            <p className="m-0 font-sans text-body text-muted">
+            <p className="m-0 font-body text-body-md text-fg-muted">
               {ingredientsCount} ingrediente
               {ingredientsCount === 1 ? "" : "s"} de tus {recipesCount} receta
               {recipesCount === 1 ? "" : "s"} favorita
@@ -101,16 +101,16 @@ export default function ShoppingListPage() {
         {errMsg && <Alert variant="destructive">{errMsg}</Alert>}
 
         {shoppingList && shoppingList.ingredients.length === 0 && (
-          <div className="flex flex-col items-center gap-2.5 rounded-card border border-dashed border-line px-5 py-7 text-center">
-            <span className="font-display text-card font-bold text-ink">
+          <div className="flex flex-col items-center gap-2.5 rounded-surface border border-dashed border-border px-5 py-7 text-center">
+            <span className="font-display text-heading-md font-bold text-fg">
               Marca recetas como favoritas
             </span>
-            <span className="font-sans text-body-sm text-muted">
+            <span className="font-body text-body-sm text-fg-muted">
               Sus ingredientes aparecen aquí solos.
             </span>
             <Link
               to="/recipes"
-              className="inline-flex h-11 items-center rounded-full bg-primary px-[18px] font-sans text-body-sm font-semibold text-white transition-colors duration-200 hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              className="inline-flex h-11 items-center rounded-full bg-action px-[18px] font-body text-body-sm font-semibold text-on-action transition-colors duration-200 hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
             >
               Ver recetas
             </Link>
@@ -120,26 +120,26 @@ export default function ShoppingListPage() {
         {shoppingList && shoppingList.ingredients.length > 0 && (
           <div className="flex flex-col gap-3.5">
             <div className="flex items-center justify-between">
-              <span className="font-sans text-body-sm text-muted">
+              <span className="font-body text-body-sm text-fg-muted">
                 {totalChecked} de {ingredientsCount} marcados
               </span>
               <Link
                 to="/shopping-list"
-                className="rounded-full font-sans text-body-sm font-semibold text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded-full font-body text-body-sm font-semibold text-action hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
                 Mi lista →
               </Link>
             </div>
 
-            <ul className="m-0 list-none overflow-hidden rounded-card border border-line bg-white p-0">
+            <ul className="m-0 list-none overflow-hidden rounded-surface border border-border bg-surface p-0">
               {shoppingList.ingredients.map((ing) => {
                 const isChecked = !!checks[ing];
                 return (
                   <li
                     key={ing}
-                    className="border-b border-cream-deep last:border-b-0"
+                    className="border-b border-subtle last:border-b-0"
                   >
-                    <label className="flex cursor-pointer items-center gap-3 bg-white px-4 py-3.5">
+                    <label className="flex cursor-pointer items-center gap-3 bg-surface px-4 py-3.5">
                       <Checkbox
                         checked={isChecked}
                         onChange={() => toggle(ing)}
@@ -147,10 +147,10 @@ export default function ShoppingListPage() {
                       />
                       <span
                         className={[
-                          "flex-1 font-sans text-body",
+                          "flex-1 font-body text-body-md",
                           isChecked
-                            ? "text-line-strong line-through"
-                            : "text-ink",
+                            ? "text-border-strong line-through"
+                            : "text-fg",
                         ].join(" ")}
                       >
                         {ing}
@@ -182,39 +182,39 @@ export default function ShoppingListPage() {
             </div>
 
             {shoppingList.recipesIncluded.length > 0 && (
-              <section className="overflow-hidden rounded-card border border-line bg-white">
+              <section className="overflow-hidden rounded-surface border border-border bg-surface">
                 <button
                   type="button"
                   onClick={() => setRecipesOpen((o) => !o)}
                   aria-expanded={recipesOpen}
-                  className="flex w-full items-center justify-between px-[18px] py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                  className="flex w-full items-center justify-between px-[18px] py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
                 >
-                  <span className="font-display text-[17px] font-bold text-ink">
+                  <span className="font-display text-[17px] font-bold text-fg">
                     Recetas incluidas ({recipesCount})
                   </span>
                   <ChevronDown
                     size={18}
-                    color="var(--color-muted)"
+                    color="var(--okroot-color-text-muted)"
                     strokeWidth={1.8}
                     aria-hidden="true"
                     className={`transition-transform duration-200 ${recipesOpen ? "rotate-180" : ""}`}
                   />
                 </button>
                 {recipesOpen && (
-                  <ul className="m-0 list-none border-t border-cream-deep p-0">
+                  <ul className="m-0 list-none border-t border-subtle p-0">
                     {shoppingList.recipesIncluded.map((r) => (
                       <li
                         key={r.recipeId}
-                        className="border-b border-cream-deep last:border-b-0"
+                        className="border-b border-subtle last:border-b-0"
                       >
                         <Link
                           to={`/recipes/${r.recipeId}`}
-                          className="flex flex-col gap-[3px] px-[18px] py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                          className="flex flex-col gap-[3px] px-[18px] py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
                         >
-                          <span className="font-sans text-[14.5px] font-semibold text-ink">
+                          <span className="font-body text-[14.5px] font-semibold text-fg">
                             {r.recipeName}
                           </span>
-                          <span className="font-sans text-[12.5px] text-muted">
+                          <span className="font-body text-[12.5px] text-fg-muted">
                             {r.ingredientsFromRecipe.join(", ")}
                           </span>
                         </Link>

@@ -46,21 +46,21 @@ export function ScanResultCard({
     <Card
       as="article"
       padding="p-0"
-      className="animate-verdict-in overflow-hidden rounded-hero shadow-feature"
+      className="animate-verdict-in overflow-hidden rounded-surface shadow-featured"
       aria-label={`Resultado del análisis: ${result.productName ?? "producto"}`}
     >
       {/* Header uses brand surface (violet-soft) while keeping semantic green/amber/red only on VerdictBadge & big verdict */}
       <div
-        className="flex items-start justify-between gap-3 border-b border-line bg-gradient-to-br from-violet-soft via-white to-violet-mist/50 px-[22px] pb-5 pt-[22px]"
+        className="flex items-start justify-between gap-3 border-b border-border bg-gradient-to-br from-accent-subtle via-surface to-accent-muted/50 px-[22px] pb-5 pt-[22px]"
         role="status"
         aria-live="assertive"
       >
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <h2 className="m-0 font-display text-[26px] font-extrabold leading-[1.08] tracking-[-0.035em] text-ink">
+          <h2 className="m-0 font-display text-[26px] font-extrabold leading-[1.08] tracking-[-0.035em] text-fg">
             {result.productName ?? "Producto sin nombre"}
           </h2>
           {result.brand && (
-            <p className="m-0 font-sans text-label text-muted">
+            <p className="m-0 font-body text-label-md text-fg-muted">
               {result.brand}
             </p>
           )}
@@ -71,14 +71,14 @@ export function ScanResultCard({
             </Pill>
           </div>
           {summary && (
-            <p className="m-0 pt-1 whitespace-pre-line font-sans text-body-sm text-ink-2">
+            <p className="m-0 pt-1 whitespace-pre-line font-body text-body-sm text-fg-soft">
               {summary}
             </p>
           )}
         </div>
         <span
           aria-hidden="true"
-          className="shrink-0 font-display text-verdict font-extrabold"
+          className="shrink-0 font-display text-display-xl font-extrabold"
           style={{ color: cfg.fg }}
         >
           {cfg.big}
@@ -92,20 +92,20 @@ export function ScanResultCard({
             return (
               <li
                 key={row.key}
-                className="flex items-center gap-3 border-b border-cream-deep py-3"
+                className="flex items-center gap-3 border-b border-subtle py-3"
               >
                 <span
                   aria-hidden="true"
-                  className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full font-sans text-body-sm font-extrabold"
+                  className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full font-body text-body-sm font-extrabold"
                   style={{ background: m.bg, color: m.fg }}
                 >
                   {m.mark}
                 </span>
                 <span className="flex flex-1 flex-col gap-px">
-                  <span className="font-sans text-body font-semibold text-ink">
+                  <span className="font-body text-body-md font-semibold text-fg">
                     {row.label}
                   </span>
-                  <span className="font-sans text-label text-muted">
+                  <span className="font-body text-label-md text-fg-muted">
                     {row.detail}
                   </span>
                 </span>
@@ -128,7 +128,7 @@ export function ScanResultCard({
           result.hiddenIngredients.length > 0 &&
           ingredientExplanations.length === 0 && (
             <div className="flex flex-col gap-2">
-              <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted">
+              <span className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-fg-muted">
                 Ingredientes detectados
               </span>
               <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
@@ -156,7 +156,7 @@ export function ScanResultCard({
           Nuevo escaneo
         </Button>
 
-        <p className="m-0 font-sans text-micro font-normal normal-case leading-normal tracking-normal text-faint">
+        <p className="m-0 font-body text-eyebrow font-normal normal-case leading-normal tracking-normal text-fg-subtle">
           Es una ayuda para decidir, no reemplaza el criterio de tu médico.
         </p>
       </div>

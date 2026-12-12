@@ -19,14 +19,14 @@ export function LegalLinks({ className }: LegalLinksProps) {
     <nav
       aria-label="Enlaces legales"
       className={cn(
-        "flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-sans text-label text-faint",
+        "flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-body text-label-md text-fg-subtle",
         className,
       )}
     >
       {LEGAL_LINKS.map((item, idx) => (
         <span key={item.href} className="inline-flex items-center gap-2">
           {idx > 0 && (
-            <span aria-hidden="true" className="text-line-strong">
+            <span aria-hidden="true" className="text-border-strong">
               ·
             </span>
           )}
@@ -34,7 +34,7 @@ export function LegalLinks({ className }: LegalLinksProps) {
             href={item.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded font-medium text-muted transition-colors duration-150 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded font-medium text-fg-muted transition-colors duration-150 hover:text-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             {item.label}
           </a>

@@ -27,9 +27,9 @@ export function AddMarketItemForm({ onAdd }: AddMarketItemFormProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col gap-3 rounded-card border border-line bg-white p-[18px]"
+      className="flex flex-col gap-3 rounded-surface border border-border bg-surface p-[18px]"
     >
-      <h3 className="m-0 font-display text-card font-bold text-ink">
+      <h3 className="m-0 font-display text-heading-md font-bold text-fg">
         Agregar ítem
       </h3>
       <Input

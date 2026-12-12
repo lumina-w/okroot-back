@@ -21,40 +21,40 @@ export function RecentScans({ scans }: RecentScansProps) {
       <div className="flex items-baseline justify-between">
         <h2
           id="recent-scans-title"
-          className="m-0 font-display text-section font-extrabold text-ink"
+          className="m-0 font-display text-heading-lg font-extrabold text-fg"
         >
           Escaneos recientes
         </h2>
         <Link
           to="/scanner/history"
-          className="rounded-full font-sans text-label font-semibold text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="rounded-full font-body text-label-md font-semibold text-action hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           Ver historial
         </Link>
       </div>
-      <ul className="m-0 list-none overflow-hidden rounded-card border border-line bg-white p-0">
+      <ul className="m-0 list-none overflow-hidden rounded-surface border border-border bg-surface p-0">
         {scans.map((s, i) => {
           const tile = getVerdictTheme(s.verdict);
           return (
             <li key={s.id}>
               <Link
                 to={`/scanner/history/${s.id}`}
-                className={`flex items-center gap-3 bg-white px-4 py-3.5 text-left transition-colors duration-150 hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${
-                  i < scans.length - 1 ? "border-b border-cream-deep" : ""
+                className={`flex items-center gap-3 bg-surface px-4 py-3.5 text-left transition-colors duration-150 hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${
+                  i < scans.length - 1 ? "border-b border-subtle" : ""
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-tile font-sans text-[16px] font-extrabold"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-surface font-body text-[16px] font-extrabold"
                   style={{ background: tile.bg, color: tile.fg }}
                 >
                   {tile.mark}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate font-sans text-body font-semibold text-ink">
+                  <span className="truncate font-body text-body-md font-semibold text-fg">
                     {s.productName?.trim() || "Producto sin nombre"}
                   </span>
-                  <span className="font-sans text-[12.5px] text-muted">
+                  <span className="font-body text-[12.5px] text-fg-muted">
                     {formatRecentDate(s.createdAt ?? s.scannedAt)}
                   </span>
                 </span>

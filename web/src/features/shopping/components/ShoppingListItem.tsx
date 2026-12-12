@@ -20,7 +20,7 @@ export function ShoppingListItem({
   if (id == null) return null;
 
   return (
-    <li className="flex items-center gap-2.5 border-b border-cream-deep py-2.5 pl-4 pr-2 last:border-b-0">
+    <li className="flex items-center gap-2.5 border-b border-subtle py-2.5 pl-4 pr-2 last:border-b-0">
       <Checkbox
         checked={item.checked}
         onChange={() => onToggleChecked(id)}
@@ -31,8 +31,8 @@ export function ShoppingListItem({
         <div className="flex items-center gap-1.5">
           <span
             className={[
-              "truncate font-sans text-body font-medium",
-              item.checked ? "text-line-strong line-through" : "text-ink",
+              "truncate font-body text-body-md font-medium",
+              item.checked ? "text-border-strong line-through" : "text-fg",
             ].join(" ")}
           >
             {item.name}
@@ -41,12 +41,12 @@ export function ShoppingListItem({
             <RotateCw
               size={13}
               strokeWidth={1.8}
-              className="shrink-0 text-primary"
+              className="shrink-0 text-action"
               aria-label="Item rotativo"
             />
           )}
         </div>
-        <span className="truncate font-sans text-[12.5px] text-muted">
+        <span className="truncate font-body text-[12.5px] text-fg-muted">
           {item.unit} · {item.category}
         </span>
       </div>
@@ -65,7 +65,7 @@ export function ShoppingListItem({
         type="button"
         onClick={() => onRemove(id)}
         aria-label={`Eliminar ${item.name}`}
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-line-strong transition-colors duration-150 hover:bg-no-bg hover:text-no focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-border-strong transition-colors duration-150 hover:bg-danger-subtle hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         <Trash2 size={16} strokeWidth={1.8} aria-hidden="true" />
       </button>

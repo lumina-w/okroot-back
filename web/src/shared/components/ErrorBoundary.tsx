@@ -34,7 +34,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.props.fallback) return this.props.fallback;
 
     return (
-      <div className="min-h-dvh bg-cream flex items-center justify-center p-6">
+      <div className="min-h-dvh bg-canvas flex items-center justify-center p-6">
         <div className="max-w-sm w-full flex flex-col gap-4">
           <Alert variant="destructive">
             Algo salió mal. Por favor, recarga la página.

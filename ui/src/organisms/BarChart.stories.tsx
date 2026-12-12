@@ -8,7 +8,7 @@ const ITEMS: BarChartItem[] = DAYS.map((label, index) => ({
   label,
   heightPct: VALUES[index],
   ariaLabel: `${label}: ${VALUES[index]} % de la meta`,
-  barClassName: "bg-primary",
+  barClassName: "bg-action",
 }));
 
 const meta = {

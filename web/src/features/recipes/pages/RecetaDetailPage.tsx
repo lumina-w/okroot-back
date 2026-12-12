@@ -55,7 +55,7 @@ export default function RecetaDetailPage() {
       error && isApiError(error) ? error.message : "Receta no encontrada";
     return (
       <div className="screen min-h-dvh flex flex-col items-center justify-center gap-4 px-6">
-        <p className="m-0 font-display text-section font-extrabold text-ink">
+        <p className="m-0 font-display text-heading-lg font-extrabold text-fg">
           {msg}
         </p>
         <Button
@@ -97,7 +97,7 @@ export default function RecetaDetailPage() {
   };
 
   const CIRCLE =
-    "grid h-11 w-11 place-items-center rounded-full bg-white shadow-[0_2px_12px_rgb(59_15_94_/_0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    "grid h-11 w-11 place-items-center rounded-full bg-surface shadow-[0_2px_12px_rgb(59_15_94_/_0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
   const macroTiles = [
     { v: String(recipe.calories), l: "Kcal" },
     { v: String(Math.round(parseFloat(recipe.proteinG))), l: "Prot" },
@@ -121,7 +121,7 @@ export default function RecetaDetailPage() {
               <ChevronLeft
                 size={20}
                 strokeWidth={1.8}
-                color="var(--color-ink)"
+                color="var(--okroot-color-text-primary)"
                 aria-hidden="true"
               />
             </button>
@@ -140,7 +140,7 @@ export default function RecetaDetailPage() {
               className={cn(
                 CIRCLE,
                 "disabled:opacity-50",
-                recipe.isFavorited ? "text-primary" : "text-muted",
+                recipe.isFavorited ? "text-action" : "text-fg-muted",
               )}
             >
               <Heart
@@ -158,7 +158,7 @@ export default function RecetaDetailPage() {
           className="relative h-[300px] overflow-hidden"
           style={{
             background:
-              "repeating-linear-gradient(135deg, var(--color-violet-soft) 0 14px, var(--color-violet-mist) 14px 28px)",
+              "repeating-linear-gradient(135deg, var(--okroot-color-accent-subtle) 0 14px, var(--okroot-color-accent-muted) 14px 28px)",
           }}
         >
           {recipe.imageUrl && (
@@ -175,7 +175,7 @@ export default function RecetaDetailPage() {
 
         <article
           aria-labelledby="recipe-title"
-          className="relative -mt-7 flex flex-col gap-5 rounded-t-hero bg-cream px-5 pt-[26px]"
+          className="relative -mt-7 flex flex-col gap-5 rounded-t-surface bg-canvas px-5 pt-[26px]"
         >
           <div className="flex flex-col gap-2.5">
             <ul
@@ -185,29 +185,29 @@ export default function RecetaDetailPage() {
               {tags.map((tag) => (
                 <li
                   key={tag}
-                  className="rounded-full bg-violet-soft px-2.5 py-[5px] font-sans text-micro font-semibold leading-none tracking-normal text-accent"
+                  className="rounded-full bg-accent-subtle px-2.5 py-[5px] font-body text-eyebrow font-semibold leading-none tracking-normal text-accent"
                 >
                   {tag}
                 </li>
               ))}
               {recipe.requiresSpecialtyIngredients && (
-                <li className="rounded-full bg-caution-bg px-2.5 py-[5px] font-sans text-micro font-semibold leading-none tracking-normal text-caution">
+                <li className="rounded-full bg-warning-subtle px-2.5 py-[5px] font-body text-eyebrow font-semibold leading-none tracking-normal text-warning">
                   Ingredientes especiales
                 </li>
               )}
             </ul>
             <h1
               id="recipe-title"
-              className="m-0 font-display text-title-detail font-extrabold text-ink"
+              className="m-0 font-display text-display-sm font-extrabold text-fg"
             >
               {recipe.name}
             </h1>
-            <span className="font-sans text-body-sm text-muted">
+            <span className="font-body text-body-sm text-fg-muted">
               {MEAL_TYPE_LABEL[recipe.mealType]} ·{" "}
               {DIFFICULTY_LABEL[recipe.difficulty]} · {recipe.prepTimeMin} min
             </span>
             {recipe.description && (
-              <p className="m-0 font-sans text-body-sm text-muted">
+              <p className="m-0 font-body text-body-sm text-fg-muted">
                 {recipe.description}
               </p>
             )}
@@ -220,19 +220,19 @@ export default function RecetaDetailPage() {
             {macroTiles.map(({ v, l }) => (
               <div
                 key={l}
-                className="flex flex-col items-center gap-0.5 rounded-input border border-line bg-white px-1 py-3"
+                className="flex flex-col items-center gap-0.5 rounded-control border border-border bg-surface px-1 py-3"
               >
-                <span className="font-display text-card font-bold text-ink">
+                <span className="font-display text-heading-md font-bold text-fg">
                   {v}
                 </span>
-                <span className="font-sans text-nav font-semibold uppercase tracking-[0.06em] text-muted">
+                <span className="font-body text-label-sm font-semibold uppercase tracking-[0.06em] text-fg-muted">
                   {l}
                 </span>
               </div>
             ))}
           </div>
           {Number.isFinite(fiber) && fiber > 0 && (
-            <p className="-mt-3 m-0 font-sans text-label text-muted">
+            <p className="-mt-3 m-0 font-body text-label-md text-fg-muted">
               Fibra: {fiber} g
             </p>
           )}
@@ -244,18 +244,18 @@ export default function RecetaDetailPage() {
             >
               <h2
                 id="ingredients-title"
-                className="m-0 font-display text-section font-extrabold text-ink"
+                className="m-0 font-display text-heading-lg font-extrabold text-fg"
               >
                 Ingredientes
               </h2>
-              <ul className="m-0 list-none rounded-card border border-line bg-white px-[18px] py-1">
+              <ul className="m-0 list-none rounded-surface border border-border bg-surface px-[18px] py-1">
                 {recipe.ingredients.map((ing, i) => (
                   <li
                     key={i}
-                    className="flex items-center gap-3 border-b border-cream-deep py-3 font-sans text-[14.5px] text-ink last:border-b-0"
+                    className="flex items-center gap-3 border-b border-subtle py-3 font-body text-[14.5px] text-fg last:border-b-0"
                   >
                     <span
-                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-action"
                       aria-hidden="true"
                     />
                     {ing}
@@ -264,8 +264,8 @@ export default function RecetaDetailPage() {
               </ul>
             </section>
           ) : (
-            <div className="rounded-card border border-line bg-white px-[18px] py-3.5">
-              <p className="m-0 font-sans text-body-sm text-muted">
+            <div className="rounded-surface border border-border bg-surface px-[18px] py-3.5">
+              <p className="m-0 font-body text-body-sm text-fg-muted">
                 Los ingredientes estarán disponibles próximamente.
               </p>
             </div>
@@ -278,7 +278,7 @@ export default function RecetaDetailPage() {
             >
               <h2
                 id="steps-title"
-                className="m-0 font-display text-section font-extrabold text-ink"
+                className="m-0 font-display text-heading-lg font-extrabold text-fg"
               >
                 Preparación
               </h2>
@@ -286,12 +286,12 @@ export default function RecetaDetailPage() {
                 {recipe.steps.map((step, i) => (
                   <li key={i} className="flex items-start gap-3.5">
                     <span
-                      className="w-7 shrink-0 pt-0.5 font-display text-[15px] font-extrabold text-primary"
+                      className="w-7 shrink-0 pt-0.5 font-display text-[15px] font-extrabold text-action"
                       aria-label={`Paso ${i + 1}`}
                     >
                       {i + 1}
                     </span>
-                    <span className="m-0 font-sans text-body leading-[1.6] text-ink-2">
+                    <span className="m-0 font-body text-body-md leading-[1.6] text-fg-soft">
                       {step}
                     </span>
                   </li>
@@ -299,8 +299,8 @@ export default function RecetaDetailPage() {
               </ol>
             </section>
           ) : (
-            <div className="rounded-card border border-line bg-white px-[18px] py-3.5">
-              <p className="m-0 font-sans text-body-sm text-muted">
+            <div className="rounded-surface border border-border bg-surface px-[18px] py-3.5">
+              <p className="m-0 font-body text-body-sm text-fg-muted">
                 Los pasos de preparación estarán disponibles próximamente.
               </p>
             </div>
@@ -309,14 +309,14 @@ export default function RecetaDetailPage() {
           {addError && <Alert variant="destructive">{addError}</Alert>}
 
           {addedSlot ? (
-            <div className="flex h-14 items-center justify-center gap-2 rounded-full bg-ok-bg">
+            <div className="flex h-14 items-center justify-center gap-2 rounded-full bg-success-subtle">
               <Check
                 size={18}
-                color="var(--color-ok)"
+                color="var(--okroot-color-status-success)"
                 strokeWidth={2}
                 aria-hidden="true"
               />
-              <span className="font-sans text-body font-semibold text-ok">
+              <span className="font-body text-body-md font-semibold text-success">
                 Agregado a{" "}
                 {MEAL_SLOTS.find((m) => m.slot === addedSlot)?.label ??
                   addedSlot}
@@ -356,22 +356,22 @@ export default function RecetaDetailPage() {
                 type="button"
                 onClick={() => void handleAddToMeal(slot)}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-card border-2 px-[18px] py-3.5",
+                  "flex w-full items-center gap-3 rounded-surface border-2 px-[18px] py-3.5",
                   "text-left transition-[background-color,border-color,transform] duration-150",
-                  "active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  "active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                   suggested
-                    ? "border-primary bg-violet-soft"
-                    : "border-line bg-white hover:bg-cream",
+                    ? "border-action bg-accent-subtle"
+                    : "border-border bg-surface hover:bg-canvas",
                 )}
               >
                 <span className="text-[20px] leading-none" aria-hidden="true">
                   {emoji}
                 </span>
-                <span className="font-display text-card font-bold text-ink">
+                <span className="font-display text-heading-md font-bold text-fg">
                   {label}
                 </span>
                 {suggested && (
-                  <span className="ml-auto font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted">
+                  <span className="ml-auto font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-fg-muted">
                     sugerido
                   </span>
                 )}

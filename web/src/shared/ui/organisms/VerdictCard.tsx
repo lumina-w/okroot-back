@@ -1,5 +1,5 @@
 import { Bookmark, RotateCcw } from "lucide-react";
-import { Button } from "@okroot/ui";
+import { Button } from "@lumina-w/okroot-ui";
 import { getVerdictTheme } from "@/shared/lib/verdictTheme";
 import type { ScanResult } from "@/shared/types";
 
@@ -39,7 +39,7 @@ export function VerdictCard({ data, onSave, onRescan }: VerdictCardProps) {
 
   return (
     <article
-      className="bg-white rounded-hero border border-line overflow-hidden shadow-feature animate-verdict-in"
+      className="bg-surface rounded-surface border border-border overflow-hidden shadow-featured animate-verdict-in"
       aria-label={`Resultado del análisis: ${title}`}
     >
       {/* Header, state colored */}
@@ -52,22 +52,22 @@ export function VerdictCard({ data, onSave, onRescan }: VerdictCardProps) {
       >
         <div className="flex flex-col gap-1.5 min-w-0">
           <span
-            className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em]"
+            className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em]"
             style={{ color: cfg.fg }}
           >
             {cfg.eyebrow}
           </span>
-          <h2 className="font-display font-extrabold text-[26px] leading-[1.05] tracking-[-0.035em] text-ink m-0">
+          <h2 className="font-display font-extrabold text-[26px] leading-[1.05] tracking-[-0.035em] text-fg m-0">
             {title}
           </h2>
           {body && (
-            <p className="font-sans text-body-sm text-ink-2 m-0 whitespace-pre-wrap">
+            <p className="font-body text-body-sm text-fg-soft m-0 whitespace-pre-wrap">
               {body}
             </p>
           )}
         </div>
         <span
-          className="font-display font-extrabold text-verdict"
+          className="font-display font-extrabold text-display-xl"
           style={{ color: cfg.fg }}
           aria-hidden="true"
         >
@@ -78,7 +78,7 @@ export function VerdictCard({ data, onSave, onRescan }: VerdictCardProps) {
       <div className="px-[22px] pt-3.5 pb-[22px] flex flex-col gap-4">
         {tags.length > 0 && (
           <div className="flex flex-col gap-2">
-            <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted">
+            <span className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-fg-muted">
               Lo que encontró la IA
             </span>
             <ul
@@ -88,7 +88,7 @@ export function VerdictCard({ data, onSave, onRescan }: VerdictCardProps) {
               {tags.map((tag) => (
                 <li
                   key={tag}
-                  className="rounded-full px-3 py-[7px] font-sans text-label font-semibold"
+                  className="rounded-full px-3 py-[7px] font-body text-label-md font-semibold"
                   style={{ background: cfg.bg, color: cfg.fg }}
                 >
                   {tag}
@@ -100,7 +100,7 @@ export function VerdictCard({ data, onSave, onRescan }: VerdictCardProps) {
 
         {data.cross_contamination_warning && (
           <div
-            className="rounded-input bg-caution-bg px-4 py-3 font-sans text-label font-medium text-caution"
+            className="rounded-control bg-warning-subtle px-4 py-3 font-body text-label-md font-medium text-warning"
             role="note"
           >
             Riesgo de contaminación cruzada
@@ -115,12 +115,12 @@ export function VerdictCard({ data, onSave, onRescan }: VerdictCardProps) {
             {macros.map(({ value, label }) => (
               <div
                 key={label}
-                className="bg-cream rounded-input py-2.5 px-1 flex flex-col items-center gap-0.5"
+                className="bg-canvas rounded-control py-2.5 px-1 flex flex-col items-center gap-0.5"
               >
-                <dd className="font-display font-bold text-card text-ink m-0 order-1">
+                <dd className="font-display font-bold text-heading-md text-fg m-0 order-1">
                   {value}
                 </dd>
-                <dt className="order-2 font-sans text-nav font-semibold uppercase tracking-[0.06em] text-muted">
+                <dt className="order-2 font-body text-label-sm font-semibold uppercase tracking-[0.06em] text-fg-muted">
                   {label}
                 </dt>
               </div>
@@ -151,7 +151,7 @@ export function VerdictCard({ data, onSave, onRescan }: VerdictCardProps) {
           )}
         </div>
 
-        <p className="font-sans text-micro leading-normal text-faint m-0 normal-case tracking-normal">
+        <p className="font-body text-eyebrow leading-normal text-fg-subtle m-0 normal-case tracking-normal">
           Es una ayuda para decidir, no reemplaza el criterio de tu médico.
         </p>
       </div>

@@ -39,8 +39,8 @@ export function BottomNav() {
       aria-label="Navegación principal"
       className={cn(
         "fixed inset-x-3 bottom-[22px] z-30 mx-auto max-w-[calc(28rem-24px)]",
-        "h-[70px] rounded-select px-1 shadow-nav",
-        "bg-cream/90 backdrop-blur-[12px]",
+        "h-[70px] rounded-control px-1 shadow-navigation",
+        "bg-canvas/90 backdrop-blur-[12px]",
         "grid",
         tabs.length === 5 ? "grid-cols-5" : "grid-cols-4",
       )}
@@ -52,10 +52,10 @@ export function BottomNav() {
           className={({ isActive }) =>
             cn(
               "flex flex-col items-center justify-center gap-1",
-              "font-sans font-semibold text-nav",
+              "font-body font-semibold text-label-sm",
               "transition-colors duration-150",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-select",
-              isActive ? "text-primary" : "text-muted",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded-control",
+              isActive ? "text-action" : "text-fg-muted",
             )
           }
         >
@@ -65,7 +65,7 @@ export function BottomNav() {
                 className={cn(
                   "w-12 h-[30px] rounded-full grid place-items-center",
                   "transition-colors duration-200",
-                  isActive ? "bg-violet-mist" : "bg-transparent",
+                  isActive ? "bg-accent-muted" : "bg-transparent",
                 )}
               >
                 <Icon size={22} strokeWidth={1.8} aria-hidden="true" />

@@ -37,7 +37,7 @@ export function MealAccordion({
 
   return (
     <section
-      className="bg-white rounded-card border border-line overflow-hidden"
+      className="bg-surface rounded-surface border border-border overflow-hidden"
       aria-labelledby={buttonId}
     >
       <button
@@ -46,23 +46,23 @@ export function MealAccordion({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="w-full bg-transparent border-none cursor-pointer px-[18px] py-4 flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+        className="w-full bg-transparent border-none cursor-pointer px-[18px] py-4 flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
       >
         <span aria-hidden="true" className="text-[20px] leading-none">
           {emoji}
         </span>
-        <span className="flex-1 text-left font-display font-bold text-card text-ink">
+        <span className="flex-1 text-left font-display font-bold text-heading-md text-fg">
           {title}
         </span>
         <span
-          className="font-sans text-label text-muted"
+          className="font-body text-label-md text-fg-muted"
           aria-label={`${Math.round(totalKcal)} de ${kcalGoal} kcal consumidas`}
         >
           {Math.round(totalKcal)}/{kcalGoal} kcal
         </span>
         <ChevronDown
           size={18}
-          color="var(--color-muted)"
+          color="var(--okroot-color-text-muted)"
           strokeWidth={1.8}
           aria-hidden="true"
           className={cn(
@@ -76,10 +76,10 @@ export function MealAccordion({
         <div
           id={panelId}
           role="region"
-          className="border-t border-cream-deep px-[18px] pt-1 pb-3.5"
+          className="border-t border-subtle px-[18px] pt-1 pb-3.5"
         >
           {items.length === 0 ? (
-            <p className="my-2.5 font-sans text-body-sm text-muted">
+            <p className="my-2.5 font-body text-body-sm text-fg-muted">
               Todavía no registras nada aquí.
             </p>
           ) : (
@@ -89,18 +89,18 @@ export function MealAccordion({
                 return (
                   <li
                     key={item.id}
-                    className="flex items-center gap-3 py-2.5 border-b border-cream-deep"
+                    className="flex items-center gap-3 py-2.5 border-b border-subtle"
                   >
                     <div
-                      className="w-2 h-2 rounded-full bg-ok shrink-0"
+                      className="w-2 h-2 rounded-full bg-success shrink-0"
                       aria-hidden="true"
                     />
                     <div className="flex-1 min-w-0 flex flex-col gap-px">
-                      <p className="font-sans font-semibold text-[14.5px] text-ink m-0 truncate">
+                      <p className="font-body font-semibold text-[14.5px] text-fg m-0 truncate">
                         {item.name}
                       </p>
                       {macroLine && (
-                        <p className="font-sans text-[12.5px] text-muted m-0">
+                        <p className="font-body text-[12.5px] text-fg-muted m-0">
                           {macroLine}
                         </p>
                       )}
@@ -108,7 +108,7 @@ export function MealAccordion({
                     <button
                       type="button"
                       onClick={() => onRemove(item.id)}
-                      className="w-11 h-11 grid place-items-center rounded-full text-line-strong transition-colors duration-150 hover:bg-no-bg hover:text-no focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="w-11 h-11 grid place-items-center rounded-full text-border-strong transition-colors duration-150 hover:bg-danger-subtle hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                       aria-label={`Eliminar ${item.name}`}
                     >
                       <Trash2 size={17} strokeWidth={1.8} aria-hidden="true" />
@@ -123,7 +123,7 @@ export function MealAccordion({
             type="button"
             onClick={onAdd}
             aria-label={`Agregar alimento a ${title}`}
-            className="mt-2.5 h-[42px] pl-3 pr-4 inline-flex items-center gap-1.5 rounded-full bg-violet-soft text-primary hover:text-accent font-sans text-body-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="mt-2.5 h-[42px] pl-3 pr-4 inline-flex items-center gap-1.5 rounded-full bg-accent-subtle text-action hover:text-accent font-body text-body-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <Plus size={16} strokeWidth={2} aria-hidden="true" />
             <span aria-hidden="true">Agregar alimento</span>

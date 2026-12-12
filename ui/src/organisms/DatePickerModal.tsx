@@ -266,9 +266,9 @@ export function DatePickerModal({
           id={labelId}
           htmlFor={triggerId}
           className={cn(
-            "font-sans font-semibold text-ink-2",
+            "font-body font-semibold text-fg-soft",
             inlineLabel && "shrink-0",
-            compact && !inlineLabel ? "text-micro tracking-normal" : "text-label",
+            compact && !inlineLabel ? "text-eyebrow tracking-normal" : "text-label-md",
           )}
         >
           {label}
@@ -288,16 +288,16 @@ export function DatePickerModal({
           aria-describedby={error ? errorId : undefined}
           className={cn(
             compact
-              ? "h-[46px] px-3.5 rounded-input"
-              : "h-[52px] px-4 rounded-input",
-            "flex w-full items-center justify-between gap-2 bg-white text-left",
-            "font-sans text-body",
-            displayText ? "text-ink font-medium" : "text-faint",
-            "border-2 border-line-strong outline-none",
+              ? "h-[46px] px-3.5 rounded-control"
+              : "h-[52px] px-4 rounded-control",
+            "flex w-full items-center justify-between gap-2 bg-surface text-left",
+            "font-body text-body-md",
+            displayText ? "text-fg font-medium" : "text-fg-subtle",
+            "border-2 border-border-strong outline-none",
             "transition-[border-color,background-color] duration-150",
-            "hover:border-primary focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20",
+            "hover:border-action focus-visible:border-action focus-visible:ring-2 focus-visible:ring-focus/20",
             "disabled:cursor-not-allowed disabled:opacity-40",
-            error && "border-no focus-visible:border-no",
+            error && "border-danger focus-visible:border-danger",
           )}
         >
           {hiddenName && (
@@ -310,7 +310,7 @@ export function DatePickerModal({
           </span>
           <span
             aria-hidden="true"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-check bg-violet-soft text-primary"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-sm bg-accent-subtle text-action"
           >
             <Calendar size={17} strokeWidth={1.9} />
           </span>
@@ -322,7 +322,7 @@ export function DatePickerModal({
           id={errorId}
           role="alert"
           aria-live="polite"
-          className="m-0 font-sans text-label font-medium text-no"
+          className="m-0 font-body text-label-md font-medium text-danger"
         >
           {error}
         </p>
@@ -342,7 +342,7 @@ export function DatePickerModal({
               onClick={handlePrevMonth}
               disabled={!canGoPrevMonth}
               aria-label="Mes anterior"
-              className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-input border border-line bg-white text-ink transition-colors duration-150 hover:border-primary hover:bg-violet-soft hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-control border border-border bg-surface text-fg transition-colors duration-150 hover:border-action hover:bg-accent-subtle hover:text-action disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
             </button>
@@ -369,14 +369,14 @@ export function DatePickerModal({
               onClick={handleNextMonth}
               disabled={!canGoNextMonth}
               aria-label="Mes siguiente"
-              className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-input border border-line bg-white text-ink transition-colors duration-150 hover:border-primary hover:bg-violet-soft hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-control border border-border bg-surface text-fg transition-colors duration-150 hover:border-action hover:bg-accent-subtle hover:text-action disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
           {/* Calendar card */}
-          <div className="rounded-input border border-line bg-white p-3">
+          <div className="rounded-control border border-border bg-surface p-3">
             <div
               className="mb-1.5 grid grid-cols-7 gap-1 text-center"
               aria-hidden="true"
@@ -384,7 +384,7 @@ export function DatePickerModal({
               {WEEKDAYS.map((wd, idx) => (
                 <span
                   key={`${wd}-${idx}`}
-                  className="py-1 font-sans text-micro font-semibold uppercase tracking-[0.06em] text-muted"
+                  className="py-1 font-body text-eyebrow font-semibold uppercase tracking-[0.06em] text-fg-muted"
                 >
                   {wd}
                 </span>
@@ -414,14 +414,14 @@ export function DatePickerModal({
                     aria-pressed={isSelected}
                     aria-current={isToday ? "date" : undefined}
                     className={cn(
-                      "grid h-10 w-full place-items-center rounded-input font-display text-[15px] font-bold transition-colors duration-150",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                      "grid h-10 w-full place-items-center rounded-control font-display text-[15px] font-bold transition-colors duration-150",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                       "disabled:cursor-not-allowed disabled:opacity-30",
                       isSelected
-                        ? "bg-primary text-white shadow-cta"
+                        ? "bg-action text-on-action shadow-action"
                         : isToday
-                          ? "border-2 border-primary bg-violet-soft text-accent"
-                          : "bg-transparent text-ink hover:bg-violet-soft hover:text-accent",
+                          ? "border-2 border-action bg-accent-subtle text-accent"
+                          : "bg-transparent text-fg hover:bg-accent-subtle hover:text-accent",
                     )}
                   >
                     {cell.day}
@@ -432,12 +432,12 @@ export function DatePickerModal({
           </div>
 
           {/* Selected preview & quick actions */}
-          <div className="flex items-center justify-between gap-2 rounded-input bg-violet-soft px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-2 rounded-control bg-accent-subtle px-3.5 py-2.5">
             <div className="flex min-w-0 flex-col">
-              <span className="font-sans text-micro font-semibold uppercase tracking-[0.06em] text-violet-deep">
+              <span className="font-body text-eyebrow font-semibold uppercase tracking-[0.06em] text-accent-emphasis">
                 Fecha seleccionada
               </span>
-              <span className="truncate font-display text-[16px] font-bold text-ink">
+              <span className="truncate font-display text-[16px] font-bold text-fg">
                 {draftDate ? formatDisplayDate(draftDate) : "Sin seleccionar"}
               </span>
             </div>
@@ -447,7 +447,7 @@ export function DatePickerModal({
                 <button
                   type="button"
                   onClick={handleSelectToday}
-                  className="rounded-input border border-violet-line bg-white px-3 py-1.5 font-sans text-label font-semibold text-primary transition-colors duration-150 hover:bg-violet-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="rounded-control border border-border-accent bg-surface px-3 py-1.5 font-body text-label-md font-semibold text-action transition-colors duration-150 hover:bg-accent-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   Hoy
                 </button>
@@ -456,7 +456,7 @@ export function DatePickerModal({
                 <button
                   type="button"
                   onClick={handleClear}
-                  className="inline-flex items-center gap-1 rounded-input border border-line bg-white px-2.5 py-1.5 font-sans text-label font-semibold text-muted transition-colors duration-150 hover:text-no focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="inline-flex items-center gap-1 rounded-control border border-border bg-surface px-2.5 py-1.5 font-body text-label-md font-semibold text-fg-muted transition-colors duration-150 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   <RotateCcw size={13} strokeWidth={2} aria-hidden="true" />
                   Limpiar

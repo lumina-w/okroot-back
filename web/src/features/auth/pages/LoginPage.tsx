@@ -103,10 +103,10 @@ export default function LoginPage() {
       <BrandMark size={32} />
 
       <div className="flex flex-col gap-3">
-        <h1 className="m-0 font-display text-title-auth font-extrabold text-ink">
+        <h1 className="m-0 font-display text-display-lg font-extrabold text-fg">
           Bienvenid@ de vuelta.
         </h1>
-        <p className="m-0 font-sans text-body-lg text-muted">
+        <p className="m-0 font-body text-body-lg text-fg-muted">
           Entra y sigue comiendo sin adivinar.
         </p>
       </div>
@@ -134,7 +134,7 @@ export default function LoginPage() {
         />
         <Link
           to="/reset-password"
-          className="self-start rounded font-sans text-body-sm font-semibold text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="self-start rounded font-body text-body-sm font-semibold text-action hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           ¿Olvidaste tu contraseña?
         </Link>
@@ -171,11 +171,11 @@ export default function LoginPage() {
         </div>
 
         <div className="my-1 flex items-center gap-3" aria-hidden="true">
-          <div className="h-px flex-1 bg-line" />
-          <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted">
+          <div className="h-px flex-1 bg-border" />
+          <span className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-fg-muted">
             o
           </span>
-          <div className="h-px flex-1 bg-line" />
+          <div className="h-px flex-1 bg-border" />
         </div>
 
         <AppleSignInButton
@@ -190,7 +190,7 @@ export default function LoginPage() {
 
       <div className="flex-1" aria-hidden="true" />
       <div className="flex flex-col items-center gap-2">
-        <p className="m-0 text-center font-sans text-label text-faint">
+        <p className="m-0 text-center font-body text-label-md text-fg-subtle">
           Escáner con IA · Funciona offline · Hecho para tus condiciones
         </p>
         <LegalLinks />

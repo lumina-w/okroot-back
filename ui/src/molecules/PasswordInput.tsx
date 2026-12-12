@@ -25,7 +25,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="font-sans text-label font-semibold text-ink-2"
+            className="font-body text-label-md font-semibold text-fg-soft"
           >
             {label}
           </label>
@@ -40,13 +40,13 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             aria-describedby={describedBy}
             aria-controls={toggleId}
             className={cn(
-              "w-full h-[52px] pl-4 pr-12 rounded-input bg-white",
-              "font-sans text-body text-ink",
-              "border-2 border-line-strong outline-none",
-              "placeholder:text-faint",
+              "w-full h-[52px] pl-4 pr-12 rounded-control bg-surface",
+              "font-body text-body-md text-fg",
+              "border-2 border-border-strong outline-none",
+              "placeholder:text-fg-subtle",
               "transition-[border-color] duration-150",
-              "focus:border-primary",
-              error && "border-no focus:border-no",
+              "focus:border-action",
+              error && "border-danger focus:border-danger",
               className,
             )}
             {...props}
@@ -56,7 +56,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             type="button"
             onClick={() => setVisible((v) => !v)}
             aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded text-fg-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             {visible ? (
               <EyeOff size={18} strokeWidth={1.8} />
@@ -71,7 +71,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             id={errorId}
             role="alert"
             aria-live="polite"
-            className="font-sans text-label font-medium text-no"
+            className="font-body text-label-md font-medium text-danger"
           >
             {error}
           </p>
