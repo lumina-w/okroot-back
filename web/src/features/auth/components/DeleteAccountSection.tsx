@@ -85,7 +85,7 @@ export function DeleteAccountSection({
           className="flex flex-col gap-3.5"
           aria-label="Confirmar eliminación de cuenta"
         >
-          <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 font-sans text-body-sm text-muted">
+          <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 font-body text-body-sm text-fg-muted">
             <li>
               Se borran tu perfil, diario, escaneos, recetas guardadas y lista
               de mercado.

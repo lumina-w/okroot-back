@@ -25,16 +25,16 @@ export default function PaymentError() {
     <MainLayout>
       <div className="flex flex-col items-center gap-5 px-6 pb-6 pt-16 text-center">
         <span
-          className="grid h-20 w-20 place-items-center rounded-full bg-no-bg text-no"
+          className="grid h-20 w-20 place-items-center rounded-full bg-danger-subtle text-danger"
           aria-hidden="true"
         >
           <X size={34} strokeWidth={2.2} />
         </span>
         <div role="alert" className="flex flex-col items-center gap-5">
-          <h1 className="m-0 font-display text-title font-extrabold text-ink">
+          <h1 className="m-0 font-display text-display-md font-extrabold text-fg">
             Pago no completado.
           </h1>
-          <p className="m-0 max-w-[30ch] font-sans text-body text-muted">
+          <p className="m-0 max-w-[30ch] font-body text-body-md text-fg-muted">
             {message}
           </p>
         </div>

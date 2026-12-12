@@ -60,24 +60,24 @@ export function PricingCards({
       {/* Pro */}
       <section
         aria-labelledby="plan-pro"
-        className="flex flex-col gap-4 rounded-hero border border-primary bg-violet-soft p-6 shadow-feature"
+        className="flex flex-col gap-4 rounded-surface border border-action bg-accent-subtle p-6 shadow-featured"
       >
         <div className="flex items-center justify-between">
           <h3
             id="plan-pro"
-            className="m-0 font-display text-section font-extrabold text-ink"
+            className="m-0 font-display text-heading-lg font-extrabold text-fg"
           >
             {pro?.name ?? "Pro"}
           </h3>
-          <span className="rounded-full bg-primary px-2.5 py-[5px] font-sans text-micro font-semibold leading-none tracking-normal text-white">
+          <span className="rounded-full bg-action px-2.5 py-[5px] font-body text-eyebrow font-semibold leading-none tracking-normal text-on-action">
             Recomendado
           </span>
         </div>
 
-        <p className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.045em] text-ink">
+        <p className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.045em] text-fg">
           {pro ? formatPrice(pro.amount, pro.currency) : "—"}
           {pro?.interval && (
-            <span className="font-sans text-body font-medium tracking-normal text-muted">
+            <span className="font-body text-body-md font-medium tracking-normal text-fg-muted">
               {" "}
               / {pro.interval === "month" ? "mes" : pro.interval}
             </span>
@@ -88,10 +88,10 @@ export function PricingCards({
           {proFeatures.map((f) => (
             <li
               key={f}
-              className="flex items-start gap-2.5 font-sans text-body text-ink-2"
+              className="flex items-start gap-2.5 font-body text-body-md text-fg-soft"
             >
               <span
-                className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-primary text-white"
+                className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-action text-on-action"
                 aria-hidden="true"
               >
                 <Check size={13} strokeWidth={2.6} />
@@ -102,7 +102,7 @@ export function PricingCards({
         </ul>
 
         {isPro ? (
-          <div className="rounded-input bg-ok-bg px-4 py-3 text-center font-sans text-body-sm font-semibold text-ok">
+          <div className="rounded-control bg-success-subtle px-4 py-3 text-center font-body text-body-sm font-semibold text-success">
             Ya tienes OKroot Pro. ¡Gracias!
           </div>
         ) : (
@@ -113,7 +113,7 @@ export function PricingCards({
               loading={pendingProvider === "stripe"}
               disabled={pendingProvider !== null}
             />
-            <p className="m-0 text-center font-sans text-[12.5px] text-muted">
+            <p className="m-0 text-center font-body text-[12.5px] text-fg-muted">
               Pago seguro con tarjeta vía Stripe. Cancela cuando quieras.
             </p>
           </div>
@@ -123,26 +123,26 @@ export function PricingCards({
       {/* Free */}
       <section
         aria-labelledby="plan-free"
-        className="flex flex-col gap-3 rounded-card border border-line bg-white p-5"
+        className="flex flex-col gap-3 rounded-surface border border-border bg-surface p-5"
       >
         <div className="flex items-center justify-between">
           <h3
             id="plan-free"
-            className="m-0 font-display text-[20px] font-extrabold tracking-[-0.03em] text-ink"
+            className="m-0 font-display text-[20px] font-extrabold tracking-[-0.03em] text-fg"
           >
             {free?.name ?? "Gratis"}
           </h3>
-          <span className="rounded-full bg-cream-deep px-2.5 py-[5px] font-sans text-micro font-semibold leading-none tracking-normal text-ink-2">
+          <span className="rounded-full bg-subtle px-2.5 py-[5px] font-body text-eyebrow font-semibold leading-none tracking-normal text-fg-soft">
             Tu plan
           </span>
         </div>
-        <p className="m-0 font-display text-[28px] font-extrabold tracking-[-0.04em] text-ink">
+        <p className="m-0 font-display text-[28px] font-extrabold tracking-[-0.04em] text-fg">
           {free ? formatPrice(free.amount, free.currency) : "Gratis"}{" "}
-          <span className="font-sans text-body-sm font-medium tracking-normal text-muted">
+          <span className="font-body text-body-sm font-medium tracking-normal text-fg-muted">
             para siempre
           </span>
         </p>
-        <ul className="m-0 flex list-none flex-col gap-2 p-0 font-sans text-body-sm text-ink-2">
+        <ul className="m-0 flex list-none flex-col gap-2 p-0 font-body text-body-sm text-fg-soft">
           {freeFeatures.map((f) => (
             <li key={f}>· {f}</li>
           ))}

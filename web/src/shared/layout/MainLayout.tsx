@@ -11,7 +11,7 @@ export function MainLayout({ children }: MainLayoutProps) {
     <div className="screen min-h-dvh pb-[120px] relative">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 bg-white px-4 py-2 rounded-input font-sans text-body-sm text-accent focus-visible:ring-2 focus-visible:ring-primary"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 bg-surface px-4 py-2 rounded-control font-body text-body-sm text-accent focus-visible:ring-2 focus-visible:ring-focus"
       >
         Ir al contenido principal
       </a>

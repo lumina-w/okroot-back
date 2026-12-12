@@ -44,76 +44,82 @@
 
 ## 3. Color
 
-### Marca
+Los tokens viven en la librería `@lumina-w/okroot-ui` (`ui/src/tokens/tokens.json`, guía en
+`ui/docs/tokens.md`). Los componentes solo usan los roles de esta tabla: la paleta por defecto
+de Tailwind está desactivada, así que un color fuera de los tokens no compila a nada.
 
-| Token | Hex | Uso |
-|---|---|---|
-| `primary` | `#9433EA` | CTA primario, estados activos, links, focus, progreso |
-| `primary-hover` / `accent` | `#581C87` | Hover de CTA, texto sobre `violet-soft` |
-| `violet-deep` | `#7A1FD9` | Texto de eyebrow pill |
-| `violet-soft` | `#F3EDFF` | Fondos de icon tiles, chips, card seleccionada, card Pro |
-| `violet-mist` | `#ECE1FF` | Fondo de tab activo en nav, pistas de progreso, gradiente del hero |
-| `violet-on` | `#E9D4FF` | Texto secundario sobre gradiente violeta |
-| `violet-line` | `#C9B3F2` | Borde punteado de zonas de captura/carga, línea de meta en gráficos |
+### Marca y acción
 
-### Superficies y texto
+| Clase Tailwind | Variable | Hex | Uso |
+|---|---|---|---|
+| `action` | `--okroot-color-action-primary` | `#9433EA` | CTA primario, estados activos, links, progreso |
+| `action-hover` | `--okroot-color-action-primary-hover` | `#581C87` | Hover y presionado del CTA |
+| `focus` | `--okroot-color-focus-ring` | `#9433EA` | Anillo de foco (`ring-focus`) |
+| `accent` | `--okroot-color-accent` | `#581C87` | Texto sobre `accent-subtle`, datos, fin de gradientes |
+| `accent-emphasis` | `--okroot-color-accent-emphasis` | `#7A1FD9` | Texto de eyebrow pill, seleccionado fuerte |
+| `accent-subtle` | `--okroot-color-accent-subtle` | `#F3EDFF` | Icon tiles, chips, card seleccionada, card Pro |
+| `accent-muted` | `--okroot-color-accent-muted` | `#ECE1FF` | Tab activo en nav, pistas de progreso, brillo del fondo |
+| `on-accent` | `--okroot-color-text-on-accent` | `#E9D4FF` | Texto secundario sobre gradiente violeta |
+| `border-accent` | `--okroot-color-border-accent` | `#C9B3F2` | Borde punteado de captura/carga, línea de meta |
 
-| Token | Hex | Uso |
-|---|---|---|
-| `cream` | `#FAF8F5` | Fondo base de toda pantalla |
-| `cream-deep` | `#F4F0EA` | Divisores internos, pistas neutras |
-| `cream-warm` | `#F3EEE5` | Fondo fuera del marco (desktop) |
-| `white` | `#FFFFFF` | Cards, inputs |
-| `ink` | `#141414` | Texto principal, chip/segmento activo, toasts, banner Pro |
-| `ink-2` | `#2A2A2A` | Labels de formulario, texto largo |
-| `muted` | `#646464` | Texto secundario |
-| `faint` | `#6B665E` | Microcopy, disclaimers |
-| `line` | `#E6E1D8` | Borde de cards y botones secundarios (1px) |
-| `line-strong` | `#8C8780` | Borde de inputs (2px), iconos inactivos |
+### Superficies, texto y bordes
+
+| Clase Tailwind | Variable | Hex | Uso |
+|---|---|---|---|
+| `canvas` | `--okroot-color-bg-canvas` | `#FAF8F5` | Fondo base de toda pantalla |
+| `surface` | `--okroot-color-bg-surface` | `#FFFFFF` | Cards, inputs, sheets |
+| `subtle` | `--okroot-color-bg-subtle` | `#F4F0EA` | Divisores internos, pistas neutras, fondo fuera del marco |
+| `inverse` | `--okroot-color-bg-inverse` | `#000000` | Solo el botón de Apple |
+| `fg` | `--okroot-color-text-primary` | `#141414` | Texto principal, chip activo, toasts, banner Pro |
+| `fg-soft` | `--okroot-color-text-soft` | `#2A2A2A` | Labels de formulario, texto largo |
+| `fg-muted` | `--okroot-color-text-muted` | `#646464` | Texto secundario |
+| `fg-subtle` | `--okroot-color-text-subtle` | `#6B665E` | Microcopy, disclaimers |
+| `fg-inverse` | `--okroot-color-text-inverse` | `#F2F2F2` | Texto sobre banners oscuros |
+| `on-action` | `--okroot-color-text-on-action` | `#FFFFFF` | Texto e iconos sobre `action` |
+| `border` | `--okroot-color-border-default` | `#E6E1D8` | Borde de cards y botones secundarios (1px) |
+| `border-strong` | `--okroot-color-border-strong` | `#8C8780` | Borde de inputs (2px), iconos inactivos |
 
 ### Estados (veredicto)
 
-| Estado | Fondo | Texto / icono |
-|---|---|---|
-| ok | `#EAF6EF` | `#047857` |
-| caution | `#F7EFE2` | `#8A6326` (barra/gráfico: `#B8863A`) |
-| no / danger | `#FBEDED` | `#B23B3B` |
+| Estado | Fondo | Texto / icono | Relleno sin texto |
+|---|---|---|---|
+| seguro | `success-subtle` `#EAF6EF` | `success` `#047857` | |
+| precaución | `warning-subtle` `#F7EFE2` | `warning` `#8A6326` | `warning-fill` `#B8863A` |
+| no / error | `danger-subtle` `#FBEDED` | `danger` `#B23B3B` | |
 
-> Nota: la landing no define verde ni ámbar. `ok` viene del código anterior (`--color-ok-text`), `caution` se derivó del honey anterior. **Pendiente de confirmar con marca.**
+> Nota: la landing no define verde ni ámbar. **Pendiente de confirmar con marca.**
 
 ### Gradientes (los únicos permitidos)
 
-- **Hero:** `radial-gradient(120% 520px at 0% 0%, #ECE1FF 0%, #FAF8F5 55%)`, en el fondo del scroll de cada pantalla (`.screen` y `body`).
-- **Card destacada:** `linear-gradient(155deg, #9433EA 0%, #581C87 100%)` (`.bg-feature`), en el resumen de calorías del Diario, el perfil combinado del onboarding, el avatar, la barra de progreso del onboarding y los círculos de éxito.
-- **Texto destacado:** `linear-gradient(135deg, #9433EA, #581C87)` con `background-clip:text` (`.text-gradient`). Una sola palabra por pantalla como máximo.
-
-### Alias legados (temporales)
-
-`globals.css` conserva alias que apuntan a los tokens nuevos para no romper código no migrado: `--color-violet`, `--color-deep`, `--color-purple`, `--color-purple-ink`, `--color-lavender`, `--color-mist`, `--color-neutral`, `--color-stone`, `--color-honey`, `--color-text`, `--color-border`, `--color-ok-text`, `--color-no-text`, `--color-danger`, más la escala tipográfica y de radios anterior (`text-display-*`, `text-data-*`, `text-caption`, `rounded-xl`, etc.). Se eliminan en la fase de limpieza.
+- **Fondo:** `radial-gradient(120% 520px at 0% 0%, accent-muted 0%, canvas 55%)`, en `body`, `.screen` y `.bg-gradient-canvas`.
+- **Card destacada:** `linear-gradient(155deg, action, accent)` (`.bg-gradient-featured`), en el resumen de calorías del Diario, el perfil combinado del onboarding, el avatar, la barra de progreso del onboarding y los círculos de éxito.
+- **Texto destacado:** `linear-gradient(135deg, action, accent)` con `background-clip:text` (`.text-gradient-action`). Una sola palabra por pantalla como máximo.
 
 ---
 
 ## 4. Tipografía
 
-- **Display:** Bricolage Grotesque 700–800. Se usa en títulos, números de macros, marca y veredicto.
-- **Texto/UI:** Plus Jakarta Sans 400–600. Se usa en cuerpo, botones, labels y formularios.
-- Las fuentes están autoalojadas (`public/fonts/*.woff2`, `@font-face` en `globals.css`).
+- **Display:** Bricolage Grotesque. Títulos, números de macros, marca y veredicto.
+- **Texto/UI:** Plus Jakarta Sans. Cuerpo, botones, labels y formularios.
+- Las fuentes vienen de la librería (`@lumina-w/okroot-ui/fonts.css`, archivos en `ui/src/assets/fonts/`); web las precarga desde el build.
+- Familias: `font-display` y `font-body`. Cada estilo tiene la clase Tailwind `text-<estilo>` (tamaño, interlineado y tracking) y la clase completa `.okroot-text--<estilo>` (además familia, peso y mayúsculas).
 
-| Rol | Fuente | Tamaño / peso / tracking / lh | Token |
-|---|---|---|---|
-| Veredicto (Sí/No/Ojo) | Bricolage | 64 / 800 / -0.06em / 0.85 | `text-verdict` |
-| Título de pantalla (tab) | Bricolage | 40 / 800 / -0.045em / 1 | `text-title` |
-| Título auth | Bricolage | 42 / 800 / -0.045em / 1 | `text-title-auth` |
-| Título de detalle / onboarding | Bricolage | 34–36 / 800 / -0.04em / 1.02 | `text-title-detail` |
-| Número de dato grande | Bricolage | 28–44 / 800 / -0.04em | — |
-| Título de sección | Bricolage | 20–22 / 800 / -0.03em | `text-section` |
-| Título de card | Bricolage | 17–19 / 700 / -0.02em | `text-card` |
-| Macro en grilla | Bricolage | 18 / 700 | `text-card` |
-| Cuerpo destacado | Jakarta | 15–16 / 400 / lh 1.55 | `text-body-lg`, `text-body` |
-| Cuerpo | Jakarta | 14–15 / 400–500 | `text-body-sm`, `text-body` |
-| Label de input | Jakarta | 13 / 600 / `ink-2` | `text-label` |
-| Micro-label | Jakarta | 12 / 600 / 0.08em / MAYÚSCULAS / `muted` | `text-micro` |
-| Nav label | Jakarta | 11 / 600 | `text-nav` |
+| Rol | Estilo | Tamaño / tracking / lh |
+|---|---|---|
+| Veredicto (Sí/No/Ojo) | `display-xl` | 64 / -0.06em / 0.85 |
+| Título auth | `display-lg` | 42 / -0.045em / 1 |
+| Título de pantalla (tab) | `display-md` | 40 / -0.045em / 1 |
+| Título de detalle / onboarding | `display-sm` | 36 / -0.04em / 1.02 |
+| Título de sección | `heading-lg` | 22 / -0.03em |
+| Título de card, macro en grilla | `heading-md` | 18 / -0.02em |
+| Encabezado pequeño | `heading-sm` | 16 / lh 1.15 |
+| Cuerpo destacado | `body-lg` | 16 / lh 1.55 |
+| Cuerpo | `body-md` | 15 / lh 1.55 |
+| Cuerpo denso | `body-sm` | 14 / lh 1.5 |
+| Label de input | `label-md` | 13 |
+| Nav label | `label-sm` | 11 |
+| Ayuda bajo campos | `caption` | 12 / lh 1.5 |
+| Micro-label (MAYÚSCULAS, `fg-muted`) | `eyebrow` | 12 / 0.08em / lh 1 |
 
 ---
 
@@ -125,28 +131,23 @@
 - **Zona segura inferior:** 120px en pantallas con nav.
 - **Gap entre bloques:** 16–20px. Dentro de un card: 10–14px.
 
-| Radio | Token | Uso |
+| Radio | Clase | Uso |
 |---|---|---|
 | 9999px | `rounded-full` | Botones, chips, pills, segmented, avatar, stepper |
-| 8px | `rounded-check` | Checkbox |
-| 12px | `rounded-tile` | Icon tiles 40–44px |
-| 16px | `rounded-input` | Inputs, avisos inline, macro tiles |
-| 20px | `rounded-select` | Cards seleccionables, nav flotante, zona de captura |
-| 24px | `rounded-card` | Card estándar |
-| 28px | `rounded-hero` | Card de veredicto, card Pro, card de calorías, bottom sheet, modal |
+| 8px | `rounded-sm` (y `rounded`) | Checkbox, skeletons, anillos de foco de links |
+| 12px | `rounded-md` | Barras de gráficos |
+| 16px | `rounded-control` | Inputs, selects, botones, avisos inline |
+| 16px | `rounded-surface` | Cards, card de veredicto, card Pro, bottom sheet, modal |
 
-**Sombras (solo 3):**
-- CTA primario (`shadow-cta`): `0 8px 24px -8px rgba(148,51,234,.55)`.
-- Card destacada (`shadow-feature`, veredicto, Pro, modal): `0 24px 60px -30px rgba(88,28,135,.35–.6)`.
-- Nav flotante (`shadow-nav`): `0 12px 30px -18px rgba(59,15,94,.35)`.
+**Sombras:** `shadow-action` (CTA primario), `shadow-featured` (card destacada, veredicto, Pro, modal), `shadow-navigation` (nav flotante), `shadow-raised` (card elevada) y `shadow-overlay` (menús).
 
-**Bordes:** card `1px #E6E1D8` · input `2px #8C8780` (focus `#9433EA`) · seleccionado `2px #9433EA`.
+**Bordes:** card `1px border` · input `2px border-strong` (foco `action`) · seleccionado `2px action`.
 
 ---
 
 ## 6. Movimiento
 
-- **Easing:** `cubic-bezier(0.22, 1, 0.36, 1)` (`--ease-soft`).
+- **Easing:** `cubic-bezier(0.22, 1, 0.36, 1)` (`ease-standard`, `--okroot-easing-standard`).
 - **Botones:** 200ms. Al presionar: `scale(0.98)` en botones y `scale(0.99)` en cards.
 - **Cambios de color / estado:** 150ms.
 - **Entrada del veredicto:** `translateY(18px) → 0` + fade, en 600ms (`animate-verdict-in`).
@@ -173,96 +174,96 @@ Iconos por superficie: Escáner `ScanLine` · Diario `BookOpen` · Recetas `Chef
 
 ## 8. Componentes
 
-Cada entrada indica el componente que lo implementa. Los componentes viven en el paquete `@okroot/ui` (`ui/src/` en la raíz del monorepo), salvo `BackButton`, `BottomNav`, `VerdictCard` y `MealAccordion`, que siguen en `web/src/shared/ui` porque dependen del router, del estado o de tipos de la app; las pantallas importan todos desde `@/shared/ui`.
+Cada entrada indica el componente que lo implementa. Los componentes viven en el paquete `@lumina-w/okroot-ui` (`ui/src/` en la raíz del monorepo), salvo `BackButton`, `BottomNav`, `VerdictCard` y `MealAccordion`, que siguen en `web/src/shared/ui` porque dependen del router, del estado o de tipos de la app; las pantallas importan todos desde `@/shared/ui`.
 
 ### Button (`shared/ui/Button.tsx`)
 - **Tamaños:** `md` = alto 52 (acciones en línea), `lg` = alto 56 (CTA de pantalla).
 - **primary:** píldora, `#9433EA`, texto blanco 15–16/600, sombra CTA. Hover `#581C87`.
-- **secondary (antes "ghost"):** fondo blanco, borde `1px line`, texto `#9433EA`. Hover: borde y texto violeta oscuro.
-- **soft:** fondo `violet-soft`, texto `#9433EA`, sin borde. Acciones terciarias dentro de cards.
-- **dark:** fondo `ink`, texto blanco. Acción destacada no primaria.
+- **secondary (antes "ghost"):** fondo blanco, borde `1px border`, texto `#9433EA`. Hover: borde y texto violeta oscuro.
+- **soft:** fondo `accent-subtle`, texto `#9433EA`, sin borde. Acciones terciarias dentro de cards.
+- **dark:** fondo `fg`, texto blanco. Acción destacada no primaria.
 - **danger-outline:** fondo blanco, texto `#B23B3B`. Cerrar sesión y eliminar.
 - **Disabled:** opacidad 0.4.
 - Icono opcional al inicio o al final (`iconPosition="end"`, por ejemplo la flecha de "Continuar").
 - Alias deprecados: `ghost` = `secondary`, `accent` = `dark`, `destructive` = `danger-outline`.
 
 ### Back pill (`shared/ui/BackButton.tsx`)
-Alto 40, píldora blanca, borde `line`, chevron 18 + texto 14/600. Va arriba a la izquierda en toda pantalla de detalle. Acepta `to`, `onClick` o navega hacia atrás.
+Alto 40, píldora blanca, borde `border`, chevron 18 + texto 14/600. Va arriba a la izquierda en toda pantalla de detalle. Acepta `to`, `onClick` o navega hacia atrás.
 
 ### Input (`shared/ui/Input.tsx`, `PasswordInput.tsx`)
-Alto 52, radio 16, borde `2px #8C8780` y focus `#9433EA`. Label arriba (13/600 `ink-2`) y error debajo (13/500 `#B23B3B`). En error, el borde también pasa a rojo. Variante `compact` (alto 46, label 12) para grillas densas. El buscador de Recetas es una excepción: píldora con borde `1px line` e icono de lupa.
+Alto 52, radio 16, borde `2px #8C8780` y focus `#9433EA`. Label arriba (13/600 `fg-soft`) y error debajo (13/500 `#B23B3B`). En error, el borde también pasa a rojo. Variante `compact` (alto 46, label 12) para grillas densas. El buscador de Recetas es una excepción: píldora con borde `1px border` e icono de lupa.
 
 ### Card (`shared/ui/Card.tsx`)
-Fondo blanco, `1px line`, radio 24, padding 20. Las variantes son **destacada** (`.bg-feature`, texto blanco y `violet-on` para lo secundario) y **soft** (`violet-soft` con borde `violet-mist`).
+Fondo blanco, `1px border`, radio 24, padding 20. Las variantes son **destacada** (`.bg-feature`, texto blanco y `on-accent` para lo secundario) y **soft** (`accent-subtle` con borde `accent-muted`).
 
 ### SelectableCard (`shared/ui/SelectableCard.tsx`)
-Radio 20, padding 16, borde `2px`. Sin seleccionar: blanco con `line`. Seleccionada: `violet-soft` con `#9433EA`. Lleva un icon tile de 44 a la izquierda y un check circular de 26 a la derecha (multi) o un radio de 22 (single).
+Radio 20, padding 16, borde `2px`. Sin seleccionar: blanco con `border`. Seleccionada: `accent-subtle` con `#9433EA`. Lleva un icon tile de 44 a la izquierda y un check circular de 26 a la derecha (multi) o un radio de 22 (single).
 
 ### Chip / Pill (`shared/ui/Pill.tsx`)
-- **Filtro:** alto 38, activo `ink` sobre blanco (`filter` / `filterActive`).
-- **Etiqueta de condición:** `violet-soft` + `#581C87`, 12/600.
+- **Filtro:** alto 38, activo `fg` sobre blanco (`filter` / `filterActive`).
+- **Etiqueta de condición:** `accent-subtle` + `#581C87`, 12/600.
 - **Pill de estado:** usa los colores de estado.
-- **Eyebrow pill:** blanco, borde `line`, texto `violet-deep` 12/600 (`eyebrow`). Va arriba del título de cada tab. Variante sólida violeta en superficies Pro (`Header eyebrowTone="primary"`).
+- **Eyebrow pill:** blanco, borde `border`, texto `accent-emphasis` 12/600 (`eyebrow`). Va arriba del título de cada tab. Variante sólida violeta en superficies Pro (`Header eyebrowTone="primary"`).
 
 ### Segmented (`shared/ui/Segmented.tsx`)
-Contenedor píldora blanco con borde. El segmento activo es `ink` con texto blanco. Se usa en las tabs historial/manual del sheet del Diario.
+Contenedor píldora blanco con borde. El segmento activo es `fg` con texto blanco. Se usa en las tabs historial/manual del sheet del Diario.
 
 ### Stepper (`shared/ui/Stepper.tsx`)
-Píldora con borde `line`, alto 36: `−` · número (Bricolage 15/700) · `+`. Se usa para la cantidad en "Mi lista".
+Píldora con borde `border`, alto 36: `−` · número (Bricolage 15/700) · `+`. Se usa para la cantidad en "Mi lista".
 
 ### Checkbox (`shared/ui/Checkbox.tsx`)
-Caja de 24 con radio 8 sobre un `<input type="checkbox">` real (accesible). Sin marcar: borde `line-strong`. Marcado: relleno `#9433EA` + check blanco. Se usa en las listas de compras. Mercado usa un botón propio de 26 con la misma apariencia.
+Caja de 24 con radio 8 sobre un `<input type="checkbox">` real (accesible). Sin marcar: borde `border-strong`. Marcado: relleno `#9433EA` + check blanco. Se usa en las listas de compras. Mercado usa un botón propio de 26 con la misma apariencia.
 
 ### VerdictCard / ScanResultCard (`shared/ui/VerdictCard.tsx`, `scanner/components/ScanResultCard.tsx`)
 Radio 28, sombra destacada, entra con la animación del veredicto. Estructura:
 1. **Cabecera** con el fondo del estado: eyebrow (color del estado), nombre del producto (Bricolage 26/800), resumen y, a la derecha, el número grande (Sí/No/Ojo).
 2. **Filas por condición activa del usuario:** marca circular de 30 (✓ ! ✕) + condición + detalle. La lógica vive en `scanner/lib/conditionRows.ts` y cruza `user.isCeliaca|isDiabetica|isLactosa` con `triggeredConditions` y `riskLevel`. El detalle es genérico porque el backend no entrega texto por condición.
 3. "Lo que encontró la IA": chips con `hiddenIngredients`.
-4. Grilla de 4 macros (tiles `cream`, radio 16).
+4. Grilla de 4 macros (tiles `canvas`, radio 16).
 5. Acciones: "Nuevo escaneo" (primary). "Guardar al diario" solo en `VerdictCard`, que hoy no se usa en pantallas.
-6. Disclaimer (12, `faint`).
+6. Disclaimer (12, `fg-subtle`).
 
 ### Captura del escáner (`scanner/components/ScannerEmptyState.tsx`)
-Zona de 220px con fondo `violet-soft`, borde punteado `2px violet-line` y esquinas de visor en `#9433EA`. Al centro, un botón circular de cámara de 64 con sombra CTA. Debajo van "Tomar foto" (primary) y "Subir imagen" (secondary) en fila, la línea `.jpg, .png o .webp · máx. 5MB` y la barra de cuota del plan (valores del backend).
+Zona de 220px con fondo `accent-subtle`, borde punteado `2px border-accent` y esquinas de visor en `#9433EA`. Al centro, un botón circular de cámara de 64 con sombra CTA. Debajo van "Tomar foto" (primary) y "Subir imagen" (secondary) en fila, la línea `.jpg, .png o .webp · máx. 5MB` y la barra de cuota del plan (valores del backend).
 
 ### Escaneos recientes (`scanner/components/RecentScans.tsx`)
-Lista de la primera página del historial (`useScanHistory`, 10 por página del backend) en un card con divisores `cream-deep`. Cada fila: tile de estado de 40, nombre, fecha (`Hoy · 8:12`, `Ayer · 18:40`) y pill de estado.
+Lista de la primera página del historial (`useScanHistory`, 10 por página del backend) en un card con divisores `subtle`. Cada fila: tile de estado de 40, nombre, fecha (`Hoy · 8:12`, `Ayer · 18:40`) y pill de estado.
 
 ### Estado de carga del escáner (`ScannerLoadingState.tsx`)
 Placeholder de etiqueta rayada con la línea de barrido y el spinner. Debajo, tres pasos que se activan cada 500 ms: `Leyendo la etiqueta` → `Buscando nombres técnicos y trazas` → `Cruzando con tu perfil`.
 
 ### Bottom nav (`shared/ui/BottomNav.tsx`)
-Flotante: inset 12px, bottom 22px, alto 70, radio 20, fondo `rgba(250,248,245,.88)` + blur 12, borde `line`, 5 columnas. En el tab activo, el icono va dentro de una píldora `violet-mist` de 48×30 y icono + label se pintan de `#9433EA`; inactivo `muted`. El quinto tab es **Pro** para usuarios gratis y **Mercado** para Pro. En la app nativa (iOS/Android) no hay tab Pro: los usuarios gratis ven 4 columnas. La renderiza el shell (`shared/layout/PhoneFrame.tsx`), no cada pantalla: se ve en toda pantalla con sesión iniciada salvo Perfil y el flujo de auth/onboarding (`shared/layout/bottomNavVisibility.ts`). Toda pantalla que la muestra deja `pb-[120px]` para que el contenido no quede debajo.
+Flotante: inset 12px, bottom 22px, alto 70, radio 20, fondo `rgba(250,248,245,.88)` + blur 12, borde `border`, 5 columnas. En el tab activo, el icono va dentro de una píldora `accent-muted` de 48×30 y icono + label se pintan de `#9433EA`; inactivo `fg-muted`. El quinto tab es **Pro** para usuarios gratis y **Mercado** para Pro. En la app nativa (iOS/Android) no hay tab Pro: los usuarios gratis ven 4 columnas. La renderiza el shell (`shared/layout/PhoneFrame.tsx`), no cada pantalla: se ve en toda pantalla con sesión iniciada salvo Perfil y el flujo de auth/onboarding (`shared/layout/bottomNavVisibility.ts`). Toda pantalla que la muestra deja `pb-[120px]` para que el contenido no quede debajo.
 
 ### Top bar (`shared/components/AppHeader.tsx`) y Header (`shared/ui/Header.tsx`)
-Logo OKroot 22px a la izquierda y avatar de iniciales de 44 (blanco, borde `line`) a la derecha, en el flujo de la página (padding superior 54). El título vive en el contenido: `Header` pinta eyebrow pill + título 40/800.
+Logo OKroot 22px a la izquierda y avatar de iniciales de 44 (blanco, borde `border`) a la derecha, en el flujo de la página (padding superior 54). El título vive en el contenido: `Header` pinta eyebrow pill + título 40/800.
 
 ### ProBanner (`shared/components/ProBanner.tsx`)
-Barra `ink` de 44 con radio 16, bajo el top bar. Contiene el texto, una píldora "Ver" violeta y una ✕ para cerrar. Se oculta para usuarios Pro, en /upgrade y /payments, tras cerrarla en la sesión y siempre en la app nativa.
+Barra `fg` de 44 con radio 16, bajo el top bar. Contiene el texto, una píldora "Ver" violeta y una ✕ para cerrar. Se oculta para usuarios Pro, en /upgrade y /payments, tras cerrarla en la sesión y siempre en la app nativa.
 
 ### Offline / SyncStatusBadge (`shared/components/SyncStatusBadge.tsx`)
-Banner `ink` con punto `caution-bar` y el texto "Sin conexión. Todo se guarda aquí y se sincroniza solo.", más una píldora con el número de pendientes. Los estados de sincronizando, fallidos (con reintento) y sincronizado usan el mismo contenedor.
+Banner `fg` con punto `warning-fill` y el texto "Sin conexión. Todo se guarda aquí y se sincroniza solo.", más una píldora con el número de pendientes. Los estados de sincronizando, fallidos (con reintento) y sincronizado usan el mismo contenedor.
 
 ### MealAccordion (`shared/ui/MealAccordion.tsx`)
 Card de radio 24. La cabecera lleva emoji, nombre (Bricolage 18/700), `kcal/meta` y un chevron que rota 200ms. Cada ítem muestra un punto de estado, nombre, línea de macros (`P 8 g · C 41 g`) y papelera (44). Termina con "Agregar alimento" (soft).
 
 ### Sheet (`shared/ui/Sheet.tsx`) y DatePickerModal (`shared/ui/organisms/DatePickerModal.tsx`)
-Fondo `cream`, radio superior 16 (`rounded-t-input`), handle de 40×5, overlay `rgba(20,20,20,.35)`. Padding 12/20/34 y gap 16 entre bloques. El título es Bricolage 24/800 y el botón de cerrar un cuadrado redondeado de 40 (`rounded-input`). `DatePickerModal` construye sobre `Sheet` el selector reusable de fechas (con trigger estilo `Input` + icono de calendario en tile `violet-soft`, navegación de mes/año, grilla de calendario con día activo en `primary` y acciones "Hoy" / "Limpiar" / "Aplicar fecha") y reemplaza los `<input type="date">` nativos en Perfil y Diario.
+Fondo `canvas`, radio superior 16 (`rounded-t-control`), handle de 40×5, overlay `rgba(20,20,20,.35)`. Padding 12/20/34 y gap 16 entre bloques. El título es Bricolage 24/800 y el botón de cerrar un cuadrado redondeado de 40 (`rounded-control`). `DatePickerModal` construye sobre `Sheet` el selector reusable de fechas (con trigger estilo `Input` + icono de calendario en tile `accent-subtle`, navegación de mes/año, grilla de calendario con día activo en `action` y acciones "Hoy" / "Limpiar" / "Aplicar fecha") y reemplaza los `<input type="date">` nativos en Perfil y Diario.
 
 ### Modal (`shared/components/UpgradePrompt.tsx`)
 Card flotante blanca, radio 28, a 16px de los lados y sobre la nav. Contiene icon tile, título, texto, CTA primary y "Ahora no" como texto. En la app nativa solo informa: texto "Tu cupo se renueva el próximo mes." y un único CTA primary "Entendido".
 
 ### Botones de inicio de sesión social (`auth/components/GoogleSignInButton.tsx`, `AppleSignInButton.tsx`)
-Botones de ancho completo con el mismo diseño base que `Button size="lg"` (`h-14`, `rounded-input`, `text-body-lg font-semibold`). **Google:** renderiza `Button variant="secondary" size="lg"` con el logo "G" de 18 y "Continuar con Google" tanto en web (con el iframe oficial de Google Identity Services superpuesto de forma transparente para conservar el flujo de credencial ID token) como en la app nativa. **Apple:** solo en la app iOS, encima del de Google; botón negro `#000` con texto blanco, logo de Apple de 16×18 y "Continuar con Apple" (estilo negro de las Human Interface Guidelines de Apple).
+Botones de ancho completo con el mismo diseño base que `Button size="lg"` (`h-14`, `rounded-control`, `text-body-lg font-semibold`). **Google:** renderiza `Button variant="secondary" size="lg"` con el logo "G" de 18 y "Continuar con Google" tanto en web (con el iframe oficial de Google Identity Services superpuesto de forma transparente para conservar el flujo de credencial ID token) como en la app nativa. **Apple:** solo en la app iOS, encima del de Google; botón negro `#000` con texto blanco, logo de Apple de 16×18 y "Continuar con Apple" (estilo negro de las Human Interface Guidelines de Apple).
 
 ### Toast (`shared/ui/Toast.tsx`)
-Píldora `ink`, texto 14/500, centrada sobre la nav. Dura 2,2 s. Un solo estilo (la prop `variant` se conserva por compatibilidad).
+Píldora `fg`, texto 14/500, centrada sobre la nav. Dura 2,2 s. Un solo estilo (la prop `variant` se conserva por compatibilidad).
 
 ### Listas con checkbox (Mercado, Lista de compras, Mi lista)
-Filas dentro de un card, divididas con `cream-deep`. Marcado: relleno `#9433EA` + check blanco, y el texto tachado en `line-strong`.
+Filas dentro de un card, divididas con `subtle`. Marcado: relleno `#9433EA` + check blanco, y el texto tachado en `border-strong`.
 
 ### Gráficos (Insights)
-Barras de radio 10: en meta `#9433EA`, sobre la meta `#B8863A`, hoy `violet-mist` con borde violeta. La línea de meta es punteada, `1.5px violet-line`. En carga glucémica: baja `#047857`, media `#B8863A`, alta `#B23B3B`.
+Barras de radio 10: en meta `#9433EA`, sobre la meta `#B8863A`, hoy `accent-muted` con borde violeta. La línea de meta es punteada, `1.5px border-accent`. En carga glucémica: baja `#047857`, media `#B8863A`, alta `#B23B3B`.
 
 ---
 

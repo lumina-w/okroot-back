@@ -17,17 +17,17 @@ export function BrandMark({
       style={{
         display: "inline-flex",
         alignItems: "baseline",
-        fontFamily: "var(--font-display)",
+        fontFamily: "var(--okroot-font-family-display)",
         fontSize: size,
         lineHeight: 1,
         letterSpacing: "-0.04em",
         flexShrink: 0,
       }}
     >
-      <span style={{ color: "var(--color-primary)", fontWeight: 800 }}>OK</span>
+      <span style={{ color: "var(--okroot-color-action-primary)", fontWeight: 800 }}>OK</span>
       <span
         style={{
-          color: inverse ? "var(--color-violet-on)" : "var(--color-ink)",
+          color: inverse ? "var(--okroot-color-text-on-accent)" : "var(--okroot-color-text-primary)",
           fontWeight: 500,
         }}
       >

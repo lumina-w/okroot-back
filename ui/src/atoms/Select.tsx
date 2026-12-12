@@ -74,8 +74,8 @@ const MENU_GAP = 6;
 
 /**
  * Custom design-system dropdown list (`Select` / `DropMenu`) matching `Input`
- * tokens (`52px`/`46px`, `rounded-input` `16px`, `border-2 border-line-strong`)
- * and brand surface/active states (`bg-violet-soft`, `text-accent`, `shadow-nav`).
+ * tokens (`52px`/`46px`, `rounded-control` `16px`, `border-2 border-border-strong`)
+ * and brand surface/active states (`bg-accent-subtle`, `text-accent`, `shadow-navigation`).
  *
  * Uses smart viewport collision detection (flipping above or below the trigger
  * and clamping `maxHeight` + horizontal bounds) and renders in a Portal so it
@@ -344,7 +344,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         floatingStyle
           ? "z-[70]"
           : "absolute left-0 right-0 top-[calc(100%+6px)] z-[70] max-h-60",
-        "m-0 list-none overflow-y-auto overscroll-contain rounded-input border border-line bg-white p-1.5 shadow-nav",
+        "m-0 list-none overflow-y-auto overscroll-contain rounded-control border border-border bg-surface p-1.5 shadow-navigation",
       )}
     >
       {resolvedOptions.map((opt, index) => {
@@ -362,12 +362,12 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                 if (!opt.disabled) commitValue(opt.value);
               }}
               className={cn(
-                "flex w-full items-center justify-between gap-2 rounded-input px-3 py-2.5 text-left font-sans text-body-sm transition-colors duration-100",
+                "flex w-full items-center justify-between gap-2 rounded-control px-3 py-2.5 text-left font-body text-body-sm transition-colors duration-100",
                 isSelected
-                  ? "bg-violet-soft font-semibold text-accent"
+                  ? "bg-accent-subtle font-semibold text-accent"
                   : isHighlighted
-                    ? "bg-cream text-ink"
-                    : "bg-transparent text-ink hover:bg-cream",
+                    ? "bg-canvas text-fg"
+                    : "bg-transparent text-fg hover:bg-canvas",
                 opt.disabled && "cursor-not-allowed opacity-45",
               )}
             >
@@ -379,7 +379,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                   size={16}
                   strokeWidth={2.2}
                   aria-hidden="true"
-                  className="shrink-0 text-primary"
+                  className="shrink-0 text-action"
                 />
               )}
             </button>
@@ -396,8 +396,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
           id={labelId}
           htmlFor={selectId}
           className={cn(
-            "font-sans font-semibold text-ink-2",
-            compact ? "text-micro tracking-normal" : "text-label",
+            "font-body font-semibold text-fg-soft",
+            compact ? "text-eyebrow tracking-normal" : "text-label-md",
           )}
         >
           {label}
@@ -424,14 +424,14 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
           onKeyDown={handleKeyDown}
           className={cn(
             compact
-              ? "h-[46px] rounded-input pl-2.5 pr-9"
-              : "h-[52px] rounded-input pl-4 pr-11",
-            "flex w-full items-center justify-between bg-white text-left font-sans text-body text-ink",
-            "border-2 border-line-strong outline-none",
+              ? "h-[46px] rounded-control pl-2.5 pr-9"
+              : "h-[52px] rounded-control pl-4 pr-11",
+            "flex w-full items-center justify-between bg-surface text-left font-body text-body-md text-fg",
+            "border-2 border-border-strong outline-none",
             "transition-[border-color] duration-150",
-            "focus:border-primary",
-            open && "border-primary",
-            error && "border-no focus:border-no",
+            "focus:border-action",
+            open && "border-action",
+            error && "border-danger focus:border-danger",
             disabled && "cursor-not-allowed opacity-60",
             className,
           )}
@@ -439,7 +439,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
           <span
             className={cn(
               "truncate",
-              !selectedOption && "text-faint",
+              !selectedOption && "text-fg-subtle",
             )}
           >
             {selectedOption?.label ?? placeholder ?? "Seleccionar"}
@@ -451,8 +451,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
           strokeWidth={2}
           aria-hidden="true"
           className={cn(
-            "pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted transition-transform duration-150",
-            open && "rotate-180 text-primary",
+            "pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-fg-muted transition-transform duration-150",
+            open && "rotate-180 text-action",
           )}
         />
 
@@ -466,7 +466,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         <span
           id={errorId}
           role="alert"
-          className="font-sans text-label font-medium text-no"
+          className="font-body text-label-md font-medium text-danger"
         >
           {error}
         </span>

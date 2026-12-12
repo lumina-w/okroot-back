@@ -4,13 +4,13 @@ import { usePageTitle } from "@/shared/lib/usePageTitle";
 export default function PrivacyPage() {
   usePageTitle("Política de privacidad");
   return (
-    <div className="screen min-h-dvh bg-cream banner-pt pb-[120px]">
+    <div className="screen min-h-dvh bg-canvas banner-pt pb-[120px]">
       <StickyBar
         className="banner-top px-4 py-2.5"
         left={
           <>
             <BackButton label="Volver" />
-            <h1 className="font-display font-semibold text-display-sm text-ink m-0">
+            <h1 className="font-display font-semibold text-heading-sm text-fg m-0">
               Política de privacidad
             </h1>
           </>
@@ -18,17 +18,17 @@ export default function PrivacyPage() {
       />
 
       <article
-        className="px-6 py-6 flex flex-col gap-5 font-sans text-body-md text-ink leading-[1.65]"
+        className="px-6 py-6 flex flex-col gap-5 font-body text-body-md text-fg leading-[1.65]"
         aria-labelledby="privacy-title"
       >
-        <p id="privacy-title" className="t-micro m-0">
+        <p id="privacy-title" className="okroot-text--eyebrow text-fg-muted m-0">
           Última actualización: enero 2025
         </p>
 
         <section aria-labelledby="privacy-s1">
           <h2
             id="privacy-s1"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             1. Información que recopilamos
           </h2>
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
         <section aria-labelledby="privacy-s2">
           <h2
             id="privacy-s2"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             2. Cómo usamos tu información
           </h2>
@@ -59,7 +59,7 @@ export default function PrivacyPage() {
         <section aria-labelledby="privacy-s3">
           <h2
             id="privacy-s3"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             3. Almacenamiento y seguridad
           </h2>
@@ -74,7 +74,7 @@ export default function PrivacyPage() {
         <section aria-labelledby="privacy-s4">
           <h2
             id="privacy-s4"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             4. Compartir información con terceros
           </h2>
@@ -89,7 +89,7 @@ export default function PrivacyPage() {
         <section aria-labelledby="privacy-s5">
           <h2
             id="privacy-s5"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             5. Tus derechos
           </h2>
@@ -98,7 +98,7 @@ export default function PrivacyPage() {
             en cualquier momento. Para ejercer estos derechos, escríbenos a{" "}
             <a
               href="mailto:privacidad@luminaw.app"
-              className="text-violet underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet rounded"
+              className="text-action underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded"
             >
               privacidad@luminaw.app
             </a>
@@ -109,7 +109,7 @@ export default function PrivacyPage() {
         <section aria-labelledby="privacy-s6">
           <h2
             id="privacy-s6"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             6. Cookies y almacenamiento local
           </h2>
@@ -123,7 +123,7 @@ export default function PrivacyPage() {
         <section aria-labelledby="privacy-s7">
           <h2
             id="privacy-s7"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             7. Menores de edad
           </h2>
@@ -136,7 +136,7 @@ export default function PrivacyPage() {
         <section aria-labelledby="privacy-s8">
           <h2
             id="privacy-s8"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             8. Cambios a esta política
           </h2>
@@ -150,7 +150,7 @@ export default function PrivacyPage() {
         <section aria-labelledby="privacy-s9">
           <h2
             id="privacy-s9"
-            className="font-display font-semibold text-display-sm text-ink m-0 mb-2"
+            className="font-display font-semibold text-heading-sm text-fg m-0 mb-2"
           >
             9. Contacto
           </h2>
@@ -158,7 +158,7 @@ export default function PrivacyPage() {
             Consultas sobre privacidad:{" "}
             <a
               href="mailto:privacidad@luminaw.app"
-              className="text-violet underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet rounded"
+              className="text-action underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded"
             >
               privacidad@luminaw.app
             </a>

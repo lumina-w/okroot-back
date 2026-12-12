@@ -78,10 +78,10 @@ export default function SetPasswordPage() {
       <BrandMark size={32} />
 
       <div className="flex flex-col gap-3">
-        <h1 className="m-0 font-display text-title-auth font-extrabold text-ink">
+        <h1 className="m-0 font-display text-display-lg font-extrabold text-fg">
           Crea tu contraseña.
         </h1>
-        <p className="m-0 font-sans text-body-lg text-muted">
+        <p className="m-0 font-body text-body-lg text-fg-muted">
           Entraste con Google o Apple. Para proteger tu cuenta, crea una
           contraseña: te la pediremos para confirmar cambios importantes.
         </p>

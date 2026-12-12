@@ -107,7 +107,7 @@ export default function InsightsPage() {
 
       <div className="flex flex-col gap-4 px-5 pb-6 pt-4">
         <div
-          className="flex flex-col gap-2 rounded-full border border-line bg-white p-1.5"
+          className="flex flex-col gap-2 rounded-full border border-border bg-surface p-1.5"
           aria-label="Navegación de semanas"
         >
           <div className="flex items-center justify-between gap-2">
@@ -116,7 +116,7 @@ export default function InsightsPage() {
               onClick={goPrev}
               disabled={isFetching}
               aria-label="Semana anterior"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors duration-150 hover:bg-violet-soft disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-fg transition-colors duration-150 hover:bg-accent-subtle disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <ChevronLeft size={18} strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -125,10 +125,10 @@ export default function InsightsPage() {
               className="flex min-w-0 flex-col items-center text-center"
               aria-live="polite"
             >
-              <span className="font-display text-card font-bold leading-tight text-ink">
+              <span className="font-display text-heading-md font-bold leading-tight text-fg">
                 {weekLabel(weekAnchor)}
               </span>
-              <span className="font-sans text-label text-muted">
+              <span className="font-body text-label-md text-fg-muted">
                 {relativeWeekLabel(weekAnchor)}
               </span>
             </div>
@@ -138,7 +138,7 @@ export default function InsightsPage() {
               onClick={goNext}
               disabled={isCurrent || isFetching}
               aria-label="Semana siguiente"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors duration-150 hover:bg-violet-soft disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-fg transition-colors duration-150 hover:bg-accent-subtle disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <ChevronRight size={18} strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -148,7 +148,7 @@ export default function InsightsPage() {
               type="button"
               onClick={goCurrent}
               disabled={isFetching}
-              className="self-center rounded-full px-2 pb-1 font-sans text-label font-semibold text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="self-center rounded-full px-2 pb-1 font-body text-label-md font-semibold text-action hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               Ir a esta semana
             </button>
@@ -166,7 +166,7 @@ export default function InsightsPage() {
                 <SkeletonCard key={i} />
               ))}
             </div>
-            <Skeleton className="h-52 w-full rounded-card" />
+            <Skeleton className="h-52 w-full rounded-surface" />
           </div>
         )}
 
@@ -231,8 +231,8 @@ export default function InsightsPage() {
         )}
 
         {isDiabetica && glycemicForbidden && (
-          <div className="rounded-card border border-line bg-white p-5">
-            <p className="m-0 font-sans text-body-sm text-muted">
+          <div className="rounded-surface border border-border bg-surface p-5">
+            <p className="m-0 font-body text-body-sm text-fg-muted">
               Datos glucémicos no disponibles. Verifica tu perfil.
             </p>
           </div>
@@ -257,16 +257,16 @@ interface StatCardProps {
 
 function StatCard({ label, value, sub, extra }: StatCardProps) {
   return (
-    <div className="flex flex-col gap-1 rounded-card border border-line bg-white px-[18px] py-4">
-      <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.06em] text-muted">
+    <div className="flex flex-col gap-1 rounded-surface border border-border bg-surface px-[18px] py-4">
+      <span className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.06em] text-fg-muted">
         {label}
       </span>
-      <span className="font-display text-[28px] font-extrabold tracking-[-0.04em] text-ink">
+      <span className="font-display text-[28px] font-extrabold tracking-[-0.04em] text-fg">
         {value}
       </span>
-      <span className="font-sans text-[12.5px] text-muted">{sub}</span>
+      <span className="font-body text-[12.5px] text-fg-muted">{sub}</span>
       {extra && (
-        <span className="font-sans text-[12.5px] text-muted">{extra}</span>
+        <span className="font-body text-[12.5px] text-fg-muted">{extra}</span>
       )}
     </div>
   );

@@ -169,7 +169,7 @@ function NativeGoogleSignInButton({
         onClick={() => void handleClick()}
       />
       {error ? (
-        <p role="alert" className="m-0 text-center text-caption text-no">
+        <p role="alert" className="m-0 text-center text-caption text-danger">
           {error}
         </p>
       ) : null}
@@ -247,14 +247,14 @@ function WebGoogleSignInButton({
           ref={containerRef}
           aria-hidden="true"
           className={[
-            " absolute inset-0 flex items-center justify-center overflow-hidden rounded-input opacity-[0.01]",
+            " absolute inset-0 flex items-center justify-center overflow-hidden rounded-control opacity-[0.01]",
             "[&>div]:!w-full [&_iframe]:!h-14 [&_iframe]:!w-full",
             disabled ? "pointer-events-none" : "cursor-pointer",
           ].join(" ")}
         />
       </div>
       {error ? (
-        <p role="alert" className="m-0 text-center text-caption text-no">
+        <p role="alert" className="m-0 text-center text-caption text-danger">
           {error}
         </p>
       ) : null}

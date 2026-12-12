@@ -43,12 +43,12 @@ export function UpgradePrompt({
     >
       <div className="flex items-start gap-3">
         <span
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-tile bg-violet-soft text-primary"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-surface bg-accent-subtle text-action"
           aria-hidden="true"
         >
           <Crown size={22} strokeWidth={1.8} />
         </span>
-        <p className="m-0 font-sans text-body-sm text-muted">
+        <p className="m-0 font-body text-body-sm text-fg-muted">
           {message ?? (canPurchase ? DEFAULT_MESSAGE : NATIVE_MESSAGE)}
         </p>
       </div>
@@ -68,7 +68,7 @@ export function UpgradePrompt({
           <button
             type="button"
             onClick={onClose}
-            className="h-11 rounded-full font-sans text-body font-semibold text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="h-11 rounded-full font-body text-body-md font-semibold text-fg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             Ahora no
           </button>

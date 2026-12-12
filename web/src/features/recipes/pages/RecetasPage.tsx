@@ -75,9 +75,9 @@ interface ChipGroupProps<T extends string | number> {
 }
 
 const CHIP_BASE =
-  "h-[38px] shrink-0 rounded-input border px-4 font-sans text-body-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-const CHIP_ON = "border-primary bg-primary text-white";
-const CHIP_OFF = "border-line bg-white text-ink";
+  "h-[38px] shrink-0 rounded-control border px-4 font-body text-body-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const CHIP_ON = "border-action bg-action text-on-action";
+const CHIP_OFF = "border-border bg-surface text-fg";
 
 function ChipGroup<T extends string | number>({
   options,
@@ -204,7 +204,7 @@ export default function RecetasPage() {
         {glycemicNote && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-input bg-caution-bg px-4 py-3 text-ink-2"
+            className="flex items-start gap-2 rounded-control bg-warning-subtle px-4 py-3 text-fg-soft"
           >
             <Info
               size={16}
@@ -212,7 +212,7 @@ export default function RecetasPage() {
               className="mt-0.5 shrink-0"
               aria-hidden="true"
             />
-            <p className="m-0 font-sans text-body-sm">{glycemicNote}</p>
+            <p className="m-0 font-body text-body-sm">{glycemicNote}</p>
           </div>
         )}
 
@@ -221,7 +221,7 @@ export default function RecetasPage() {
             size={18}
             strokeWidth={1.8}
             aria-hidden="true"
-            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fg-muted"
           />
           <input
             type="search"
@@ -229,7 +229,7 @@ export default function RecetasPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar receta…"
             aria-label="Buscar receta"
-            className="h-[52px] w-full rounded-full border border-line bg-white py-3 pl-11 pr-4 font-sans text-body text-ink outline-none transition-colors duration-150 placeholder:text-faint focus:border-primary"
+            className="h-[52px] w-full rounded-full border border-border bg-surface py-3 pl-11 pr-4 font-body text-body-md text-fg outline-none transition-colors duration-150 placeholder:text-fg-subtle focus:border-action"
           />
         </div>
 
@@ -297,15 +297,15 @@ export default function RecetasPage() {
           type="button"
           onClick={() => setFiltersOpen((o) => !o)}
           aria-expanded={filtersOpen}
-          className="self-start rounded-full px-1 font-sans text-body-sm font-semibold text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="self-start rounded-full px-1 font-body text-body-sm font-semibold text-action hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           {filtersOpen ? "Ocultar filtros" : "Más filtros"}
         </button>
 
         {filtersOpen && (
-          <div className="flex flex-col gap-3.5 rounded-card border border-line bg-white p-5">
+          <div className="flex flex-col gap-3.5 rounded-surface border border-border bg-surface p-5">
             <div className="flex flex-col gap-2">
-              <span className="font-sans text-label font-semibold text-ink-2">
+              <span className="font-body text-label-md font-semibold text-fg-soft">
                 Dificultad
               </span>
               <ChipGroup
@@ -320,7 +320,7 @@ export default function RecetasPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="font-sans text-label font-semibold text-ink-2">
+              <span className="font-body text-label-md font-semibold text-fg-soft">
                 Tiempo de preparación
               </span>
               <ChipGroup
@@ -335,7 +335,7 @@ export default function RecetasPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="font-sans text-label font-semibold text-ink-2">
+              <span className="font-body text-label-md font-semibold text-fg-soft">
                 Proteína mínima
               </span>
               <ChipGroup
@@ -350,7 +350,7 @@ export default function RecetasPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="font-sans text-label font-semibold text-ink-2">
+              <span className="font-body text-label-md font-semibold text-fg-soft">
                 Preferencias
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -370,20 +370,20 @@ export default function RecetasPage() {
         <div className="flex gap-2">
           <Link
             to="/recipes/shopping-list"
-            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-input bg-primary font-sans text-body-sm font-semibold text-white transition-transform duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-control bg-action font-body text-body-sm font-semibold text-on-action transition-transform duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
           >
             <ShoppingCart size={16} strokeWidth={1.8} aria-hidden="true" />
             Lista de compras
           </Link>
           <Link
             to="/shopping-list"
-            className="flex h-11 flex-1 items-center justify-center rounded-input border border-line bg-white font-sans text-body-sm font-semibold text-ink transition-[border-color,transform] duration-200 hover:border-primary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="flex h-11 flex-1 items-center justify-center rounded-control border border-border bg-surface font-body text-body-sm font-semibold text-fg transition-[border-color,transform] duration-200 hover:border-action active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             Mi lista
           </Link>
         </div>
 
-        <p className="m-0 font-sans text-label text-muted" aria-live="polite">
+        <p className="m-0 font-body text-label-md text-fg-muted" aria-live="polite">
           {count} receta{count !== 1 ? "s" : ""}{" "}
           {isFetching && "· actualizando…"}
         </p>
@@ -399,7 +399,7 @@ export default function RecetasPage() {
             {Array.from({ length: 3 }).map((_, i) => (
               <li
                 key={i}
-                className="overflow-hidden rounded-card border border-line bg-white"
+                className="overflow-hidden rounded-surface border border-border bg-surface"
               >
                 <Skeleton className="h-[132px] w-full rounded-none" />
                 <div className="flex flex-col gap-2.5 px-[18px] pb-[18px] pt-4">
@@ -422,16 +422,16 @@ export default function RecetasPage() {
               return (
                 <li
                   key={recipe.id}
-                  className="overflow-hidden rounded-card border border-line bg-white"
+                  className="overflow-hidden rounded-surface border border-border bg-surface"
                 >
                   <button
                     type="button"
                     onClick={() => navigate(`/recipes/${recipe.id}`)}
                     aria-label={`Ver receta ${recipe.name}`}
-                    className="relative block h-[132px] w-full overflow-hidden border-none p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                    className="relative block h-[132px] w-full overflow-hidden border-none p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
                     style={{
                       background:
-                        "repeating-linear-gradient(135deg, var(--color-violet-soft) 0 12px, var(--color-violet-mist) 12px 24px)",
+                        "repeating-linear-gradient(135deg, var(--okroot-color-accent-subtle) 0 12px, var(--okroot-color-accent-muted) 12px 24px)",
                     }}
                   >
                     {recipe.imageUrl && (
@@ -444,7 +444,7 @@ export default function RecetasPage() {
                         }}
                       />
                     )}
-                    <span className="absolute right-3 top-3 flex h-7 items-center rounded-full bg-white px-2.5 font-sans text-micro font-semibold leading-none tracking-normal text-ink">
+                    <span className="absolute right-3 top-3 flex h-7 items-center rounded-full bg-surface px-2.5 font-body text-eyebrow font-semibold leading-none tracking-normal text-fg">
                       {recipe.prepTimeMin} min
                     </span>
                   </button>
@@ -454,12 +454,12 @@ export default function RecetasPage() {
                       <button
                         type="button"
                         onClick={() => navigate(`/recipes/${recipe.id}`)}
-                        className="flex flex-1 flex-col gap-[3px] rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="flex flex-1 flex-col gap-[3px] rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                       >
-                        <h2 className="m-0 font-display text-[19px] font-bold leading-[1.15] tracking-[-0.02em] text-ink">
+                        <h2 className="m-0 font-display text-[19px] font-bold leading-[1.15] tracking-[-0.02em] text-fg">
                           {recipe.name}
                         </h2>
-                        <p className="m-0 font-sans text-label text-muted">
+                        <p className="m-0 font-body text-label-md text-fg-muted">
                           {MEAL_LABEL[recipe.mealType]} ·{" "}
                           {DIFFICULTY_LABEL[recipe.difficulty]} ·{" "}
                           {recipe.prepTimeMin} min
@@ -476,10 +476,10 @@ export default function RecetasPage() {
                         }
                         aria-pressed={recipe.isFavorited}
                         className={cn(
-                          "grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-white",
+                          "grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-surface",
                           "transition-[transform,color] duration-150 active:scale-90",
-                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50",
-                          recipe.isFavorited ? "text-primary" : "text-muted",
+                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50",
+                          recipe.isFavorited ? "text-action" : "text-fg-muted",
                         )}
                       >
                         <Heart
@@ -492,23 +492,23 @@ export default function RecetasPage() {
                     </div>
 
                     <div
-                      className="flex gap-4 font-sans text-[12.5px] text-muted"
+                      className="flex gap-4 font-body text-[12.5px] text-fg-muted"
                       aria-label="Información nutricional"
                     >
                       <span>
-                        <strong className="font-display text-[16px] font-bold text-ink">
+                        <strong className="font-display text-[16px] font-bold text-fg">
                           {recipe.calories}
                         </strong>{" "}
                         kcal
                       </span>
                       <span>
-                        <strong className="font-display text-[16px] font-bold text-ink">
+                        <strong className="font-display text-[16px] font-bold text-fg">
                           {Math.round(parseFloat(recipe.proteinG))}
                         </strong>{" "}
                         g prot
                       </span>
                       <span>
-                        <strong className="font-display text-[16px] font-bold text-ink">
+                        <strong className="font-display text-[16px] font-bold text-fg">
                           {Math.round(parseFloat(recipe.carbsG))}
                         </strong>{" "}
                         g carbs
@@ -523,7 +523,7 @@ export default function RecetasPage() {
                         {tags.map((tag) => (
                           <li
                             key={tag}
-                            className="rounded-full bg-violet-soft px-2.5 py-[5px] font-sans text-micro font-semibold leading-none tracking-normal text-accent"
+                            className="rounded-full bg-accent-subtle px-2.5 py-[5px] font-body text-eyebrow font-semibold leading-none tracking-normal text-accent"
                           >
                             {tag}
                           </li>
@@ -538,8 +538,8 @@ export default function RecetasPage() {
         )}
 
         {!isLoading && filtered.length === 0 && (
-          <div className="flex flex-col items-center gap-2.5 rounded-card border border-dashed border-line px-5 py-7 text-center">
-            <span className="font-display text-card font-bold text-ink">
+          <div className="flex flex-col items-center gap-2.5 rounded-surface border border-dashed border-border px-5 py-7 text-center">
+            <span className="font-display text-heading-md font-bold text-fg">
               Nada con ese filtro
             </span>
             <Button
@@ -566,7 +566,7 @@ export default function RecetasPage() {
             >
               Anterior
             </Button>
-            <span className="font-sans text-label text-muted">
+            <span className="font-body text-label-md text-fg-muted">
               Página {page}
             </span>
             <Button

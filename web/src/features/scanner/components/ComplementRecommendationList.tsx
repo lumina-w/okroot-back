@@ -21,7 +21,7 @@ export function ComplementRecommendationList({
 
   return (
     <section className="flex flex-col gap-2.5" aria-label={title}>
-      <span className="font-sans text-micro font-semibold uppercase leading-none tracking-[0.08em] text-muted">
+      <span className="font-body text-eyebrow font-semibold uppercase leading-none tracking-[0.08em] text-fg-muted">
         {title}
       </span>
 
@@ -32,20 +32,20 @@ export function ComplementRecommendationList({
               key={item.complement}
               as="li"
               padding="p-3.5"
-              className="flex flex-col gap-2 bg-violet-soft/45 border-violet-line/60"
+              className="flex flex-col gap-2 bg-accent-subtle/45 border-border-accent/60"
             >
               <div className="flex items-center gap-2">
                 <Sparkles
                   size={15}
                   strokeWidth={2}
                   aria-hidden="true"
-                  className="shrink-0 text-primary"
+                  className="shrink-0 text-action"
                 />
-                <span className="font-display text-[16px] font-bold text-ink">
+                <span className="font-display text-[16px] font-bold text-fg">
                   {item.complement}
                 </span>
               </div>
-              <p className="m-0 font-sans text-body-sm leading-snug text-ink-2">
+              <p className="m-0 font-body text-body-sm leading-snug text-fg-soft">
                 <strong className="font-semibold text-accent">
                   Por qué funciona:{" "}
                 </strong>

@@ -8,5 +8,5 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const Inverse: Story = {
   args: { inverse: true },
-  decorators: [(Story) => <div className="inline-block rounded-lg bg-primary p-3"><Story /></div>],
+  decorators: [(Story) => <div className="inline-block rounded-md bg-action p-3"><Story /></div>],
 };

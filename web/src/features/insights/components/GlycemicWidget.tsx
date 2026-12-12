@@ -14,19 +14,19 @@ const COLOR: Record<
   { solid: string; bg: string; label: string }
 > = {
   green: {
-    solid: "var(--color-ok)",
-    bg: "var(--color-ok-bg)",
-    label: "var(--color-ok)",
+    solid: "var(--okroot-color-status-success)",
+    bg: "var(--okroot-color-status-success-subtle)",
+    label: "var(--okroot-color-status-success)",
   },
   yellow: {
-    solid: "var(--color-caution-bar)",
-    bg: "var(--color-caution-bg)",
-    label: "var(--color-caution)",
+    solid: "var(--okroot-color-status-warning-fill)",
+    bg: "var(--okroot-color-status-warning-subtle)",
+    label: "var(--okroot-color-status-warning)",
   },
   red: {
-    solid: "var(--color-no)",
-    bg: "var(--color-no-bg)",
-    label: "var(--color-no)",
+    solid: "var(--okroot-color-status-danger)",
+    bg: "var(--okroot-color-status-danger-subtle)",
+    label: "var(--okroot-color-status-danger)",
   },
 };
 
@@ -36,9 +36,9 @@ const LABEL_ES: Record<"low" | "medium" | "high", string> = {
   high: "Alta",
 };
 
-const TITLE = "m-0 font-display text-card font-bold text-ink";
+const TITLE = "m-0 font-display text-heading-md font-bold text-fg";
 const SHELL =
-  "flex flex-col gap-3.5 rounded-card border border-line bg-white p-5";
+  "flex flex-col gap-3.5 rounded-surface border border-border bg-surface p-5";
 
 export function GlycemicWidget({ glycemic }: GlycemicWidgetProps) {
   const overall = COLOR[getClassificationColor(glycemic.weeklyClassification)];
@@ -47,7 +47,7 @@ export function GlycemicWidget({ glycemic }: GlycemicWidgetProps) {
     return (
       <div className={SHELL}>
         <h3 className={TITLE}>Carga glucémica</h3>
-        <p className="m-0 py-4 text-center font-sans text-body-sm text-muted">
+        <p className="m-0 py-4 text-center font-body text-body-sm text-fg-muted">
           Sin datos de carga glucémica esta semana.
         </p>
       </div>
@@ -60,7 +60,7 @@ export function GlycemicWidget({ glycemic }: GlycemicWidgetProps) {
     label: shortWeekdayLabel(d.date),
     heightPct: Math.max(6, Math.round((d.estimatedGl / maxGl) * 100)),
     ariaLabel: `${d.date}: GL ${d.estimatedGl.toFixed(0)}, clasificación ${d.classification}`,
-    barClassName: "rounded-lg",
+    barClassName: "rounded-md",
     barStyle: {
       background: COLOR[getClassificationColor(d.classification)].solid,
     },
@@ -71,22 +71,22 @@ export function GlycemicWidget({ glycemic }: GlycemicWidgetProps) {
       <h3 className={TITLE}>Carga glucémica</h3>
 
       <div className="flex items-baseline gap-2.5">
-        <p className="m-0 font-display text-[32px] font-extrabold tracking-[-0.04em] text-ink">
+        <p className="m-0 font-display text-[32px] font-extrabold tracking-[-0.04em] text-fg">
           {glycemic.weeklyAvgGl.toFixed(1).replace(".", ",")}
         </p>
         <span
-          className="rounded-full px-2.5 py-1 font-sans text-label font-semibold"
+          className="rounded-full px-2.5 py-1 font-body text-label-md font-semibold"
           style={{ background: overall.bg, color: overall.label }}
         >
           {LABEL_ES[glycemic.weeklyClassification]}
         </span>
-        <span className="font-sans text-[12.5px] text-muted">
+        <span className="font-body text-[12.5px] text-fg-muted">
           promedio diario
         </span>
       </div>
 
       {glycemic.alert && (
-        <p className="m-0 rounded-input bg-caution-bg px-4 py-3 font-sans text-label text-caution">
+        <p className="m-0 rounded-control bg-warning-subtle px-4 py-3 font-body text-label-md text-warning">
           {glycemic.alert}
         </p>
       )}
@@ -98,10 +98,10 @@ export function GlycemicWidget({ glycemic }: GlycemicWidgetProps) {
         heightClassName="h-[90px]"
         labelsInsideColumn
         columnClassName="flex h-full flex-col items-center justify-end gap-1.5"
-        labelClassName="font-sans text-nav font-semibold text-muted"
+        labelClassName="font-body text-label-sm font-semibold text-fg-muted"
       />
 
-      <div className="flex gap-3.5 font-sans text-micro font-normal normal-case tracking-normal text-muted">
+      <div className="flex gap-3.5 font-body text-eyebrow font-normal normal-case tracking-normal text-fg-muted">
         {(["green", "yellow", "red"] as const).map((k, i) => (
           <span key={k} className="flex items-center gap-[5px]">
             <span

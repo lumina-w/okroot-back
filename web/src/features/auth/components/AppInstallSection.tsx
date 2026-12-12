@@ -30,11 +30,11 @@ export function AppInstallSection() {
   return (
     <section
       aria-labelledby="profile-app"
-      className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-card"
+      className="flex flex-col gap-3 rounded-surface border border-border bg-surface p-5 shadow-raised"
     >
       <h2
         id="profile-app"
-        className="m-0 font-display text-card font-extrabold text-ink"
+        className="m-0 font-display text-heading-md font-extrabold text-fg"
       >
         App
       </h2>
@@ -43,16 +43,16 @@ export function AppInstallSection() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-input bg-violet-soft text-accent"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-control bg-accent-subtle text-accent"
               aria-hidden="true"
             >
               <Smartphone size={18} strokeWidth={1.8} />
             </span>
             <div className="min-w-0">
-              <p className="m-0 font-sans text-body-sm font-semibold text-ink">
+              <p className="m-0 font-body text-body-sm font-semibold text-fg">
                 {isInstalled ? "OKroot instalada" : "Instalar OKroot"}
               </p>
-              <p className="m-0 font-sans text-label text-muted">
+              <p className="m-0 font-body text-label-md text-fg-muted">
                 {isInstalled
                   ? "Ya estás usando la app en tu dispositivo"
                   : "Acceso desde tu pantalla de inicio y uso sin conexión"}
@@ -61,7 +61,7 @@ export function AppInstallSection() {
           </div>
 
           {isInstalled ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-soft px-3 py-1.5 font-sans text-label font-semibold text-accent">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-subtle px-3 py-1.5 font-body text-label-md font-semibold text-accent">
               <Check size={14} strokeWidth={2} aria-hidden="true" />
               Instalada
             </span>
@@ -70,7 +70,7 @@ export function AppInstallSection() {
               variant="primary"
               fullWidth={false}
               onClick={handleInstall}
-              className="h-10 shrink-0 px-4 text-sm text-white"
+              className="h-10 shrink-0 px-4 text-sm text-on-action"
               icon={<Download size={16} strokeWidth={1.8} aria-hidden="true" />}
             >
               Instalar
@@ -85,18 +85,18 @@ export function AppInstallSection() {
 
       <div
         className={`flex items-center justify-between gap-3 ${
-          native ? "" : "border-t border-line pt-3"
+          native ? "" : "border-t border-border pt-3"
         }`}
       >
-        <span className="font-sans text-body-sm font-medium text-ink">
+        <span className="font-body text-body-sm font-medium text-fg">
           Versión
         </span>
-        <span className="font-sans text-body-sm text-muted">
+        <span className="font-body text-body-sm text-fg-muted">
           {APP_VERSION}
         </span>
       </div>
 
-      <div className="border-t border-line pt-3">
+      <div className="border-t border-border pt-3">
         <LegalLinks />
       </div>
     </section>

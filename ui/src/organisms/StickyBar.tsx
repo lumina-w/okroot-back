@@ -12,8 +12,8 @@ export function StickyBar({ left, right, className }: StickyBarProps) {
     <div
       className={cn(
         "sticky top-3 z-20 flex items-center justify-between gap-3",
-        "mx-3 mt-3 rounded-select border border-line px-3 py-2 shadow-nav",
-        "bg-violet-soft/90 backdrop-blur-[12px]",
+        "mx-3 mt-3 rounded-control border border-border px-3 py-2 shadow-navigation",
+        "bg-accent-subtle/90 backdrop-blur-[12px]",
         className,
       )}
     >

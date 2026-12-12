@@ -25,12 +25,12 @@ export function Checkbox({ className, checked, ...props }: CheckboxProps) {
       <span
         aria-hidden="true"
         className={cn(
-          "grid h-6 w-6 place-items-center rounded-check border-[1.5px] text-white",
+          "grid h-6 w-6 place-items-center rounded-sm border-[1.5px] text-on-action",
           "transition-[background-color,border-color] duration-150",
-          "peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2",
+          "peer-focus-visible:ring-2 peer-focus-visible:ring-focus peer-focus-visible:ring-offset-2",
           checked
-            ? "border-primary bg-primary"
-            : "border-line-strong bg-transparent",
+            ? "border-action bg-action"
+            : "border-border-strong bg-transparent",
         )}
       >
         <Check

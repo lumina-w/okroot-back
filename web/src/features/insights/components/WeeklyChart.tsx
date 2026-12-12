@@ -11,7 +11,7 @@ interface WeeklyChartProps {
 export function WeeklyChart({ days, calorieTarget = 2000 }: WeeklyChartProps) {
   if (days.length === 0) {
     return (
-      <p className="py-6 text-center font-sans text-body-sm text-muted">
+      <p className="py-6 text-center font-body text-body-sm text-fg-muted">
         Sin datos para esta semana.
       </p>
     );
@@ -35,21 +35,21 @@ export function WeeklyChart({ days, calorieTarget = 2000 }: WeeklyChartProps) {
       ariaLabel: `${d.date}: ${Math.round(d.totalCalories)} kcal`,
       barClassName: `box-border rounded-[10px] border transition-[height] duration-300 ${
         isToday
-          ? "border-primary bg-violet-mist"
+          ? "border-action bg-accent-muted"
           : over
-            ? "border-transparent bg-caution-bar"
-            : "border-transparent bg-primary"
+            ? "border-transparent bg-warning-fill"
+            : "border-transparent bg-action"
       }`,
     };
   });
 
   return (
-    <div className="flex flex-col gap-3.5 rounded-card border border-line bg-white p-5">
+    <div className="flex flex-col gap-3.5 rounded-surface border border-border bg-surface p-5">
       <div className="flex items-baseline justify-between">
-        <h3 className="m-0 font-display text-card font-bold text-ink">
+        <h3 className="m-0 font-display text-heading-md font-bold text-fg">
           Calorías por día
         </h3>
-        <span className="font-sans text-[12.5px] text-muted">
+        <span className="font-body text-[12.5px] text-fg-muted">
           Meta {calorieTarget}
         </span>
       </div>
