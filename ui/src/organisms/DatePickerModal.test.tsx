@@ -13,7 +13,7 @@ describe("DatePickerModal", () => {
       />,
     );
 
-    const trigger = screen.getByRole("button", { name: "Fecha de nacimiento" });
+    const trigger = screen.getByRole("button", { name: /^Fecha de nacimiento/ });
     expect(trigger).toBeInTheDocument();
     expect(trigger.textContent).toMatch(/14/);
     expect(trigger.textContent).toMatch(/1997/);
@@ -33,7 +33,7 @@ describe("DatePickerModal", () => {
     );
 
     await user.click(
-      screen.getByRole("button", { name: "Seleccionar fecha del diario" }),
+      screen.getByRole("button", { name: /^Seleccionar fecha del diario/ }),
     );
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -63,7 +63,7 @@ describe("DatePickerModal", () => {
     );
 
     await user.click(
-      screen.getByRole("button", { name: "Fecha de nacimiento" }),
+      screen.getByRole("button", { name: /^Fecha de nacimiento/ }),
     );
 
     const clearBtn = screen.getByRole("button", { name: /Limpiar/i });
@@ -87,7 +87,7 @@ describe("DatePickerModal", () => {
     );
 
     await user.click(
-      screen.getByRole("button", { name: "Fecha de nacimiento" }),
+      screen.getByRole("button", { name: /^Fecha de nacimiento/ }),
     );
 
     const applyBtn = screen.getByRole("button", { name: /Aplicar fecha/i });

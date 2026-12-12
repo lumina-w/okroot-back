@@ -59,7 +59,9 @@ export function BarChart({
             <div
               className={cn("w-full", item.barClassName)}
               style={{ height: `${item.heightPct}%`, ...item.barStyle }}
-              aria-label={item.ariaLabel}
+              // As a list each bar is an image with its own name; as one
+              // image (the default) the chart's aria-label already names it.
+              {...(role === "list" ? { role: "img", "aria-label": item.ariaLabel } : {})}
             />
             {labelsInsideColumn && (
               <span className={labelClassName}>{item.label}</span>

@@ -112,6 +112,19 @@ export function DatePickerModal({
   const generatedId = useId();
   const triggerId = id ?? generatedId;
   const errorId = `${triggerId}-error`;
+  const labelId = `${triggerId}-label`;
+  const valueId = `${triggerId}-value`;
+  const hiddenNameId = `${triggerId}-name`;
+  // WCAG 2.5.3: the accessible name must contain the visible text, so it is
+  // the label (visible, or aria-label rendered for screen readers only)
+  // followed by the date or placeholder the button shows.
+  const hiddenName = ariaLabel;
+  const nameIds = [
+    ariaLabel ? hiddenNameId : label ? labelId : undefined,
+    valueId,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const todayIso = useMemo(() => todayIsoDate(), []);
   const todayParsed = useMemo(
@@ -250,6 +263,7 @@ export function DatePickerModal({
     >
       {label && (
         <label
+          id={labelId}
           htmlFor={triggerId}
           className={cn(
             "font-sans font-semibold text-ink-2",
@@ -269,7 +283,7 @@ export function DatePickerModal({
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-label={ariaLabel ?? label ?? placeholder}
+          aria-labelledby={nameIds}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           className={cn(
@@ -286,7 +300,14 @@ export function DatePickerModal({
             error && "border-no focus-visible:border-no",
           )}
         >
-          <span className="truncate">{displayText || placeholder}</span>
+          {hiddenName && (
+            <span id={hiddenNameId} className="sr-only">
+              {hiddenName}
+            </span>
+          )}
+          <span id={valueId} className="truncate">
+            {displayText || placeholder}
+          </span>
           <span
             aria-hidden="true"
             className="grid h-8 w-8 shrink-0 place-items-center rounded-check bg-violet-soft text-primary"
@@ -371,7 +392,7 @@ export function DatePickerModal({
             </div>
 
             <div
-              role="grid"
+              role="group"
               aria-label={`${MONTH_OPTIONS[viewMonth]?.label ?? ""} ${viewYear}`}
               className="grid grid-cols-7 gap-1"
             >
