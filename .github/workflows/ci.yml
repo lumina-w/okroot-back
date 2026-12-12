@@ -1,4 +1,4 @@
-# CI of the okroot monorepo. The jobs live in ci-checks.yml, called here as
+# CI of the okroot monorepo. The jobs live in product-ci.yml, called here as
 # `ci` so their checks read `ci / <name>`: branch protection requires
 # `ci / gate` (which fails when any job failed or was cancelled), plus
 # `gitleaks / Secret scan (gitleaks)`, which stays a top-level job here.
@@ -20,7 +20,7 @@ jobs:
   # `changes` lists the PR's files through the API, which needs
   # pull-requests: read.
   ci:
-    uses: ./.github/workflows/ci-checks.yml
+    uses: ./.github/workflows/product-ci.yml
     permissions:
       contents: read
       pull-requests: read

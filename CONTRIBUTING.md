@@ -115,7 +115,7 @@ The exact commands are in [`AGENTS.md`, Commands](/AGENTS.md#commands).
 
 ## Checks a pull request needs
 
-Every CI job is reported as `ci / <name>` (the jobs live in `ci-checks.yml`,
+Every CI job is reported as `ci / <name>` (the jobs live in `product-ci.yml`,
 called from `ci.yml`). Only `ci / gate`, `gitleaks / Secret scan (gitleaks)` and
 the flow checks are required.
 

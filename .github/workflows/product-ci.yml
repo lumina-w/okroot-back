@@ -1,4 +1,5 @@
-# Every CI job of the okroot monorepo, called by ci.yml as the job `ci`, so
+# Every CI job of the okroot monorepo, called by ci.yml as the job `ci` (the
+# file name repo-sync of engineering-standards looks for), so
 # GitHub reports each one as `ci / <name>` and the required check is
 # `ci / gate`, the name rules/flow.json of engineering-standards expects.
 # `changes` decides which components a PR touches; each component job runs
@@ -11,7 +12,7 @@
 # BuildKit cache (scope ci-dev), so only a lockfile change reinstalls
 # dependencies.
 
-name: CI checks
+name: Product CI
 
 on:
   workflow_call:
